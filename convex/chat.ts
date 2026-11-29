@@ -152,6 +152,32 @@ export const sendMessage = mutation({
       freelancerUnreadCount,
     });
 
+    // In-app notification so the recipient sees new messages outside the chat.
+    // Deliberately no message preview: the transcript is stored encrypted, and
+    // notifications are plain table rows. One notice per 15 minutes per thread
+    // keeps rapid back-and-forth from flooding the list.
+    const recipientId =
+      userId === conversation.clientId
+        ? conversation.freelancerId
+        : conversation.clientId;
+    const lastNotice = await ctx.db
+      .query("notifications")
+      .withIndex("by_user", (q) => q.eq("userId", recipientId))
+      .order("desc")
+      .first();
+    const alreadyNotifiedRecently =
+      lastNotice?.type === "new_message" &&
+      Date.now() - lastNotice._creationTime < 15 * 60 * 1000;
+
+    if (!alreadyNotifiedRecently) {
+      await ctx.db.insert("notifications", {
+        userId: recipientId,
+        type: "new_message",
+        message: "You have a new message in your workspace.",
+        isRead: false,
+      });
+    }
+
     return null;
   },
 });
@@ -360,6 +386,14 @@ export const generateUploadUrl = mutation({
     // SECURITY: Only authenticated users may generate upload URLs.
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Unauthorized");
+    await enforceRateLimit(
+      ctx,
+      userId as Id<"users">,
+      "storage_upload_url",
+      20,
+      60 * 60 * 1000,
+      "Too many uploads started in the last hour. Please try again later."
+    );
     return await ctx.storage.generateUploadUrl();
   }
 });

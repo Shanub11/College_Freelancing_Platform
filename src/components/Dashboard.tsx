@@ -3,13 +3,13 @@ import { useQuery, useMutation, usePaginatedQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { SignOutButton } from "../SignOutButton";
 import { toast } from "sonner";
-import posthog from "posthog-js";
+import { identifyUser, resetAnalytics, track } from "../lib/analytics";
 import { useTheme } from "../hooks/useTheme";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { useImageUpload } from "../hooks/useImageUpload";
-// H1 fix: SupportTicketForm and UserProfile extracted into dedicated component files
 import { UserProfile } from "./UserProfile";
 import { ProfileProgressionTab } from "./ProfileProgressionTab";
+import { AccountSettings } from "./AccountSettings";
 import { 
   Settings, 
   Search, 
@@ -83,9 +83,10 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Derive active tab from URL query param — single source of truth
-  // Falls back to initialTab prop, then to a role-appropriate default once isAdmin resolves.
-  const activeTab = searchParams.get("tab");
+  // Derive active tab from URL query param — single source of truth.
+  // Routes such as /contact pass initialTab; without this fallback those
+  // routes render an empty content area.
+  const activeTab = searchParams.get("tab") ?? initialTab ?? null;
 
   const setActiveTab = useCallback((tab: string) => {
     setSearchParams((prev) => {
@@ -138,12 +139,10 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
     const hasLogged = sessionStorage.getItem("hasLoggedLogin");
     if (!hasLogged && profile) {
       sessionStorage.setItem("hasLoggedLogin", "true");
-      posthog.identify(profile.userId, {
-        name: `${profile.firstName} ${profile.lastName}`,
+      identifyUser(profile.userId, {
         userType: profile.userType,
-        college: profile.collegeName
       });
-      posthog.capture("user_logged_in");
+      track("user_logged_in");
     }
   }, [profile]);
 
@@ -170,6 +169,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
       { id: "earnings", label: "Earnings", icon: "currency" },
       { id: "progression", label: "Progression", icon: "trending-up" },
       { id: "profile", label: "My Profile", icon: "user" },
+      { id: "settings", label: "Account Settings", icon: "settings" },
       { id: "contact", label: "Help & Support", icon: "life-buoy" },
     ];
     // If freelancer is not verified, add verification tab
@@ -183,15 +183,16 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
       { id: "orders", label: "Orders", icon: "briefcase" },
       { id: "post-project", label: "Post Project", icon: "plus" },
       { id: "profile", label: "My Profile", icon: "user" },
+      { id: "settings", label: "Account Settings", icon: "settings" },
       { id: "contact", label: "Help & Support", icon: "life-buoy" },
     ];
   }
 
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-dark-surface-2 dark:bg-dark-bg transition-colors">
+    <div className="min-h-screen bg-[#F7F5EF] dark:bg-dark-bg transition-colors">
       {/* Header */}
-      <header className={`sticky top-0 z-50 transition-all duration-200 border-b ${isScrolled ? 'bg-white dark:bg-dark-surface/80 dark:bg-dark-bg/80 backdrop-blur-xl shadow-md border-gray-200 dark:border-dark-border dark:border-dark-border' : 'bg-white dark:bg-dark-surface shadow-sm border-gray-100 dark:border-dark-border dark:border-dark-border'}`}>
+      <header className={`sticky top-0 z-50 transition-colors duration-200 border-b bg-[#F7F5EF]/95 dark:bg-dark-bg/95 backdrop-blur-sm ${isScrolled ? 'border-ink-200 dark:border-dark-border' : 'border-transparent'}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-4">
@@ -209,16 +210,16 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                 title="Go to top"
               >
-                <div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">CG</span>
+                <div className="w-8 h-8 bg-ink-900 dark:bg-ink-50 rounded flex items-center justify-center">
+                  <span className="text-[#F7F5EF] dark:text-ink-900 font-display text-[15px] pt-0.5">CG</span>
                 </div>
-                <span className="text-xl font-bold text-gray-900 dark:text-white">CollegeGig</span>
+                <span className="font-display text-[1.35rem] leading-none text-ink-900 dark:text-white">CollegeGig</span>
               </div>
 
               {profile.userType === "freelancer" && !profile.isVerified && (
-                <div className={`px-3 py-1 rounded-full text-sm font-medium ${verificationStatus?.status === "pending" ? "bg-yellow-100 text-yellow-800" :
-                  verificationStatus?.status === "rejected" ? "bg-red-100 text-red-800" :
-                    "bg-gray-100 dark:bg-dark-surface-2 text-gray-800 dark:text-gray-200"
+                <div className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-[3px] border font-mono text-[10px] uppercase tracking-[0.1em] ${verificationStatus?.status === "pending" ? "bg-warning-50 text-warning-600 border-warning-500/30" :
+                  verificationStatus?.status === "rejected" ? "bg-danger-50 text-danger-600 border-danger-500/30" :
+                    "bg-ink-100 dark:bg-dark-surface-2 text-ink-600 dark:text-ink-300 border-ink-200 dark:border-dark-border"
                   }`}>
                   {verificationStatus?.status === "pending" ? "Verification Pending" :
                     verificationStatus?.status === "rejected" ? "Verification Rejected" :
@@ -227,15 +228,15 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
               )}
 
               {profile.userType === "freelancer" && profile.isVerified && (
-                <div className="bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm font-medium flex items-center space-x-1">
-                  <CheckCircle2 className="w-4 h-4 text-green-600" />
-                  <span>Verified Student</span>
+                <div className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] border border-success-500/30 bg-success-50 text-success-700 font-mono text-[10px] uppercase tracking-[0.1em]">
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>Verified student</span>
                 </div>
               )}
 
               {isAdmin && (
-                <div className="bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-sm font-medium flex items-center space-x-1">
-                  <Shield className="w-4 h-4 text-purple-600" />
+                <div className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] border border-ink-300 dark:border-dark-border bg-ink-100 dark:bg-dark-surface-2 text-ink-700 dark:text-ink-200 font-mono text-[10px] uppercase tracking-[0.1em]">
+                  <Shield className="w-3 h-3" />
                   <span>Admin</span>
                 </div>
               )}
@@ -244,7 +245,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
             <div className="flex items-center space-x-4">
               <div className="relative flex gap-2 mr-2">
                 <ThemeToggleBtn />
-                <button onClick={() => { setChatInitData(null); setIsChatOpen(true); }} className="relative p-2 text-gray-600 dark:text-gray-400 dark:text-gray-500 hover:text-primary-600 dark:text-primary-400 transition-colors flex items-center justify-center">
+                <button onClick={() => { setChatInitData(null); setIsChatOpen(true); }} aria-label={totalUnread > 0 ? `Messages (${totalUnread} unread)` : "Messages"} className="relative p-2 text-gray-600 dark:text-gray-400 dark:text-gray-500 hover:text-primary-600 dark:text-primary-400 transition-colors flex items-center justify-center">
                   <MessageSquare className="h-6 w-6" />
                   {totalUnread > 0 && (
                     <span className="absolute top-0 right-0 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-xs text-white">
@@ -253,7 +254,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
                   )}
                 </button>
                 <div className="relative">
-                  <button className="relative p-2 text-gray-600 dark:text-gray-400 dark:text-gray-500 hover:text-primary-600 dark:text-primary-400 transition-colors flex items-center justify-center" onClick={() => {
+                  <button aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"} className="relative p-2 text-gray-600 dark:text-gray-400 dark:text-gray-500 hover:text-primary-600 dark:text-primary-400 transition-colors flex items-center justify-center" onClick={() => {
                     if (!showNotifications && unreadCount > 0) {
                       markAllAsRead();
                     }
@@ -279,7 +280,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
                           <div className="p-4 text-center text-gray-500 dark:text-gray-400 dark:text-gray-500 dark:text-gray-400 dark:text-gray-500">No notifications</div>
                         ) : (
                           notifications.map((n: any) => (
-                            <div key={n._id} className={`p-4 border-b border-gray-100 dark:border-dark-border dark:border-dark-border hover:bg-gray-50 dark:bg-dark-surface-2 dark:hover:bg-dark-surface-2 cursor-pointer transition-colors ${!n.isRead ? 'bg-primary-50/50 dark:bg-primary-900/10' : ''}`} onClick={() => { if (!n.isRead) markAsRead({ notificationId: n._id }); }}>
+                            <div key={n._id} className={`p-4 border-b border-gray-100 dark:border-dark-border dark:border-dark-border hover:bg-gray-50 dark:bg-dark-surface-2 dark:hover:bg-dark-surface-2 cursor-pointer transition-colors ${!n.isRead ? 'bg-primary-50/50 dark:bg-primary-900/10' : ''}`} onClick={() => { if (!n.isRead) markAsRead({ notificationId: n._id }); setShowNotifications(false); if (n.link) navigate(n.link); }}>
                               <p className={`text-sm ${!n.isRead ? 'font-semibold text-gray-900 dark:text-white dark:text-white' : 'text-gray-700 dark:text-gray-300 dark:text-gray-300'}`}>{n.message}</p>
                               <span className="text-xs text-gray-500 dark:text-gray-400 dark:text-gray-500 dark:text-gray-400 dark:text-gray-500 mt-1 block">{new Date(n._creationTime).toLocaleDateString()}</span>
                             </div>
@@ -291,10 +292,12 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
                 </div>
               </div>
               <div className="relative">
-                <div
+                <button
+                  type="button"
+                  aria-label="Account menu"
+                  aria-expanded={showProfileMenu}
                   className="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity"
                   onClick={() => setShowProfileMenu(!showProfileMenu)}
-                  title="Profile Menu"
                 >
                   {profile.profilePictureUrl ? (
                     <img
@@ -310,7 +313,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
                       </span>
                     </div>
                   )}
-                </div>
+                </button>
 
                 {showProfileMenu && (
                   <div className="absolute right-0 top-12 w-56 bg-white dark:bg-dark-surface rounded-xl shadow-card border border-gray-100 dark:border-dark-border dark:border-dark-border z-50 overflow-hidden animate-scale-in origin-top-right">
@@ -323,7 +326,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
                           {profile.isVerified ? " • Verified" : " • Unverified"}
                         </span>
                       )}
-                      {profile.userType === "admin" && <span className="text-purple-600 dark:text-purple-400"> • Admin</span>}
+                      {profile.userType === "admin" && <span className="text-ink-500 dark:text-ink-300"> • Admin</span>}
                       </p>
                     </div>
                     <div className="py-2">
@@ -339,7 +342,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
                       <div
                         onClickCapture={() => {
                           sessionStorage.removeItem("hasLoggedLogin");
-                          posthog.reset(); // Clear PostHog session on logout
+                          resetAnalytics(); // Clear analytics session on logout
                         }}
                         className="w-full text-left px-4 py-2.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/10 transition-colors cursor-pointer"
                       >
@@ -365,8 +368,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
 
       {/* Mobile sidebar backdrop overlay */}
       {isSidebarOpen && (
-        <div
-          className="fixed inset-0 bg-black bg-opacity-50 z-30 md:hidden"
+                      <div className="fixed inset-0 bg-ink-900/40 z-30 md:hidden"
           onClick={() => setIsSidebarOpen(false)}
           aria-hidden="true"
         />
@@ -411,7 +413,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
               </button>
             </div>
 
-            <div className="px-4 pt-3 pb-2 flex flex-wrap gap-1.5 md:hidden border-b border-gray-100 dark:border-dark-border">
+            <div className="px-4 pt-3 pb-2 flex flex-wrap gap-1.5 md:hidden border-b border-ink-200 dark:border-dark-border">
               {tabs.slice(0, 4).map((tab) => (
                 <button
                   key={tab.id}
@@ -423,9 +425,9 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
                     }
                     setIsSidebarOpen(false);
                   }}
-                  className={`flex items-center space-x-1 text-xs px-3 py-1.5 rounded-full border transition-colors ${activeTab === tab.id
-                    ? "bg-primary-600 text-white border-blue-600"
-                    : "bg-white dark:bg-dark-surface text-gray-600 dark:text-gray-400 dark:text-gray-500 border-gray-200 dark:border-dark-border hover:border-blue-300"
+                                      className={`flex items-center space-x-1 text-[11px] px-2.5 py-1 rounded border transition-colors ${activeTab === tab.id
+                    ? "bg-ink-900 text-[#F7F5EF] border-ink-900"
+                    : "bg-white dark:bg-dark-surface text-ink-600 dark:text-ink-300 border-ink-200 dark:border-dark-border"
                     }`}
                 >
                   <SidebarIcon name={tab.icon} />
@@ -434,7 +436,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
               ))}
             </div>
 
-            <nav className="bg-white dark:bg-dark-surface rounded-2xl border border-gray-100 dark:border-dark-border p-4 shadow-sm md:h-[calc(100vh-8rem)] md:min-h-[500px] flex flex-col justify-between overflow-y-auto no-scrollbar flex-1 md:flex-initial pb-safe-area-inset-bottom">
+            <nav className="bg-white dark:bg-dark-surface rounded-lg border border-ink-200 dark:border-dark-border p-3 md:h-[calc(100vh-8rem)] md:min-h-[500px] flex flex-col justify-between overflow-y-auto no-scrollbar flex-1 md:flex-initial pb-safe-area-inset-bottom">
               <div className="space-y-1.5">
                 {tabs.filter(t => t.id !== "profile" && t.id !== "contact").map((tab) => (
                   <button
@@ -447,18 +449,18 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
                       }
                       setIsSidebarOpen(false);
                     }}
-                    className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-left transition-all duration-150 group ${activeTab === tab.id
-                      ? "bg-primary-600 text-white font-semibold shadow-sm"
-                      : "text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-2 hover:text-gray-900 dark:hover:text-white"
+                    className={`w-full flex items-center space-x-3 px-3 py-2.5 rounded text-left transition-colors duration-150 group ${activeTab === tab.id
+                      ? "bg-ink-900 dark:bg-ink-50 text-[#F7F5EF] dark:text-ink-900 font-medium"
+                      : "text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-dark-surface-2 hover:text-ink-900 dark:hover:text-white"
                       }`}
                   >
                     <SidebarIcon name={tab.icon} />
-                    <span className="text-sm">{tab.label}</span>
+                    <span className="text-[0.875rem]">{tab.label}</span>
                   </button>
                 ))}
               </div>
 
-              <div className="space-y-1.5 pt-4 border-t border-gray-100 dark:border-dark-border mt-auto">
+              <div className="space-y-1.5 pt-4 border-t border-ink-200 dark:border-dark-border mt-auto">
                 {tabs.filter(t => t.id === "profile" || t.id === "contact").map((tab) => (
                   <button
                     key={tab.id}
@@ -472,13 +474,13 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
                       }
                       setIsSidebarOpen(false);
                     }}
-                    className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-left transition-all duration-150 group ${activeTab === tab.id
-                      ? "bg-primary-600 text-white font-semibold shadow-sm"
-                      : "text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-2 hover:text-gray-900 dark:hover:text-white"
+                    className={`w-full flex items-center space-x-3 px-3 py-2.5 rounded text-left transition-colors duration-150 group ${activeTab === tab.id
+                      ? "bg-ink-900 dark:bg-ink-50 text-[#F7F5EF] dark:text-ink-900 font-medium"
+                      : "text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-dark-surface-2 hover:text-ink-900 dark:hover:text-white"
                       }`}
                   >
                     <SidebarIcon name={tab.icon} />
-                    <span className="text-sm">{tab.label}</span>
+                    <span className="text-[0.875rem]">{tab.label}</span>
                   </button>
                 ))}
               </div>
@@ -487,11 +489,38 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
 
           {/* Main Content */}
           <div className="flex-1 min-w-0">
-            <Suspense fallback={<div className="flex justify-center items-center h-64"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div></div>}>
+            {profile.emailVerified === false && activeTab !== "settings" && (
+              <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-yellow-200 bg-yellow-50 dark:border-yellow-900/40 dark:bg-yellow-900/20 px-4 py-3">
+                <p className="text-sm text-yellow-900 dark:text-yellow-200">
+                  <strong>Verify your email</strong> to place orders and receive notifications.
+                </p>
+                <button
+                  onClick={() => setActiveTab("settings")}
+                  className="self-start sm:self-auto text-sm font-semibold text-yellow-900 dark:text-yellow-100 underline"
+                >
+                  Verify now
+                </button>
+              </div>
+            )}
+            {profile.userType === "freelancer" && !profile.isPayoutReady && activeTab !== "settings" && (
+              <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-yellow-200 bg-yellow-50 dark:border-yellow-900/40 dark:bg-yellow-900/20 px-4 py-3">
+                <p className="text-sm text-yellow-900 dark:text-yellow-200">
+                  <strong>Payout setup required.</strong> Finish Razorpay payout onboarding so
+                  clients can hire you and released payments can reach your bank account.
+                </p>
+                <button
+                  onClick={() => setActiveTab("settings")}
+                  className="self-start sm:self-auto shrink-0 rounded-lg bg-yellow-600 px-4 py-2 text-sm font-semibold text-white hover:bg-yellow-700 transition-colors"
+                >
+                  Complete payout setup
+                </button>
+              </div>
+            )}
+            <Suspense fallback={<div className="flex justify-center items-center h-64"><div className="h-6 w-6 animate-spin rounded-full border-2 border-ink-200 border-t-ink-900"></div></div>}>
               {/* Show a loading state until the active tab is determined */}
               {!activeTab && (
                 <div className="flex justify-center items-center h-64">
-                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+                  <div className="h-6 w-6 animate-spin rounded-full border-2 border-ink-200 border-t-ink-900"></div>
                 </div>
               )}
               {activeTab === "browse" && profile.userType === "freelancer" && <GigBrowser userType={profile.userType} />}
@@ -514,6 +543,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
                 </>
               )}
               {activeTab === "profile" && <UserProfile profile={profile} onEditPhoto={() => setShowProfilePhotoModal(true)} />}
+              {activeTab === "settings" && <AccountSettings profile={profile} />}
               {activeTab === "contact" && <ContactPage />}
             </Suspense>
           </div>

@@ -156,8 +156,8 @@ export function ProposalActions({
           Reject
         </button>
       </div>
-      <div className="bg-blue-50 text-blue-800 text-xs p-3 rounded-lg 
-                      flex items-start gap-2 border border-blue-100">
+      <div className="bg-ink-100 dark:bg-dark-surface-2 text-ink-700 dark:text-ink-200 text-xs p-3 rounded-lg 
+                      flex items-start gap-2 border border-ink-200 dark:border-dark-border">
         <span className="text-base leading-none">🔒</span>
         <p className="font-medium">
           Your money is safe. Payment is held securely in escrow and released 

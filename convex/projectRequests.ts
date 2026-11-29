@@ -208,7 +208,7 @@ export const createProposal = mutation({
       type: "new_proposal",
       message: `You have a new proposal for your project: ${project.title}`,
       isRead: false,
-      link: `/projects/${args.projectId}/proposals`,
+      link: "/dashboard?tab=projects",
     });
 
     // Send email notification to the client

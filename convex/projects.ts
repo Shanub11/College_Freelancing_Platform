@@ -4,6 +4,8 @@ import { Doc, Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import { enforceRateLimit } from "./rateLimiter";
+import { computeFreelancerPayout, computePlatformFee } from "./lib/fees";
+import { isEmailVerified } from "./lib/emailVerification";
 import { enforceModerationOnFields } from "./moderation";
 import { paginationOptsValidator } from "convex/server";
 
@@ -29,6 +31,19 @@ export const createProject = mutation({
     const clientId = await getAuthUserId(ctx);
     if (!clientId) {
       throw new Error("You must be logged in to create a project.");
+    }
+
+    // Require a verified email before the first transaction, so projects and
+    // transactional emails always reach a real inbox.
+    const postingProfile = await ctx.db
+      .query("profiles")
+      .withIndex("by_user", (q) => q.eq("userId", clientId))
+      .unique();
+    if (!(await isEmailVerified(ctx, clientId, postingProfile))) {
+      throw new Error(
+        "Please verify your email address before posting a project. " +
+          "Go to Dashboard → Account Settings → Verify email."
+      );
     }
 
     // Server-side length validation
@@ -351,12 +366,41 @@ export const getFreelancerPublicProfile = query({
       imageUrl: item.image ? await ctx.storage.getUrl(item.image) : null,
     }))) : [];
     
+    // SECURITY: this query is reachable by any signed-in user (and by the
+    // public profile route), so return an explicit allow-list of fields.
+    // Spreading the document would leak collegeEmail, studentId, the Razorpay
+    // account/stakeholder ids and bank details to every visitor.
     const profileWithPortfolio = {
-      ...profile,
+      userId: profile.userId,
+      userType: profile.userType,
+      firstName: profile.firstName,
+      lastName: profile.lastName,
+      profilePicture: profile.profilePicture,
+      bio: profile.bio,
+      tagline: profile.tagline,
+      collegeName: profile.collegeName,
+      graduationYear: profile.graduationYear,
+      isVerified: profile.isVerified,
+      skills: profile.skills,
       portfolioItems,
+      company: profile.company,
+      identity: profile.identity,
+      hiringPreferences: profile.hiringPreferences,
+      preferredCommunication: profile.preferredCommunication,
+      website: profile.website,
+      linkedin: profile.linkedin,
+      industry: profile.industry,
+      teamSize: profile.teamSize,
+      averageRating: profile.averageRating,
+      totalReviews: profile.totalReviews,
+      tier: profile.tier,
+      isPayoutReady: profile.isPayoutReady,
+      publicSlug: profile.publicSlug,
+      isPublicProfile: profile.isPublicProfile,
+      privacySettings: profile.privacySettings,
     };
 
-    // FIX H3: Use the by_freelancer_and_status index to count completed orders
+    // Use the by_freelancer_and_status index to count completed orders
     // instead of fetching ALL orders with an unbounded .collect().
     const completedOrdersForStats = await ctx.db
       .query("orders")
@@ -373,7 +417,8 @@ export const getFreelancerPublicProfile = query({
         onTimeCount++;
       }
     }
-    const onTimeRate = completedCount > 0 ? Math.round((onTimeCount / completedCount) * 100) : 100;
+    // No completed orders means there is no on-time history to report.
+    const onTimeRate = completedCount > 0 ? Math.round((onTimeCount / completedCount) * 100) : undefined;
 
     // Limit to 20 most recent completed orders to prevent unbounded N+1 queries
     const completedOrders = await ctx.db
@@ -427,7 +472,7 @@ export const getFreelancerPublicProfile = query({
       })
     );
 
-    // FIX H3: Cap activity log scan at 365 entries.
+    // Cap activity log scan at 365 entries.
     // An unbounded .collect() on activityLogs can time out for power users
     // who have thousands of log entries. We only need recent activity for the heatmap.
     const activityLogs = await ctx.db
@@ -466,14 +511,14 @@ export const getClientPublicProfile = query({
     const postedProjects = await ctx.db
       .query("projectRequests")
       .withIndex("by_client", (q) => q.eq("clientId", args.userId))
-      .take(50); // FIX Item 13: was .take(500) — fetch only what we need for a count
+      .take(50); // Only what we need for a count.
 
     const completedOrders = await ctx.db
       .query("orders")
       .withIndex("by_client_and_status", (q) =>
         q.eq("clientId", args.userId).eq("status", "completed")
       )
-      .take(50); // FIX Item 13: was .take(500) — fetch only what we need for a count
+      .take(50); // Only what we need for a count.
 
     const publicReviews = await ctx.db
       .query("reviews")
@@ -494,8 +539,31 @@ export const getClientPublicProfile = query({
       })
     );
 
+    // SECURITY: allow-list public fields only. This query is callable by any
+    // signed-in user, so returning the raw profile document would expose
+    // collegeEmail, studentId and payout/bank identifiers.
+    const publicProfile = {
+      userId: profile.userId,
+      userType: profile.userType,
+      firstName: profile.firstName,
+      lastName: profile.lastName,
+      profilePicture: profile.profilePicture,
+      bio: profile.bio,
+      tagline: profile.tagline,
+      company: profile.company,
+      identity: profile.identity,
+      industry: profile.industry,
+      teamSize: profile.teamSize,
+      website: profile.website,
+      linkedin: profile.linkedin,
+      hiringPreferences: profile.hiringPreferences,
+      isVerified: profile.isVerified,
+      averageRating: profile.averageRating,
+      totalReviews: profile.totalReviews,
+    };
+
     return {
-      profile,
+      profile: publicProfile,
       postedProjectsCount: postedProjects.length,
       completedHiresCount: completedOrders.length,
       reviews: reviewsWithReviewer,
@@ -664,14 +732,14 @@ export const createDirectOrder = mutation({
       throw new Error("You cannot hire yourself.");
     }
 
-    // Item 22: Require email verification before placing orders.
+    // Require email verification before placing orders.
     // This prevents fake-email signups from spamming orders and ensures all
     // transactional emails reach a real inbox.
     const clientProfile = await ctx.db
       .query("profiles")
       .withIndex("by_user", (q) => q.eq("userId", clientId))
       .unique();
-    if (!clientProfile?.emailVerified) {
+    if (!(await isEmailVerified(ctx, clientId, clientProfile))) {
       throw new Error(
         "Please verify your email address before placing an order. " +
         "Go to your dashboard → Settings → Verify Email."
@@ -703,8 +771,8 @@ export const createDirectOrder = mutation({
       );
     }
 
-    const platformFee = Math.round(args.price * 0.10);
-    const freelancerPayout = args.price - platformFee;
+    const platformFee = computePlatformFee(args.price);
+    const freelancerPayout = computeFreelancerPayout(args.price);
 
     const orderId = await ctx.db.insert("orders", {
       clientId,
@@ -741,8 +809,18 @@ export const submitDelivery = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Unauthorized");
     const order = await ctx.db.get(args.orderId);
     if (!order || order.freelancerId !== userId) throw new Error("Unauthorized");
+
+    await enforceRateLimit(
+      ctx,
+      userId as Id<"users">,
+      "delivery_submit",
+      10,
+      24 * 60 * 60 * 1000,
+      "You have submitted work too many times today. Please try again tomorrow."
+    );
 
     // Validate the delivery link to prevent javascript: / data: XSS vectors.
     if (args.link !== undefined && args.link !== "") {
@@ -772,7 +850,7 @@ export const submitDelivery = mutation({
       type: "order_submitted",
       message: `Freelancer has submitted work for "${order.title}". You have 3 days to review.`,
       isRead: false,
-      link: `/orders`,
+      link: "/dashboard?tab=orders",
     });
 
     // Send email notification to the client
@@ -802,36 +880,6 @@ export const submitDelivery = mutation({
   }
 });
 
-/**
- * Soft-deletes an order by setting deletedAt timestamp.
- * Admin only. Use instead of hard deletion to preserve financial records.
- */
-export const softDeleteOrder = internalMutation({
-  args: {
-    orderId: v.id("orders"),
-    reason: v.string(),
-  },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const order = await ctx.db.get(args.orderId);
-    if (!order) throw new Error("Order not found");
-
-    await ctx.db.patch(args.orderId, {
-      deletedAt: Date.now(),
-    });
-
-    await ctx.db.insert("activityLogs", {
-      action: "Order Soft Deleted",
-      details: `Order ${args.orderId} soft-deleted. Reason: ${args.reason}`,
-      userId: order.clientId,
-      timestamp: Date.now(),
-      relatedId: args.orderId,
-    });
-
-    return null;
-  },
-});
-
 export const requestRevision = mutation({
   args: {
     orderId: v.id("orders"),
@@ -840,9 +888,20 @@ export const requestRevision = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Unauthorized");
+
     const order = await ctx.db.get(args.orderId);
     if (!order || order.clientId !== userId) throw new Error("Unauthorized");
-    
+
+    await enforceRateLimit(
+      ctx,
+      userId as Id<"users">,
+      "revision_request",
+      10,
+      24 * 60 * 60 * 1000,
+      "You have requested too many revisions today. Please contact support."
+    );
+
     if ((order.revisionCount || 0) >= 2) throw new Error("Maximum revisions reached.");
 
     if (order.autoCompleteJobId) {
@@ -874,15 +933,44 @@ export const extendDeadline = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Unauthorized");
+
     const order = await ctx.db.get(args.orderId);
     if (!order || order.clientId !== userId) throw new Error("Unauthorized");
+
+    if (!Number.isInteger(args.days) || args.days < 1 || args.days > 30) {
+      throw new Error("You can extend a deadline by 1 to 30 days.");
+    }
+
+    // Only live work can be extended, and extending must not rewrite the
+    // order lifecycle state: a revision_requested order stays in revision
+    // until the freelancer resubmits.
+    if (order.status !== "active" && order.status !== "revision_requested") {
+      throw new Error("Only an in-progress or revision-requested order can be extended.");
+    }
+
+    await enforceRateLimit(
+      ctx,
+      userId as Id<"users">,
+      "order_extend_deadline",
+      10,
+      60 * 60 * 1000,
+      "You have extended too many deadlines in the last hour."
+    );
 
     const currentDeadline = order.deadline || Date.now();
     const newDeadline = currentDeadline + (args.days * 24 * 60 * 60 * 1000);
 
     await ctx.db.patch(args.orderId, {
       deadline: newDeadline,
-      status: "active" 
+    });
+
+    await ctx.db.insert("notifications", {
+      userId: order.freelancerId,
+      type: "deadline_extended",
+      message: `The deadline for "${order.title}" was extended by ${args.days} day(s).`,
+      isRead: false,
+      link: "/dashboard?tab=orders",
     });
 
     return null;
@@ -894,6 +982,8 @@ export const cancelLateOrder = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Unauthorized");
+
     const order = await ctx.db.get(args.orderId);
     if (!order || order.clientId !== userId) throw new Error("Unauthorized");
 
@@ -902,10 +992,19 @@ export const cancelLateOrder = mutation({
       throw new Error("Grace period (24h) has not ended yet. Cannot cancel.");
     }
 
+    await enforceRateLimit(
+      ctx,
+      userId as Id<"users">,
+      "order_cancel",
+      5,
+      24 * 60 * 60 * 1000,
+      "You have cancelled too many orders today. Please contact support."
+    );
+
     await ctx.db.patch(args.orderId, { status: "cancelled" });
     if (order.projectId) await ctx.db.patch(order.projectId, { status: "cancelled" });
 
-    // FIX H9: Trigger Razorpay refund so the client's escrow funds are returned.
+    // Trigger Razorpay refund so the client's escrow funds are returned.
     // Previously the order was marked "cancelled" in the DB but the money stayed
     // locked in Razorpay indefinitely. Now we schedule the same refund path used
     // by admin dispute resolution (resolved_refund).
@@ -914,6 +1013,24 @@ export const cancelLateOrder = mutation({
       internal.paymentActions.refundPaymentForDispute,
       { orderId: args.orderId }
     );
+
+    await ctx.db.insert("notifications", {
+      userId: order.freelancerId,
+      type: "order_cancelled",
+      message: `Order "${order.title}" was cancelled because it passed its deadline. The client has been refunded.`,
+      isRead: false,
+      link: "/dashboard?tab=orders",
+    });
+
+    const freelancerUser = await ctx.db.get(order.freelancerId);
+    if (freelancerUser?.email) {
+      await ctx.scheduler.runAfter(0, internal.email.sendOrderCancelledEmail, {
+        toEmail: freelancerUser.email,
+        toName: freelancerUser.email,
+        orderTitle: order.title,
+        refunded: true,
+      });
+    }
 
     return null;
   }
@@ -936,9 +1053,18 @@ export const autoCompleteOrder = internalMutation({
         type: "funds_released",
         message: `Order "${order.title}" was auto-completed. Funds are being released to your account!`,
         isRead: false,
+        link: "/dashboard?tab=earnings",
       });
 
-      // FIX C1: Actually trigger the Razorpay transfer so funds reach the freelancer.
+      await ctx.db.insert("notifications", {
+        userId: order.clientId,
+        type: "order_completed",
+        message: `Order "${order.title}" was completed automatically after the review window.`,
+        isRead: false,
+        link: "/dashboard?tab=orders",
+      });
+
+      // Actually trigger the Razorpay transfer so funds reach the freelancer.
       // Without this call the DB showed "completed" but Razorpay never paid anyone.
       await ctx.scheduler.runAfter(
         0,

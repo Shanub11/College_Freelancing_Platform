@@ -1,5 +1,7 @@
 import { convexAuth, getAuthUserId } from "@convex-dev/auth/server";
 import { Password } from "@convex-dev/auth/providers/Password";
+import { PasswordResetEmail } from "./password";
+import { validatePasswordStrength } from "./lib/passwordPolicy";
 import Google from "@auth/core/providers/google";
 import { query } from "./_generated/server";
 import { v } from "convex/values";
@@ -16,7 +18,16 @@ import { v } from "convex/values";
 // Callback URL to whitelist in Google Cloud Console:
 //   https://<your-convex-site-url>/api/auth/callback/google
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
-  providers: [Password, Google],
+  providers: [
+    Password({
+      // Enables "Forgot password": Convex Auth issues a single-use, expiring
+      // reset code which we deliver over Brevo. See src/components/ForgotPassword.tsx.
+      reset: PasswordResetEmail,
+      // One policy for the backend and the frontend (src/lib import share).
+      validatePasswordRequirements: validatePasswordStrength,
+    }),
+    Google,
+  ],
 });
 
 export const loggedInUser = query({

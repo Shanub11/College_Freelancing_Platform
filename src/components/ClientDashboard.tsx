@@ -6,8 +6,9 @@ import { Id } from "../../convex/_generated/dataModel";
 import { ProposalActions } from "./ProposalActions";
 import { GigBrowser } from "./GigBrowser";
 import { compressImage } from "@/lib/imageUtils";
-import posthog from "posthog-js";
+import { track } from "../lib/analytics";
 import { PayButton } from "./PayButton";
+import { OrderActionButtons } from "./OrderActionButtons";
 import { Helmet } from "react-helmet-async";
 import { getProfilePictureUrl, getStorageUrl } from "@/lib/storageHelpers";
 import LoadingState from "./LoadingState";
@@ -25,7 +26,6 @@ import {
   Trophy, 
   Briefcase, 
   TrendingUp, 
-  Sparkles, 
   Lock, 
   Package, 
   Eye, 
@@ -75,7 +75,7 @@ export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport 
 
   const handleSelectProject = (projectId: Id<"projectRequests">) => {
     setSelectedProject(projectId);
-    posthog.capture("viewed_proposals", { projectId });
+    track("viewed_proposals", { projectId });
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -155,7 +155,7 @@ export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport 
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+          <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">
             {activeTab === "projects" && "My Projects"}
             {activeTab === "orders" && "My Orders"}
             {activeTab === "post-project" && "Post a Project"}
@@ -186,7 +186,7 @@ export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport 
                     <div className="p-4 text-center text-gray-500 dark:text-gray-400 dark:text-gray-500">No notifications</div>
                   ) : (
                     notifications.map((n: any) => (
-                      <div key={n._id} className={`p-4 border-b border-gray-100 dark:border-dark-border hover:bg-gray-50 dark:bg-dark-surface-2 cursor-pointer transition-colors ${!n.isRead ? 'bg-blue-50' : ''}`} onClick={() => { if (!n.isRead) markAsRead({ notificationId: n._id }); }}>
+                      <div key={n._id} className={`p-4 border-b border-gray-100 dark:border-dark-border hover:bg-gray-50 dark:bg-dark-surface-2 cursor-pointer transition-colors ${!n.isRead ? 'bg-ink-100 dark:bg-dark-surface-2' : ''}`} onClick={() => { if (!n.isRead) markAsRead({ notificationId: n._id }); }}>
                         <p className="text-sm text-gray-800 dark:text-gray-200">{n.message}</p>
                         <span className="text-xs text-gray-500 dark:text-gray-400 dark:text-gray-500 mt-1 block">{new Date(n._creationTime).toLocaleDateString()}</span>
                       </div>
@@ -226,7 +226,7 @@ export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport 
             )}
             {ordersStatus === "LoadingMore" && (
               <div className="flex justify-center mt-6">
-                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600" />
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-ink-500" />
               </div>
             )}
           </>
@@ -332,12 +332,6 @@ function OrderList({ orders, onOpenSupport }: { orders: any[], onOpenSupport?: (
     }
   };
 
-  const handleReleaseFunds = async (orderId: string) => {
-    if (confirm("Are you sure you want to approve this work and release funds to the freelancer?\n\n⚠️ This action cannot be undone.")) {
-      // In a real app, call a Convex mutation here.
-      toast.success("Work approved and funds released to the freelancer!");
-    }
-  };
 
   if (orders.length === 0) {
     return (
@@ -354,37 +348,37 @@ function OrderList({ orders, onOpenSupport }: { orders: any[], onOpenSupport?: (
       case 'in_progress':
       case 'active':
         return (
-          <span className="bg-primary-100 dark:bg-primary-900/20 text-blue-800 border-transparent px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 w-fit">
-            <Clock className="w-3.5 h-3.5 text-blue-600 animate-pulse" /> In Progress
+          <span className="bg-primary-100 dark:bg-primary-900/20 text-ink-800 dark:text-ink-100 border-transparent px-2 py-0.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] font-medium flex items-center gap-1.5 w-fit">
+            <Clock className="w-3 h-3 text-ink-600 dark:text-ink-300" /> In Progress
           </span>
         );
       case 'completed':
         return (
-          <span className="bg-green-100 text-green-800 border-transparent px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 w-fit">
-            <CheckCircle2 className="w-3.5 h-3.5 text-green-600" /> Completed
+          <span className="bg-green-100 text-green-800 border-transparent px-2 py-0.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] font-medium flex items-center gap-1.5 w-fit">
+            <CheckCircle2 className="w-3 h-3" /> Completed
           </span>
         );
       case 'delivered':
         return (
-          <span className="bg-yellow-100 text-yellow-800 border-transparent px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 w-fit">
-            <Eye className="w-3.5 h-3.5 text-yellow-600" /> Awaiting Approval
+          <span className="bg-yellow-100 text-yellow-800 border-transparent px-2 py-0.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] font-medium flex items-center gap-1.5 w-fit">
+            <Eye className="w-3 h-3" /> Awaiting Approval
           </span>
         );
       case 'cancelled':
         return (
-          <span className="bg-red-100 text-red-800 border-transparent px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 w-fit">
-            <XCircle className="w-3.5 h-3.5 text-red-600" /> Cancelled
+          <span className="bg-red-100 text-red-800 border-transparent px-2 py-0.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] font-medium flex items-center gap-1.5 w-fit">
+            <XCircle className="w-3 h-3" /> Cancelled
           </span>
         );
       case 'disputed':
         return (
-          <span className="bg-red-100 text-red-800 border-transparent px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 w-fit">
-            <AlertTriangle className="w-3.5 h-3.5 text-red-600" /> Disputed
+          <span className="bg-red-100 text-red-800 border-transparent px-2 py-0.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] font-medium flex items-center gap-1.5 w-fit">
+            <AlertTriangle className="w-3 h-3" /> Disputed
           </span>
         );
       default:
         return (
-          <span className="bg-gray-100 dark:bg-dark-surface-2 text-gray-800 dark:text-gray-200 border-transparent px-3 py-1.5 rounded-full text-xs font-bold capitalize w-fit">
+          <span className="bg-gray-100 dark:bg-dark-surface-2 text-gray-800 dark:text-gray-200 border-transparent px-2 py-0.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] font-medium capitalize w-fit">
             {status.replace('_', ' ')}
           </span>
         );
@@ -395,17 +389,20 @@ function OrderList({ orders, onOpenSupport }: { orders: any[], onOpenSupport?: (
     <div className="space-y-4">
       {orders.map((order) => (
         <div key={order._id} className="bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-lg shadow-sm p-6 group hover:shadow-md transition-colors">
-          <div className="flex justify-between items-start mb-4">
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">{order.title}</h3>
+          <div className="flex justify-between items-start gap-3 mb-4">
+            <div className="min-w-0">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2 break-words">{order.title}</h3>
               {order.freelancer && (
                 <OrderFreelancerAvatar freelancer={order.freelancer} />
               )}
             </div>
-            <div className="text-right">
+            <div className="shrink-0 text-right">
               {getStatusChip(order.status)}
               <p className="text-sm text-gray-500 dark:text-gray-400 dark:text-gray-500 mt-1 font-medium">Price: ₹{order.price}</p>
             </div>
+          </div>
+          <div className="mt-4 pt-1">
+            <OrderActionButtons order={order} role="client" />
           </div>
           <div className="mt-4 pt-4 border-t border-gray-100 dark:border-dark-border flex justify-end gap-3">
             {order.status === 'pending_payment' && (
@@ -415,7 +412,7 @@ function OrderList({ orders, onOpenSupport }: { orders: any[], onOpenSupport?: (
             )}
             <button 
               onClick={() => setViewOrder(order)}
-              className="bg-primary-50 dark:bg-primary-900/10 text-primary-700 dark:text-primary-400 border-transparent px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary-100 dark:bg-primary-900/20 transition-colors"
+              className="btn-secondary !px-4 !py-2 !text-sm"
             >
               View Details
             </button>
@@ -448,12 +445,12 @@ function OrderList({ orders, onOpenSupport }: { orders: any[], onOpenSupport?: (
         <ReviewModal orderId={reviewOrderId} onClose={() => setReviewOrderId(null)} />
       )}
       {viewOrder && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-dark-surface rounded-lg shadow-xl w-full max-w-lg p-6 relative">
-            <button onClick={() => setViewOrder(null)} className="absolute top-4 right-4 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors">
+        <div className="fixed inset-0 bg-ink-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setViewOrder(null)}>
+          <div role="dialog" aria-modal="true" aria-label="Order details" onClick={(e) => e.stopPropagation()} className="bg-white dark:bg-dark-surface rounded-lg shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 relative">
+            <button onClick={() => setViewOrder(null)} aria-label="Close order details" className="absolute top-4 right-4 p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors">
               <X className="w-5 h-5" />
             </button>
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">Order Details</h2>
+            <h2 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white mb-4">Order Details</h2>
             <div className="space-y-4">
               <div>
                 <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">Title</h3>
@@ -512,7 +509,7 @@ function ReviewModal({ orderId, onClose }: { orderId: Id<"orders">, onClose: () 
           <X className="w-5 h-5" />
         </button>
         <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">Leave a Review</h2>
-        <div className="bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-900/30 text-blue-800 p-3 rounded-lg text-sm mb-6">
+        <div className="bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-900/30 text-ink-700 dark:text-ink-200 p-3 rounded-lg text-sm mb-6">
           <strong>Double-Blind Review:</strong> Your review will remain hidden until both you and the other party have submitted feedback. This ensures honest ratings!
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -528,7 +525,7 @@ function ReviewModal({ orderId, onClose }: { orderId: Id<"orders">, onClose: () 
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Feedback</label>
-            <textarea required value={comment} onChange={(e) => setComment(e.target.value)} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-blue-500 focus:border-blue-500" rows={4} placeholder="Share your experience..." />
+            <textarea required value={comment} onChange={(e) => setComment(e.target.value)} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-ink-500 focus:border-ink-500" rows={4} placeholder="Share your experience..." />
           </div>
           <button type="submit" disabled={isSubmitting} className="w-full bg-primary-600 text-white font-medium py-3 rounded-lg hover:bg-primary-700 shadow-sm disabled:opacity-50 transition-colors">
             {isSubmitting ? "Submitting..." : "Submit Review"}
@@ -555,9 +552,9 @@ function ProjectList({ projects, onSelectProject, onReleaseFunds }: { projects: 
     <div className="space-y-4">
       {projects.map((project) => (
         <div key={project._id} className="bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-lg shadow-sm p-6 group hover:shadow-md transition-colors">
-          <div className="flex justify-between items-start mb-4">
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">{project.title}</h3>
+          <div className="flex justify-between items-start gap-3 mb-4">
+            <div className="min-w-0">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2 break-words">{project.title}</h3>
               <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500 mb-3">{project.description}</p>
               <div className="flex flex-wrap gap-2 mb-3">
                 {project.skills.map((skill: string) => (
@@ -580,8 +577,8 @@ function ProjectList({ projects, onSelectProject, onReleaseFunds }: { projects: 
                   <CheckCircle2 className="w-4 h-4" /> Release Funds
                 </button>
               ) : project.status === 'completed' ? (
-                <span className="bg-green-100 text-green-800 border-transparent px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-green-600" /> Completed
+                <span className="bg-green-100 text-green-800 border-transparent px-2 py-0.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] font-medium whitespace-nowrap flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3 h-3" /> Completed
                 </span>
               ) : (
                 <button
@@ -625,7 +622,7 @@ function ProjectProposals({
         Back to Projects
       </button>
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Proposals for {project?.title}</h1>
+        <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">Proposals for {project?.title}</h1>
         <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500">Review proposals from freelancers for your project.</p>
       </div>
       {proposals.length === 0 ? (
@@ -643,7 +640,7 @@ function ProjectProposals({
                   <p className="font-semibold text-lg text-gray-900 dark:text-white">{p.freelancerName}</p>
                   <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500">Proposed Price: <span className="font-medium text-primary-600 dark:text-primary-400">₹{p.proposedPrice}</span></p>
                 </div>
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <p className={`text-sm font-semibold px-2 py-1 border rounded-full ${
                     p.status === 'accepted' ? 'bg-green-100 text-green-800 border-transparent' : 
                     p.status === 'payment_pending' ? 'bg-yellow-100 text-yellow-800 border-transparent' :
@@ -689,7 +686,6 @@ function ProjectProposals({
       {project?.status === 'open' && (
         <div className="mt-12 border-t border-gray-200 dark:border-dark-border pt-8">
           <div className="flex items-center gap-2 mb-6">
-            <Sparkles className="w-6 h-6 text-yellow-500 animate-pulse" />
             <div>
               <h2 className="text-xl font-bold text-gray-900 dark:text-white">Recommended Freelancers</h2>
               <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500 text-sm">Top matches based on skills, rating, and college.</p>
@@ -768,9 +764,6 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
   if (completedProjects.length >= 10) level = "Top Talent";
   else if (completedProjects.length >= 3) level = "Rising Star";
 
-  // Calculate Success Rate (Mocked/Basic calculation for now)
-  const successRate = 100;
-
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       <Helmet>
@@ -807,7 +800,7 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
               )}
             </div>
 
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-0.5">
+            <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white mb-0.5">
               {profile.firstName} {profile.lastName}
             </h1>
             <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 font-medium mb-3">
@@ -847,9 +840,9 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
             {/* Tier badge */}
             <div className={`w-full px-4 py-3 rounded-xl text-center mb-3 ${
               level === "Top Talent" 
-                ? "bg-gradient-to-r from-yellow-50 to-amber-50 border border-yellow-200" 
+                ? "bg-warning-50 border border-warning-500/30" 
                 : level === "Rising Star" 
-                ? "bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200"
+                ? "bg-ink-50 border border-ink-200"
                 : "bg-gray-50 dark:bg-dark-surface-2 border border-gray-200 dark:border-dark-border"
             }`}>
               <p className="text-xs text-gray-500 dark:text-gray-400 dark:text-gray-500 font-medium uppercase tracking-wider mb-0.5">
@@ -902,7 +895,7 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
               <div className="bg-gray-50 dark:bg-dark-surface-2 border border-gray-100 dark:border-dark-border rounded-xl p-4 flex flex-col justify-between items-center">
                 <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 text-xs font-semibold uppercase tracking-wider mb-1">Success</p>
                 <div className="flex items-center justify-center gap-1">
-                  <span className="text-xl font-bold text-gray-900 dark:text-white">{profileData?.onTimeRate !== undefined ? profileData.onTimeRate + '%' : 'N/A'}</span>
+                  <span className="text-xl font-bold text-gray-900 dark:text-white">{typeof profileData?.onTimeRate === 'number' ? profileData.onTimeRate + '%' : 'N/A'}</span>
                   <TrendingUp className="w-4 h-4 text-green-500" />
                 </div>
                 <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1">On-Time Delivery</p>
@@ -922,7 +915,7 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
               <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Skills</h3>
               <div className="flex flex-wrap gap-2">
                 {profile.skills?.length ? profile.skills.map((skill: string) => (
-                  <span key={skill} className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border text-gray-700 dark:text-gray-300 px-3 py-1.5 rounded-full text-xs font-medium hover:border-blue-300 hover:text-primary-600 dark:text-primary-400 transition-colors shadow-sm">
+                  <span key={skill} className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border text-gray-700 dark:text-gray-300 px-3 py-1.5 rounded-full text-xs font-medium hover:border-ink-500 hover:text-primary-600 dark:text-primary-400 transition-colors shadow-sm">
                     {skill}
                   </span>
                 )) : <span className="text-gray-500 dark:text-gray-400 dark:text-gray-500 text-sm">No skills listed.</span>}
@@ -931,7 +924,7 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
           </div>
         </div>
 
-        {/* LeetCode Style Activity Graph (Mocked for visual representation) */}
+        {/* Activity heatmap, built from real completed-order timestamps */}
         <div className="border-t border-gray-200 dark:border-dark-border pt-8 mt-8">
           <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Activity Map</h3>
           <div className="bg-gray-50 dark:bg-dark-surface-2 border border-gray-200 dark:border-dark-border p-6 rounded-lg">
@@ -1102,23 +1095,19 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
                   <p className="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500 mt-2 line-clamp-2">{gig.description}</p>
                   <div className="mt-4 flex items-center justify-between border-t pt-3 text-sm text-gray-500 dark:text-gray-400 dark:text-gray-500">
                     <span>⏱️ {gig.deliveryTime} days</span>
-                    <button
-                      onClick={() => {
-                        if (!profile.isPayoutReady) {
-                          toast.error("This freelancer is still completing payout verification.");
-                          return;
-                        }
-                        setHireGig(gig);
-                      }}
-                      disabled={!profile.isPayoutReady}
-                      className={`px-4 py-1.5 rounded-lg text-sm font-bold transition-colors shadow-sm ${
-                        profile.isPayoutReady 
-                          ? "bg-primary-600 text-white hover:bg-primary-700" 
-                          : "bg-gray-100 dark:bg-dark-surface-2 text-gray-400 dark:text-gray-500 cursor-not-allowed"
-                      }`}
-                    >
-                      {profile.isPayoutReady ? "Hire Now" : "Coming Soon"}
-                    </button>
+                    {profile.isPayoutReady ? (
+                      <button
+                        onClick={() => setHireGig(gig)}
+                        className="px-4 py-1.5 rounded-lg text-sm font-bold transition-colors shadow-sm bg-primary-600 text-white hover:bg-primary-700"
+                      >
+                        Hire Now
+                      </button>
+                    ) : (
+                      <span className="max-w-[55%] text-right text-xs leading-snug text-gray-500 dark:text-gray-400">
+                        Payout setup pending — this freelancer must finish Razorpay payout
+                        onboarding before they can be hired.
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1248,27 +1237,27 @@ function DirectHireModal({ gig, onClose }: { gig: any, onClose: () => void }) {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Order Title</label>
-            <input required type="text" value={formData.title} onChange={(e) => setFormData(prev => ({...prev, title: e.target.value}))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors" />
+            <input required type="text" value={formData.title} onChange={(e) => setFormData(prev => ({...prev, title: e.target.value}))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent transition-colors" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Requirements & Instructions</label>
-            <textarea required rows={4} value={formData.description} onChange={(e) => setFormData(prev => ({...prev, description: e.target.value}))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors" />
+            <textarea required rows={4} value={formData.description} onChange={(e) => setFormData(prev => ({...prev, description: e.target.value}))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent transition-colors" />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Price (₹)</label>
-              <input required type="number" min="5" value={formData.price} onChange={(e) => setFormData(prev => ({...prev, price: parseInt(e.target.value) || 0}))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors" />
+              <input required type="number" min="5" value={formData.price} onChange={(e) => setFormData(prev => ({...prev, price: parseInt(e.target.value) || 0}))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent transition-colors" />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Delivery (Days)</label>
-              <input required type="number" min="1" value={formData.deliveryTime} onChange={(e) => setFormData(prev => ({...prev, deliveryTime: parseInt(e.target.value) || 1}))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors" />
+              <input required type="number" min="1" value={formData.deliveryTime} onChange={(e) => setFormData(prev => ({...prev, deliveryTime: parseInt(e.target.value) || 1}))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent transition-colors" />
             </div>
           </div>
           <div className="bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-900/30 p-4 rounded-lg text-sm flex gap-3">
-            <Lock className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+            <Lock className="w-5 h-5 text-ink-500 flex-shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold text-blue-900 mb-1">Secure Escrow Payment</p>
-              <p className="text-blue-800">Your ₹{formData.price} payment will be held securely in escrow and released to the freelancer only after you approve the delivered work.</p>
+              <p className="font-semibold text-ink-500 mb-1">Secure Escrow Payment</p>
+              <p className="text-ink-500">Your ₹{formData.price} payment will be held securely in escrow and released to the freelancer only after you approve the delivered work.</p>
             </div>
           </div>
           <button type="submit" disabled={isLoading} className="w-full bg-green-600 text-white font-bold py-3 rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors shadow-sm">
@@ -1292,7 +1281,6 @@ function PostProjectForm() {
 
   const categories = useQuery(api.categories.getCategories, {}) || [];
   const createProject = useMutation(api.projects.createProject);
-  const logActivity = useMutation((api as any).logs.logActivity);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1303,7 +1291,7 @@ function PostProjectForm() {
     }
 
     try {
-      const projectId = await createProject({
+      await createProject({
         title: formData.title,
         description: formData.description,
         category: formData.category,
@@ -1311,14 +1299,8 @@ function PostProjectForm() {
         skills: formData.skills,
       });
 
-      await logActivity({
-        action: "Project Created",
-        details: `Project "${formData.title}" created`,
-        relatedId: projectId,
-      });
-
       toast.success("Project posted successfully!");
-      posthog.capture("project_posted", { category: formData.category });
+      track("project_posted", { category: formData.category });
       
       // Reset form
       setFormData({
@@ -1328,8 +1310,12 @@ function PostProjectForm() {
         skills: [],
         deadline: "",
       });
-    } catch (error) {
-      toast.error("Failed to post project");
+    } catch (error: any) {
+      const message = String(error?.message || "")
+        .replace(/^\[CONVEX [^\]]*\]\s*(\[Request ID: [^\]]*\]\s*)?Server Error\s*/i, "")
+        .replace(/^Uncaught Error:\s*/i, "")
+        .split("\n")[0];
+      toast.error(message || "Failed to post project");
       console.error(error);
     }
   };

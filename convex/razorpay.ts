@@ -73,6 +73,10 @@ export const handleRazorpayWebhook = httpAction(async (ctx, request) => {
     return new Response("Webhook Error", { status: 400 });
   }
 
+  // Tracked so a failure after the idempotency claim can release it again and
+  // let Razorpay's retry actually reprocess the event.
+  let claimedEventId: string | null = null;
+
   try {
     // 2. Handle the event
     const event = JSON.parse(body);
@@ -86,6 +90,8 @@ export const handleRazorpayWebhook = httpAction(async (ctx, request) => {
           : typeof event.payload?.account?.entity?.id === "string"
             ? `${eventType}:${event.payload.account.entity.id}`
             : `${eventType}:${bodyHash}`;
+
+    claimedEventId = providerEventId;
 
     const claimed = await ctx.runMutation(
       internal.payments.claimRazorpayWebhookEvent,
@@ -136,6 +142,23 @@ export const handleRazorpayWebhook = httpAction(async (ctx, request) => {
   } catch (err) {
     console.error("Error processing Razorpay webhook:", err);
     sentry.captureException(err);
+
+    // Processing failed after the event was claimed. Release the claim so the
+    // retry Razorpay sends (because of this 500) is not skipped as a duplicate.
+    if (claimedEventId) {
+      try {
+        await ctx.runMutation(internal.payments.releaseRazorpayWebhookEvent, {
+          eventId: claimedEventId,
+        });
+      } catch (releaseErr) {
+        console.error(
+          "[Webhook] Failed to release event claim; manual reconciliation required:",
+          claimedEventId,
+          releaseErr
+        );
+      }
+    }
+
     return new Response("Internal Server Error", { status: 500 });
   }
 });

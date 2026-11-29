@@ -3,6 +3,7 @@ import { mutation, query, MutationCtx } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
+import { enforceRateLimit } from "./rateLimiter";
 
 export const submitReview = mutation({
   args: {
@@ -16,7 +17,16 @@ export const submitReview = mutation({
     if (!authUserId) throw new Error("Unauthorized");
     const userId = authUserId as Id<"users">;
 
-    // Item 17: Validate rating range server-side.
+    await enforceRateLimit(
+      ctx,
+      userId,
+      "review_submit",
+      10,
+      24 * 60 * 60 * 1000,
+      "You have submitted too many reviews today."
+    );
+
+    // Validate rating range server-side.
     // v.number() only checks type — without this a client could submit
     // rating: 999 and permanently corrupt a freelancer's average.
     if (
@@ -109,6 +119,20 @@ export const submitReview = mutation({
       });
     }
 
+    // Notify the person being reviewed. Sent only once both sides have reviewed,
+    // so the double-blind rule (each side writes before seeing the other) holds.
+    if (otherReview) {
+      await ctx.db.insert("notifications", {
+        userId: revieweeId,
+        type: "review_received",
+        message: `You received a ${args.rating}/5 review from the ${
+          isClient ? "client" : "freelancer"
+        } on "${order.title}".`,
+        isRead: false,
+        link: "/dashboard?tab=profile",
+      });
+    }
+
     // Log activity
     await ctx.db.insert("activityLogs", {
       action: "Review Submitted",
@@ -130,7 +154,7 @@ async function updateProfileRating(ctx: MutationCtx, userId: Id<"users">) {
 
   if (!profile) return;
 
-  // Item 2: Cap at 1000 to avoid unbounded scans. At 1000 reviews the
+  // Cap at 1000 to avoid unbounded scans. At 1000 reviews the
   // average is statistically stable. Use take() instead of collect() so
   // Convex does not read tens of thousands of rows on popular freelancers.
   const publicReviews = await ctx.db
@@ -150,7 +174,7 @@ async function updateProfileRating(ctx: MutationCtx, userId: Id<"users">) {
 }
 
 async function updateGigRating(ctx: MutationCtx, gigId: Id<"gigs">) {
-  // Item 4: Cap at 500 to prevent unbounded scans on popular gigs.
+  // Cap at 500 to prevent unbounded scans on popular gigs.
   const orders = await ctx.db
     .query("orders")
     .withIndex("by_gig", (q) => q.eq("gigId", gigId))
@@ -182,10 +206,20 @@ async function updateGigRating(ctx: MutationCtx, gigId: Id<"gigs">) {
 
 export const getOrderReviews = query({
   args: { orderId: v.id("orders") },
-  // TODO: Replace v.any() with a precise validator once review shape is stable
-  returns: v.any(),
+  returns: v.array(
+    v.object({
+      _id: v.id("reviews"),
+      _creationTime: v.number(),
+      orderId: v.id("orders"),
+      reviewerId: v.id("users"),
+      revieweeId: v.id("users"),
+      rating: v.number(),
+      comment: v.string(),
+      isPublic: v.boolean(),
+    })
+  ),
   handler: async (ctx, args) => {
-    // Item 14: Require authentication. Reviews reveal order participants.
+    // Require authentication. Reviews reveal order participants.
     // Public review display (e.g. freelancer profile page) should use
     // getPublicReviewsForUser instead, which only returns isPublic: true rows.
     const userId = await getAuthUserId(ctx) as Id<"users"> | null;

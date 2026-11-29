@@ -82,8 +82,8 @@ export function ProfileSetup() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-dark-bg md:flex transition-colors">
-      <div className="hidden md:flex md:w-1/2 min-h-screen bg-gradient-to-br from-primary-600 via-primary-700 to-accent flex-col items-center justify-center p-12 relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-mesh opacity-30" />
+      <div className="hidden md:flex md:w-1/2 min-h-screen bg-ink-900 flex-col items-center justify-center p-12 relative overflow-hidden">
+        <div className="absolute inset-0 grain opacity-40" />
         <div className="relative z-10 text-center">
           <div className="w-16 h-16 bg-white/10 backdrop-blur-md rounded-xl border border-white/20 flex items-center justify-center mx-auto mb-6 shadow-lg">
             <span className="text-white font-bold text-2xl">CG</span>
@@ -104,7 +104,7 @@ export function ProfileSetup() {
             ))}
           </div>
         </div>
-        <p className="absolute bottom-12 text-sm text-primary-100 font-medium z-10">Join 1,000+ students already earning</p>
+        <p className="absolute bottom-12 text-sm text-primary-100 font-medium z-10">Escrow-protected payments · Verified college students</p>
       </div>
 
       <div className="w-full md:w-1/2 min-h-screen bg-gray-50 dark:bg-dark-bg flex items-center justify-center p-4 md:p-8">
@@ -123,7 +123,7 @@ export function ProfileSetup() {
                 <span className="text-white font-bold text-2xl">CG</span>
               </div>
               
-              <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">Welcome to CollegeGig</h1>
+              <h1 className="font-display text-[2.25rem] leading-[1.08] text-gray-900 dark:text-white">Welcome to CollegeGig</h1>
               <p className="text-gray-500 dark:text-gray-400 mt-2 font-medium">Let's set up your profile</p>
             </div>
 
@@ -142,7 +142,7 @@ export function ProfileSetup() {
                     }`}
                   >
                     <div className="flex items-start space-x-4">
-                      <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-sm flex-shrink-0">
+                      <div className="w-12 h-12 bg-ink-800 rounded flex items-center justify-center shadow-sm flex-shrink-0">
                         <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5z" />
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
@@ -171,7 +171,7 @@ export function ProfileSetup() {
                     }`}
                   >
                     <div className="flex items-start space-x-4">
-                      <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-xl flex items-center justify-center shadow-sm flex-shrink-0">
+                      <div className="w-12 h-12 bg-accent rounded flex items-center justify-center shadow-sm flex-shrink-0">
                         <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path
                             strokeLinecap="round"

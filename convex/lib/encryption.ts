@@ -14,7 +14,7 @@ const ENCRYPTED_PREFIX = "enc:";
 function getKey(): Buffer {
   const hexKey = process.env.MESSAGE_ENCRYPTION_KEY;
   if (!hexKey) {
-    // FIX H6: Convex does NOT set NODE_ENV the same way Node.js does, so the
+    // Convex does NOT set NODE_ENV the same way Node.js does, so the
     // previous `process.env.NODE_ENV === "production"` guard was unreliable.
     // In a local dev environment without the key the error below will surface
     // immediately during testing, ensuring developers set the key before launch.

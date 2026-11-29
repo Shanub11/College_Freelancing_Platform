@@ -4,7 +4,7 @@ import { api } from "../../convex/_generated/api";
 import { Id } from "../../convex/_generated/dataModel";
 import { toast } from "sonner";
 import { compressImage } from "@/lib/imageUtils";
-import posthog from "posthog-js";
+import { track } from "../lib/analytics";
 import type { AppProfile } from "@/lib/profileTypes";
 
 interface VerificationUploadProps {
@@ -102,7 +102,7 @@ export function VerificationUpload({ profile }: VerificationUploadProps) {
       });
 
       toast.success("Verification request submitted successfully!");
-      posthog.capture("verification_submitted", { college: formData.collegeName });
+      track("verification_submitted");
     } catch (error) {
       console.error("Verification submission error:", error);
       toast.error("Failed to submit verification request");
@@ -343,7 +343,7 @@ function VerificationForm({
 
   // Track funnel step progression
   useEffect(() => {
-    posthog.capture("verification_step_viewed", { step });
+    track("verification_step_viewed", { step });
   }, [step]);
 
   const handleSendOtp = async (e: React.FormEvent) => {

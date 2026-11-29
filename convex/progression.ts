@@ -375,7 +375,8 @@ async function buildPublicProfile(ctx: QueryCtx, profile: Doc<"profiles">) {
   for (const o of completedOrders) {
     if (!o.deadline || (o.submittedAt && o.submittedAt <= o.deadline)) onTimeCount++;
   }
-  const onTimeRate = projectCount > 0 ? Math.round((onTimeCount / projectCount) * 100) : 100;
+  // No completed orders means there is no on-time history to report.
+  const onTimeRate = projectCount > 0 ? Math.round((onTimeCount / projectCount) * 100) : undefined;
 
   // Repeat client rate
   const clientIds = completedOrders.map((o) => o.clientId.toString());

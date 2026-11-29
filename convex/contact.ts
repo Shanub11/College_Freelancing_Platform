@@ -42,7 +42,7 @@ export const submitContactForm = mutation({
       userId = null;
     }
 
-    // Item 3: Rate limit authenticated users (3 per hour).
+    // Rate limit authenticated users (3 per hour).
     // Unauthenticated submissions are guarded by the honeypot above.
     if (userId) {
       await enforceRateLimit(

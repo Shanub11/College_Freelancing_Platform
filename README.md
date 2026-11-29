@@ -1,29 +1,169 @@
-# College Freelancing Platform
-  
-This is a project built with [Chef](https://chef.convex.dev) using [Convex](https://convex.dev) as its backend.
- You can find docs about Chef with useful information like how to deploy to production [here](https://docs.convex.dev/chef).
-  
-This project is connected to the Convex deployment named [`astute-blackbird-778`](https://dashboard.convex.dev/d/astute-blackbird-778).
-  
-## Project structure
-  
-The frontend code is in the `app` directory and is built with [Vite](https://vitejs.dev/).
-  
-The backend code is in the `convex` directory.
-  
-`npm run dev` will start the frontend and backend servers.
+# CollegeGig
 
-## App authentication
+India's student-verified freelance marketplace. Clients post projects or hire from published
+gigs; verified college students deliver the work. Payments are held in escrow through Razorpay
+Route and released on approval.
 
-Chef apps use [Convex Auth](https://auth.convex.dev/) with Anonymous auth for easy sign in. You may wish to change this before deploying your app.
+- **Frontend:** React 19 + Vite + Tailwind (`src/`)
+- **Backend:** Convex (database, queries/mutations/actions, auth, file storage) (`convex/`)
+- **Auth:** `@convex-dev/auth` — email+password and Google
+- **Payments:** Razorpay orders + Route transfers, webhook-driven escrow
+- **Email:** Brevo transactional email
+- **Observability:** Sentry (frontend + Convex actions), PostHog (product analytics)
 
-## Developing and deploying your app
+## Local development
 
-Check out the [Convex docs](https://docs.convex.dev/) for more information on how to develop with Convex.
-* If you're new to Convex, the [Overview](https://docs.convex.dev/understanding/) is a good place to start
-* Check out the [Hosting and Deployment](https://docs.convex.dev/production/) docs for how to deploy your app
-* Read the [Best Practices](https://docs.convex.dev/understanding/best-practices/) guide for tips on how to improve you app further
+```bash
+npm install
+cp .env.example .env.local     # fill in VITE_CONVEX_URL and VITE_RAZORPAY_KEY_ID
+npx convex dev                 # in one terminal — creates/attaches your Convex deployment
+npm run dev                    # in another — Vite on http://localhost:5173
+```
 
-## HTTP API
+`npm run dev` runs `vite` and `convex dev` together. The first `convex dev` run creates the
+deployment and writes `CONVEX_DEPLOYMENT` into `.env.local`.
 
-User-defined http routes are defined in the `convex/router.ts` file. We split these routes into a separate file from `convex/http.ts` to allow us to prevent the LLM from modifying the authentication routes.
+### Scripts
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Vite + `convex dev` (hot reload both sides) |
+| `npm run typecheck` | Typechecks `convex/` and the frontend. Safe for CI. |
+| `npm run test` | Vitest unit tests (`tests/`) |
+| `npm run build` | Production frontend build |
+| `npm run check` | typecheck + test + build |
+| `npm run deploy:backend` | `convex deploy` — pushes functions + schema |
+
+## Environment variables
+
+See [`.env.example`](./.env.example). Two scopes:
+
+- **Frontend** (`VITE_*`): `.env.local` locally, or your host's build variables.
+  Only `VITE_CONVEX_URL` is mandatory; `VITE_RAZORPAY_KEY_ID` is required for checkout.
+- **Convex deployment**: `BREVO_API_KEY`, `BREVO_FROM_EMAIL`, `BREVO_FROM_NAME`,
+  `MESSAGE_ENCRYPTION_KEY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`,
+  `RAZORPAY_WEBHOOK_SECRET`, `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET`,
+  `SENTRY_DSN`, `APP_URL`, `ADMIN_EMAILS`.
+
+`MESSAGE_ENCRYPTION_KEY` must be a 64-character hex string. Chat sends fail loudly without it.
+
+## Transactional email (Brevo)
+
+All mail — signup/verification OTP, password reset, email change, order and payment
+notifications — is sent through Brevo's transactional API. The sender is defined once in
+`convex/lib/brevo.ts` and re-used by `convex/email.ts`, `convex/verification.ts` and
+`convex/password.ts`:
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `BREVO_API_KEY` | yes | — | API v3 key. Without it every send fails. |
+| `BREVO_FROM_EMAIL` | no | `notifications@collegegig.in` | From address. **Must be a validated sender, or on an authenticated domain, in Brevo.** |
+| `BREVO_FROM_NAME` | no | `CollegeGig` | From display name. |
+
+Set them on the deployment (not just `.env.local`), for dev and for production:
+
+```bash
+npx convex env set BREVO_API_KEY "$(grep -m1 '^BREVO_API_KEY=' .env.local | cut -d= -f2-)"
+npx convex env set BREVO_FROM_EMAIL notifications@collegegig.in --prod
+npx convex env set BREVO_FROM_NAME CollegeGig --prod
+```
+
+### The sender must be validated first
+
+Brevo validates the From address on every request. If the address is not validated and its
+domain is not authenticated, Brevo **accepts the API call (HTTP 201) and then discards the
+message**. A 2xx from the send path proves nothing. Observed failure:
+
+```
+Sending has been rejected because the sender you used verify@collegegig.in is not valid.
+Validate your sender or authenticate your domain
+```
+
+### DNS setup for `collegegig.in`
+
+1. Brevo → **Senders, Domains & Dedicated IPs → Domains → Add a domain** → `collegegig.in`.
+2. Add the DNS records Brevo displays at your DNS host: the `brevo-code` TXT record, the DKIM
+   record(s), and a DMARC TXT record. If the domain already has an SPF TXT record, edit it to
+   include Brevo instead of adding a second SPF record.
+3. Click **Verify** in Brevo. Propagation is usually minutes but can take up to 48 hours.
+4. Brevo → **Senders → Add a sender** → `notifications@collegegig.in` (and any other From
+   address you use) and confirm the verification email Brevo sends to that mailbox.
+
+Until the domain is authenticated, Brevo's free plan also rewrites the visible From to
+`<name>@<id>.brevosend.com`, which hurts deliverability.
+
+### Confirm delivery, not just acceptance
+
+After changing sender settings, send one real message (Settings → **Send verification code**,
+which triggers the OTP path) and check Brevo → **Transactional → Logs** for that message:
+
+- `requests` / `sent` only, or `error` with a reason — **not delivered**; read the reason and fix
+  the sender/domain.
+- **`delivered`** — Brevo handed the message to the recipient's mail server. Also confirm the
+  message in the actual inbox, and that the OTP or reset code it contains is accepted by the app.
+
+## Deploying to production
+
+1. **Backend**
+   ```bash
+   npx convex deploy
+   ```
+   Then in Convex Dashboard → Settings → Environment Variables set every backend variable above.
+2. **Google OAuth** — create a Web application credential in Google Cloud Console and add
+   `https://<deployment>.convex.site/api/auth/callback/google` as an authorised redirect URI.
+3. **Razorpay** — create the webhook pointing at `https://<deployment>.convex.site/razorpay`
+   with the events `payment.captured`, `payment.failed`, `transfer.processed`, `refund.processed`.
+   Put the webhook secret in `RAZORPAY_WEBHOOK_SECRET`.
+4. **Admin bootstrap** — set `ADMIN_EMAILS` to the founder/ops email addresses. Signing in with
+   one of those emails grants admin access (`profiles.checkIsAdmin`). You can also set
+   `isAdmin: true` on a profile row by hand.
+5. **Frontend** — deploy to Vercel with `VITE_CONVEX_URL`, `VITE_RAZORPAY_KEY_ID`,
+   `VITE_SENTRY_DSN`, `VITE_POSTHOG_KEY`. `vercel.json` already provides the SPA rewrite,
+   CSP and security headers.
+6. **Migrations** — sign in as an admin and run these once from the Convex dashboard
+   (`migrations.*`):
+   - `fixBudgets` — normalises legacy `{min,max}` project budgets to a number.
+   - `normalizeOrderStatus` — converts legacy `in_progress` orders to `active`.
+   - `backfillConversationUnreadCounts`
+   - `encryptExistingMessages` — repeat until it reports 0 remaining.
+
+   Only after `fixBudgets` returns 0 remaining can `projectRequests.budget` be tightened from
+   the current `number | {min,max}` union to a plain number in `convex/schema.ts`.
+
+## Feature map
+
+| Area | Where |
+| --- | --- |
+| Auth (password, Google, reset) | `convex/auth.ts`, `convex/password.ts`, `src/SignInForm.tsx`, `src/components/ForgotPassword.tsx` |
+| Account settings (email, password, delete, data export) | `convex/accounts.ts`, `convex/dataExport.ts`, `src/components/AccountSettings.tsx` |
+| Profiles, verification, payouts | `convex/profiles.ts`, `convex/verification.ts`, `src/components/ConnectRazorpay.tsx` |
+| Gigs / projects / proposals / orders | `convex/gigs.ts`, `convex/projectRequests.ts`, `convex/projects.ts`, `convex/proposals.ts` |
+| Payments & escrow | `convex/payments.ts`, `convex/paymentActions.ts`, `convex/razorpay.ts` |
+| Disputes | `convex/disputes.ts`, `src/components/OrderActionButtons.tsx` |
+| Admin | `src/components/AdminDashboard.tsx`, `src/pages/admin/*`, `convex/adminOps.ts` |
+| Chat (AES-GCM encrypted) | `convex/chat.ts`, `convex/lib/encryption.ts`, `src/components/Chat.tsx` |
+| Progression (XP/badges) | `convex/progression.ts` |
+| Legal | `/terms`, `/privacy`, `/refunds` |
+
+## Platform fee
+
+The 10% fee is defined exactly once, in `convex/lib/fees.ts` (`computePlatformFee` /
+`computeFreelancerPayout`). Never hardcode `0.1` or `* 0.9` anywhere else — emails and the
+ledger must agree.
+
+## Testing
+
+`npm run test` runs the Vitest suites in `tests/`: fee math, password policy, rate-limit
+windows, chat-message encryption, Razorpay webhook idempotency (via `convex-test`, no
+deployment needed) and a guard that every notification `link` resolves to a real route or
+dashboard tab.
+CI (`.github/workflows/ci.yml`) runs typecheck, tests and a frontend build on every push and
+pull request — it never deploys functions.
+
+## Payment webhook behaviour
+
+`razorpayWebhookEvents` makes webhook handling idempotent. The event is claimed before
+processing; if processing then throws, the handler releases the claim before returning 500 so
+Razorpay's retry is reprocessed instead of being skipped as a duplicate. If a claim cannot be
+released, the log line `[Webhook] Failed to release event claim` includes the event id for
+manual reconciliation against the Razorpay dashboard.

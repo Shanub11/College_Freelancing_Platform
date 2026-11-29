@@ -210,7 +210,7 @@ export const getGigs = query({
         })
         .take(args.limit || 20);
     } else if (args.category) {
-      // Item 12: When price filtering, fetch more rows up-front so the
+      // When price filtering, fetch more rows up-front so the
       // in-memory filter has a larger pool to work with. The filter runs
       // after .take() so results can appear empty if the first N rows don't
       // match the price range. A dedicated by_price index would fix this
@@ -280,7 +280,7 @@ export const getMyGigs = query({
     const userId = await getAuthUserId(ctx);
     if (!userId) return [];
 
-    // Item 6: Cap at 100 — no freelancer legitimately needs more than this
+    // Cap at 100 — no freelancer legitimately needs more than this
     // on a single dashboard load. Use pagination if ever needed beyond 100.
     const gigs = await ctx.db
       .query("gigs")
@@ -314,7 +314,7 @@ export const updateGig = mutation({
       throw new Error("Gig not found or unauthorized");
     }
 
-    // Item 11: Apply the same server-side validation as createGig so a
+    // Apply the same server-side validation as createGig so a
     // freelancer cannot use the update path to bypass the creation rules.
     if (args.title !== undefined) {
       if (args.title.trim().length < 10) {
@@ -346,7 +346,7 @@ export const updateGig = mutation({
   },
 });
 
-// FIX Item 21: Mutation to toggle a gig between active and paused states.
+// Mutation to toggle a gig between active and paused states.
 export const toggleGigStatus = mutation({
   args: {
     gigId: v.id("gigs"),

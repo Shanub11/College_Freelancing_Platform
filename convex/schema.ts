@@ -54,7 +54,12 @@ const applicationTables = {
     paymentVerified: v.optional(v.boolean()),
     // Admin flag
     isAdmin: v.optional(v.boolean()),
-    // Item 22: Tracks whether the user has verified their login email address
+    // Set by an admin to block a user from the marketplace.
+    isSuspended: v.optional(v.boolean()),
+    // Set when the user deletes their account; personal data is anonymized
+    // while financial history is retained.
+    deletedAt: v.optional(v.number()),
+    // Tracks whether the user has verified their login email address
     // via OTP. Required for clients before they can place orders.
     emailVerified: v.optional(v.boolean()),
     // Ratings
@@ -84,6 +89,7 @@ const applicationTables = {
     .index("by_user", ["userId"])
     .index("by_type", ["userType"])
     .index("by_verified", ["isVerified"])
+    .index("by_suspended", ["isSuspended"])
     .index("by_college", ["collegeName"])
     .index("by_razorpayAccountId", ["razorpayAccountId"])
     .searchIndex("search_skills", {

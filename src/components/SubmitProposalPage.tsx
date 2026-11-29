@@ -88,7 +88,7 @@ export function SubmitProposalPage() {
 
       <div className="max-w-3xl mx-auto p-4 sm:p-6 lg:p-8 w-full animate-fade-in-up">
         <div className="card p-6 md:p-10 relative overflow-hidden">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white tracking-tight">Submit a Proposal</h1>
+          <h1 className="font-display text-[2.25rem] leading-[1.1] text-gray-900 dark:text-white">Submit a Proposal</h1>
           <p className="text-gray-600 dark:text-gray-400 mt-2">For project: <span className="font-semibold text-gray-800 dark:text-gray-200">{project.title}</span></p>
 
           {submittedProposalId ? (
@@ -96,7 +96,7 @@ export function SubmitProposalPage() {
               <div className="w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner ring-4 ring-green-50/50 dark:ring-green-900/10">
                 <CheckCircle2 className="w-12 h-12 text-green-650" />
               </div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Proposal Submitted!</h2>
+              <h2 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white mb-2">Proposal Submitted!</h2>
               <p className="text-gray-500 dark:text-gray-400 max-w-sm mx-auto">The client has been notified. You can track your proposals on your dashboard.</p>
               <button
                 onClick={() => navigate(`/dashboard`)}

@@ -1,7 +1,7 @@
 import { usePaginatedQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { Link } from "react-router-dom";
-import posthog from "posthog-js";
+import { track } from "../lib/analytics";
 import { useInfiniteScroll } from "@/hooks/useInfiniteScroll";
 
 export function ProjectRequestsList() {
@@ -33,7 +33,7 @@ export function ProjectRequestsList() {
             <li key={req._id} className="py-4">
               <div className="flex flex-col sm:flex-row justify-between gap-4">
                 <div>
-                  <h3 className="text-lg font-semibold text-blue-600 hover:text-blue-800 transition-colors">
+                  <h3 className="text-lg font-semibold text-ink-500 hover:text-ink-500 transition-colors">
                     <Link to={`/projects/${req._id}`}>{req.title}</Link>
                   </h3>
                   <p className="text-sm text-gray-600 mt-1 line-clamp-2">
@@ -46,8 +46,8 @@ export function ProjectRequestsList() {
                 <div className="flex-shrink-0 flex flex-col sm:items-end gap-2">
                   <Link
                     to={`/projects/${req._id}`}
-                    onClick={() => posthog.capture("clicked_submit_proposal_start", { projectId: req._id })}
-                    className="bg-blue-600 text-white text-center px-4 py-2 rounded-lg font-semibold hover:bg-blue-700 shadow-sm transition-colors"
+                    onClick={() => track("clicked_submit_proposal_start", { projectId: req._id })}
+                    className="bg-ink-700 text-white text-center px-4 py-2 rounded-lg font-semibold hover:bg-ink-900 shadow-sm transition-colors"
                   >
                     Submit Proposal
                   </Link>
@@ -61,7 +61,7 @@ export function ProjectRequestsList() {
         </ul>
           {(status === "CanLoadMore" || status === "LoadingMore") && (
             <div ref={loadMoreRef} className="mt-6 flex justify-center pb-4">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-ink-500"></div>
             </div>
           )}
         </>

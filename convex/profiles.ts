@@ -6,6 +6,9 @@ import { paginationOptsValidator } from "convex/server";
 import { enforceRateLimit } from "./rateLimiter";
 import { Doc, Id } from "./_generated/dataModel";
 import { enforceModerationOnFields } from "./moderation";
+import { internal } from "./_generated/api";
+import { isBootstrapAdminEmail } from "./lib/adminBootstrap";
+import { isEmailVerified } from "./lib/emailVerification";
 
 type ProfilePortfolioItem = NonNullable<Doc<"profiles">["portfolioItems"]>[number];
 
@@ -14,7 +17,10 @@ async function isAdminByUserId(ctx: QueryCtx | MutationCtx, userId: Id<"users">)
     .query("profiles")
     .withIndex("by_user", (q) => q.eq("userId", userId))
     .unique();
-  return profile?.isAdmin === true;
+  if (profile?.isAdmin === true) return true;
+
+  const user = await ctx.db.get(userId);
+  return isBootstrapAdminEmail(user?.email);
 }
 
 export const getCurrentProfile = query({
@@ -30,6 +36,13 @@ export const getCurrentProfile = query({
 
     if (!profile) return null;
 
+    // Suspended accounts keep their login but lose marketplace access.
+    if (profile.isSuspended === true) {
+      throw new Error(
+        "Your account has been suspended. Please contact support@collegegig.in if you believe this is a mistake."
+      );
+    }
+
     let portfolioItems = profile.portfolioItems || [];
     portfolioItems = await Promise.all(
       portfolioItems.map(async (item: ProfilePortfolioItem) => ({
@@ -43,58 +56,6 @@ export const getCurrentProfile = query({
       portfolioItems,
       profilePictureUrl: profile.profilePicture ? await ctx.storage.getUrl(profile.profilePicture) : null,
     };
-  },
-});
-
-export const getProfile = query({
-  args: { userId: v.id("users") },
-  handler: async (ctx, args) => {
-    const callerId = await getAuthUserId(ctx);
-
-    const profile = await ctx.db
-      .query("profiles")
-      .withIndex("by_user", (q) => q.eq("userId", args.userId))
-      .unique();
-
-    if (!profile) return null;
-
-    let portfolioItems = profile.portfolioItems || [];
-    portfolioItems = await Promise.all(
-      portfolioItems.map(async (item: ProfilePortfolioItem) => ({
-        ...item,
-        imageUrl: item.image ? await ctx.storage.getUrl(item.image) : null,
-      }))
-    );
-
-    const base = {
-      ...profile,
-      portfolioItems,
-      profilePictureUrl: profile.profilePicture
-        ? await ctx.storage.getUrl(profile.profilePicture)
-        : null,
-    };
-
-    // FIX C4: Strip sensitive financial / internal fields for any caller who is
-    // not the profile owner. These fields must never be visible to third parties:
-    //  - razorpayAccountId / razorpayStakeholderId / razorpayProductId
-    //  - bankAccountHolderName / bankIfsc / bankAccountLast4
-    //  - payoutOnboardingStatus / bankDetailsUpdatedAt
-    if (callerId !== args.userId) {
-      const {
-        razorpayAccountId: _ra,
-        razorpayStakeholderId: _rs,
-        razorpayProductId: _rp,
-        bankAccountHolderName: _bahn,
-        bankIfsc: _bi,
-        bankAccountLast4: _bl,
-        payoutOnboardingStatus: _pos,
-        bankDetailsUpdatedAt: _bdu,
-        ...publicProfile
-      } = base;
-      return publicProfile;
-    }
-
-    return base;
   },
 });
 
@@ -177,6 +138,9 @@ export const createProfile = mutation({
       linkedin: args.linkedin,
       industry: args.industry,
       teamSize: args.teamSize,
+      // OAuth sign-ups arrive with a verified address; password sign-ups are
+      // asked to verify from Account Settings before their first transaction.
+      emailVerified: await isEmailVerified(ctx, userId, null),
       isAdmin: false,
       isVerified: false,
       totalReviews: 0,
@@ -245,7 +209,7 @@ export const submitForVerification = mutation({
       ...args,
     });
 
-    // FIX Item 16: Delete the verified OTP record after it is consumed so
+    // Delete the verified OTP record after it is consumed so
     // stale rows don't accumulate in emailVerifications and the OTP cannot be replayed.
     await ctx.db.delete(emailRecord._id);
 
@@ -296,7 +260,7 @@ export const updateProfile = mutation({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Not authenticated");
 
-    // FIX H7: Explicitly block privileged fields from being set via this mutation.
+    // Explicitly block privileged fields from being set via this mutation.
     // While these fields are not in the args validator above (so they cannot come
     // from normal callers), this guard ensures that future careless additions to
     // the args schema cannot accidentally escalate privileges.
@@ -547,6 +511,36 @@ export const approveVerification = mutation({
     // Update request status
     await ctx.db.patch(requestId, { status: "approved" });
 
+    // Notify the applicant in-app and by email.
+    const verification = await ctx.db.get(requestId);
+    const applicant = await ctx.db
+      .query("profiles")
+      .withIndex("by_user", (q) => q.eq("userId", verification!.userId))
+      .unique();
+    if (verification) {
+      await ctx.db.insert("notifications", {
+        userId: verification.userId,
+        type: "verification_decision",
+        message: "Your student verification was approved. You now have a verified badge.",
+        isRead: false,
+        link: "/dashboard?tab=verification",
+      });
+      const applicantUser = await ctx.db.get(verification.userId);
+      if (applicantUser?.email) {
+        await ctx.scheduler.runAfter(
+          0,
+          internal.email.sendVerificationDecisionEmail,
+          {
+            toEmail: applicantUser.email,
+            toName: applicant
+              ? `${applicant.firstName} ${applicant.lastName}`
+              : applicantUser.email,
+            approved: true,
+          }
+        );
+      }
+    }
+
     // Log activity
     const adminId = await getAuthUserId(ctx);
     if (adminId) {
@@ -579,6 +573,36 @@ export const rejectVerification = mutation({
 
     // Update request status
     await ctx.db.patch(requestId, { status: "rejected", adminNotes });
+
+    const rejected = await ctx.db.get(requestId);
+    if (rejected) {
+      const applicant = await ctx.db
+        .query("profiles")
+        .withIndex("by_user", (q) => q.eq("userId", rejected.userId))
+        .unique();
+      await ctx.db.insert("notifications", {
+        userId: rejected.userId,
+        type: "verification_decision",
+        message: "Your student verification was not approved. Check your email for details.",
+        isRead: false,
+        link: "/dashboard?tab=verification",
+      });
+      const applicantUser = await ctx.db.get(rejected.userId);
+      if (applicantUser?.email) {
+        await ctx.scheduler.runAfter(
+          0,
+          internal.email.sendVerificationDecisionEmail,
+          {
+            toEmail: applicantUser.email,
+            toName: applicant
+              ? `${applicant.firstName} ${applicant.lastName}`
+              : applicantUser.email,
+            approved: false,
+            adminNotes,
+          }
+        );
+      }
+    }
 
     // Log activity
     const adminId = await getAuthUserId(ctx);
@@ -618,6 +642,14 @@ export const generateUploadUrl = mutation({
     // Convex storage (billed to the project owner).
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Not authenticated");
+    await enforceRateLimit(
+      ctx,
+      userId as Id<"users">,
+      "storage_upload_url",
+      20,
+      60 * 60 * 1000,
+      "Too many uploads started in the last hour. Please try again later."
+    );
     return await ctx.storage.generateUploadUrl();
   }
 });

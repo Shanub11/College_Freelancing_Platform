@@ -4,6 +4,7 @@ import { internal } from "./_generated/api";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id } from "./_generated/dataModel";
 import { enforceRateLimit, getRateLimitCount } from "./rateLimiter";
+import { escapeHtml, FROM_EMAIL, FROM_NAME } from "./lib/brevo";
 
 declare const process: any;
 
@@ -134,55 +135,6 @@ export const getPendingVerifications = query({
   },
 });
 
-export const reviewVerification = mutation({
-  args: {
-    requestId: v.id("verificationRequests"),
-    status: v.union(v.literal("approved"), v.literal("rejected")),
-    adminNotes: v.optional(v.string()),
-  },
-  returns: v.id("verificationRequests"),
-  handler: async (ctx, args) => {
-    const adminUserId = await getAuthUserId(ctx);
-    if (!adminUserId) throw new Error("Not authenticated");
-
-    const isAdmin = await ctx.runQuery(internal.adminHelpers.checkIsAdminById, { userId: adminUserId });
-    if (!isAdmin) {
-      throw new Error("Access denied: Admin privileges required");
-    }
-
-    const request = await ctx.db.get(args.requestId);
-    if (!request) throw new Error("Verification request not found");
-
-    if (request.status !== "pending") {
-      throw new Error("This request has already been reviewed");
-    }
-
-    // Update the verification request
-    await ctx.db.patch(args.requestId, {
-      status: args.status,
-      adminNotes: args.adminNotes,
-      reviewedBy: adminUserId,
-      reviewedAt: Date.now(),
-    });
-
-    // If approved, update the user's profile
-    if (args.status === "approved") {
-      const profile = await ctx.db
-        .query("profiles")
-        .withIndex("by_user", (q) => q.eq("userId", request.userId))
-        .unique();
-
-      if (profile) {
-        await ctx.db.patch(profile._id, {
-          isVerified: true,
-        });
-      }
-    }
-
-    return args.requestId;
-  },
-});
-
 export const getVerificationDetails = query({
   args: { requestId: v.id("verificationRequests") },
   handler: async (ctx, args) => {
@@ -222,6 +174,18 @@ export const getVerificationDetails = query({
 export const sendOtpEmail = action({
   args: { email: v.string() },
   handler: async (ctx, args) => {
+    // An unthrottled OTP endpoint is an email-bomb / Brevo-quota vector.
+    const callerId = await getAuthUserId(ctx);
+    if (!callerId) throw new Error("Not authenticated");
+    await ctx.runMutation(internal.rateLimiter.consumeInternal, {
+      userId: callerId,
+      action: "otp_send",
+      maxCount: 5,
+      windowMs: 60 * 60 * 1000,
+      errorMessage:
+        "You have requested too many verification codes. Please try again in an hour.",
+    });
+
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
 
@@ -242,10 +206,10 @@ export const sendOtpEmail = action({
           "accept": "application/json"
         },
         body: JSON.stringify({
-          sender: { name: "CollegeGig", email: "verify@collegegig.in" }, // Must be a verified sender in Brevo
+          sender: { name: FROM_NAME, email: FROM_EMAIL }, // Must be a validated sender in Brevo
           to: [{ email: args.email }],
           subject: "CollegeGig Verification OTP",
-          htmlContent: `<p>Your verification code is: <strong style="font-size: 24px;">${otp}</strong></p><p>This code will expire in 10 minutes.</p>`,
+          htmlContent: `<p>Your verification code is: <strong style="font-size: 24px;">${escapeHtml(otp)}</strong></p><p>This code will expire in 10 minutes.</p>`,
         }),
       });
       if (!res.ok) {
@@ -325,7 +289,7 @@ export const verifyOtp = mutation({
   },
 });
 
-// ─── Item 22: Client Email Verification ───────────────────────────────────────
+// ─── Client Email Verification ───────────────────────────────────────
 //
 // Clients sign up with any email and get full order-placing privileges with zero
 // verification. This is exploitable (fake emails, spam orders) and means

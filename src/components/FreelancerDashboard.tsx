@@ -11,7 +11,6 @@ import {
   Trophy, 
   Briefcase, 
   TrendingUp, 
-  Sparkles, 
   Lock, 
   Package, 
   Eye, 
@@ -32,6 +31,7 @@ import { api } from "../../convex/_generated/api";
 import { Id } from "../../convex/_generated/dataModel";
 import { toast } from "sonner";
 import { VerificationUpload } from "./VerificationUpload";
+import { OrderActionButtons } from "./OrderActionButtons";
 import { useNavigate } from "react-router-dom";
 import { compressImage } from "@/lib/imageUtils";
 import LoadingState from "./LoadingState";
@@ -153,7 +153,7 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+          <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">
             {activeTab === "gigs" && "My Gigs"}
             {activeTab === "orders" && "Orders"}
             {activeTab === "find-work" && "Find Work"}
@@ -219,9 +219,9 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
                       <span className="text-gray-400 dark:text-gray-500 text-sm">Image</span>
                     </div>
                   ) : (
-                    <div className="w-full h-36 bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-dark-surface-2 dark:to-dark-surface border-b border-gray-100 dark:border-dark-border
+                    <div className="w-full h-36 bg-ink-100 dark:bg-dark-surface-2 border-b border-gray-100 dark:border-dark-border
                                     flex flex-col items-center justify-center">
-                      <Briefcase className="w-8 h-8 text-blue-500/70 dark:text-blue-400/50 mb-1" />
+                      <Briefcase className="w-8 h-8 text-ink-500/70 dark:text-ink-500/50 mb-1" />
                       <span className="text-xs text-gray-500 dark:text-gray-400">No image added</span>
                     </div>
                   )}
@@ -297,23 +297,26 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
             <div className="space-y-4">
             {myOrders.map((order: any) => (
               <div key={order._id} className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6">
-                <div className="flex justify-between items-start mb-4">
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">{order.title}</h3>
+                <div className="flex justify-between items-start gap-3 mb-4">
+                  <div className="min-w-0">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2 break-words">{order.title}</h3>
                     {order.client && (
                       <p className="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500">Client: {order.client.firstName} {order.client.lastName}</p>
                     )}
                   </div>
-                  <div className="text-right">
+                  <div className="shrink-0 text-right">
                     <span className={`px-2 py-1 border rounded-full text-xs font-medium ${order.status === 'completed' ? 'bg-green-100 text-green-800' : order.status === 'disputed' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'}`}>{order.status}</span>
                     <p className="text-sm text-gray-500 dark:text-gray-400 dark:text-gray-500 mt-2">Price: ₹{order.price}</p>
                     <p className="text-sm font-semibold text-green-600 mt-1">Payout: ₹{order.freelancerPayout || Math.round(order.price * 0.9)}</p>
                   </div>
                 </div>
+                <div className="pt-2">
+                  <OrderActionButtons order={order} role="freelancer" />
+                </div>
                 <div className="mt-4 pt-4 border-t border-gray-100 dark:border-dark-border flex justify-end gap-3">
                   <button 
                     onClick={() => setViewOrder(order)}
-                    className="bg-primary-50 dark:bg-primary-900/10 text-primary-700 dark:text-primary-400 px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary-100 dark:bg-primary-900/20 transition-colors"
+                    className="btn-secondary !px-4 !py-2 !text-sm"
                   >
                     View Details
                   </button>
@@ -353,7 +356,7 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
           )}
           {ordersStatus === "LoadingMore" && (
             <div className="flex justify-center mt-6">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600" />
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-ink-500" />
             </div>
           )}
           </>
@@ -369,7 +372,7 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
                 placeholder="Search projects by keywords or skills..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-dark-border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-dark-border rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent"
               />
               <Search className="absolute left-3 top-2.5 h-5 w-5 text-gray-400 dark:text-gray-500" />
             </div>
@@ -377,7 +380,7 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               disabled={categories === undefined}
-              className="px-4 py-2 border border-gray-300 dark:border-dark-border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-dark-surface min-w-[200px]"
+              className="px-4 py-2 border border-gray-300 dark:border-dark-border rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent bg-white dark:bg-dark-surface min-w-[200px]"
             >
               <option value="">All Categories</option>
               {(categories || []).map((category: any) => (
@@ -403,12 +406,12 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
           ) : (
             <div className="grid gap-6">
               {filteredProjects.map((project) => (
-                <div key={project._id} className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6 border-l-4 border-blue-500 hover:shadow-md transition-shadow">
+                <div key={project._id} className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6 border-l-4 border-ink-500 hover:shadow-md transition-shadow">
                   <div className="flex justify-between items-start">
                     <div>
                       <h3 className="text-xl font-semibold text-gray-900 dark:text-white">{project.title}</h3>
                       <div className="flex items-center gap-2 mt-2 text-sm text-gray-500 dark:text-gray-400 dark:text-gray-500">
-                        <span className="bg-primary-50 dark:bg-primary-900/10 text-primary-700 dark:text-primary-400 px-2 py-1 rounded text-xs font-medium">
+                        <span className="bg-ink-100 dark:bg-dark-surface-2 text-ink-700 dark:text-ink-200 px-2 py-1 rounded text-xs font-medium">
                           {Math.round(project.score)}% Match
                         </span>
                         <span>• Posted {new Date(project._creationTime).toLocaleDateString()}</span>
@@ -449,15 +452,15 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
           <div className="grid md:grid-cols-3 gap-6">
             <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6">
               <h3 className="text-sm font-medium text-gray-600 dark:text-gray-400 dark:text-gray-500 mb-2">Total Earnings</h3>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">₹{totalEarnings.toLocaleString()}</p>
+              <p className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">₹{totalEarnings.toLocaleString()}</p>
             </div>
             <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6">
               <h3 className="text-sm font-medium text-gray-600 dark:text-gray-400 dark:text-gray-500 mb-2">This Month</h3>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">₹{thisMonthEarnings.toLocaleString()}</p>
+              <p className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">₹{thisMonthEarnings.toLocaleString()}</p>
             </div>
             <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6">
               <h3 className="text-sm font-medium text-gray-600 dark:text-gray-400 dark:text-gray-500 mb-2">Available for Withdrawal</h3>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">₹{totalEarnings.toLocaleString()}</p>
+              <p className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">₹{totalEarnings.toLocaleString()}</p>
             </div>
           </div>
 
@@ -486,7 +489,7 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
                         )}
                       </div>
                     </div>
-                    <div className="text-right">
+                    <div className="shrink-0 text-right">
                       <p className="text-lg font-bold text-green-600">+₹{order.freelancerPayout || Math.round(order.price * 0.9)}</p>
                       <p className="text-xs text-gray-500 dark:text-gray-400 dark:text-gray-500">Order: ₹{order.price}</p>
                     </div>
@@ -547,7 +550,7 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
             <button onClick={() => setViewOrder(null)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-colors">
               <X className="w-5 h-5" />
             </button>
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">Order Details</h2>
+            <h2 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white mb-4">Order Details</h2>
             <div className="space-y-4">
               <div>
                 <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">Title</h3>
@@ -630,7 +633,7 @@ function GigSkeleton() {
 function OrderSkeleton() {
   return (
     <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6 animate-pulse">
-      <div className="flex justify-between items-start mb-4">
+      <div className="flex justify-between items-start gap-3 mb-4">
         <div className="w-1/2">
           <div className="h-6 bg-gray-200 rounded w-3/4 mb-2"></div>
           <div className="h-4 bg-gray-200 rounded w-1/2"></div>
@@ -696,11 +699,11 @@ function ReviewModal({ orderId, onClose }: { orderId: string, onClose: () => voi
           <X className="w-5 h-5" />
         </button>
         <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">Leave a Review</h2>
-        <div className="bg-primary-50 dark:bg-primary-900/10 text-blue-800 p-3 rounded-lg text-sm mb-6">
+        <div className="bg-primary-50 dark:bg-primary-900/10 text-ink-500 p-3 rounded-lg text-sm mb-6">
           <strong>Double-Blind Review:</strong> Your review will remain hidden until both you and the other party have submitted feedback. This ensures honest ratings!
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
+          <div className="min-w-0">
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Rating</label>
             <div className="flex gap-2">
               {[1, 2, 3, 4, 5].map((star) => (
@@ -712,7 +715,7 @@ function ReviewModal({ orderId, onClose }: { orderId: string, onClose: () => voi
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Feedback</label>
-            <textarea required value={comment} onChange={(e) => setComment(e.target.value)} className="w-full px-3 py-2 border rounded-lg focus:ring-blue-500 focus:border-blue-500" rows={4} placeholder="Share your experience..." />
+            <textarea required value={comment} onChange={(e) => setComment(e.target.value)} className="w-full px-3 py-2 border rounded-lg focus:ring-ink-500 focus:border-ink-500" rows={4} placeholder="Share your experience..." />
           </div>
           <button type="submit" disabled={isSubmitting} className="w-full bg-primary-600 text-white font-medium py-3 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors">
             {isSubmitting ? "Submitting..." : "Submit Review"}
@@ -1023,13 +1026,13 @@ function OrderCard({ order, onViewDetails, onGenerateTicket, onLeaveReview, onSu
   const isLate = order.deadline && Date.now() > order.deadline && (order.status === 'active' || order.status === 'revision_requested');
   
   const getStatusChip = (status: string) => {
-    if (isLate) return <span className="bg-red-105 text-red-800 border-transparent px-3 py-1.5 rounded-full text-sm font-bold flex items-center gap-1.5"><AlertTriangle className="w-4 h-4 text-red-600" /> Late Delivery</span>;
+    if (isLate) return <span className="bg-red-100 text-red-800 border-transparent px-3 py-1.5 rounded-full text-sm font-bold flex items-center gap-1.5"><AlertTriangle className="w-4 h-4 text-red-600" /> Late Delivery</span>;
     switch (status) {
       case 'active':
       case 'in_progress':
-        return <span className="bg-primary-100 dark:bg-primary-900/20 text-blue-805 border-transparent px-3 py-1.5 rounded-full text-sm font-bold flex items-center gap-1.5"><Clock className="w-4 h-4 text-blue-605 animate-pulse" /> Active</span>;
+        return <span className="bg-primary-100 dark:bg-primary-900/20 text-ink-800 dark:text-ink-100 border-transparent px-3 py-1.5 rounded-full text-sm font-bold flex items-center gap-1.5"><Clock className="w-4 h-4 text-ink-600 dark:text-ink-300 animate-pulse" /> Active</span>;
       case 'submitted':
-        return <span className="bg-purple-100 text-purple-800 border-transparent px-3 py-1.5 rounded-full text-sm font-bold flex items-center gap-1.5"><Eye className="w-4 h-4 text-purple-600" /> In Review</span>;
+        return <span className="bg-ink-100 dark:bg-dark-surface-2 text-ink-800 dark:text-ink-100 border-transparent px-3 py-1.5 rounded-full text-sm font-bold flex items-center gap-1.5"><Eye className="w-4 h-4 text-ink-600 dark:text-ink-300" /> In Review</span>;
       case 'revision_requested':
         return <span className="bg-orange-100 text-orange-800 border-transparent px-3 py-1.5 rounded-full text-sm font-bold flex items-center gap-1.5"><Clock className="w-4 h-4 text-orange-600" /> Revision Requested</span>;
       case 'completed':
@@ -1040,15 +1043,15 @@ function OrderCard({ order, onViewDetails, onGenerateTicket, onLeaveReview, onSu
   };
 
   return (
-    <div className={`bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6 border-l-4 ${isLate ? 'border-red-500' : order.status === 'active' ? 'border-blue-500' : 'border-gray-200 dark:border-dark-border'}`}>
-      <div className="flex justify-between items-start mb-4">
-        <div>
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">{order.title}</h3>
+    <div className={`bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6 border-l-4 ${isLate ? 'border-red-500' : order.status === 'active' ? 'border-ink-500' : 'border-gray-200 dark:border-dark-border'}`}>
+      <div className="flex justify-between items-start gap-3 mb-4">
+        <div className="min-w-0">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2 break-words">{order.title}</h3>
           {order.client && (
             <p className="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500">Client: {order.client.firstName} {order.client.lastName}</p>
           )}
         </div>
-        <div className="text-right">
+        <div className="shrink-0 text-right">
           {getStatusChip(order.status)}
           <p className="text-sm font-semibold text-green-600 mt-2">Payout: ₹{order.freelancerPayout || Math.round(order.price * 0.9)}</p>
         </div>
@@ -1069,10 +1072,14 @@ function OrderCard({ order, onViewDetails, onGenerateTicket, onLeaveReview, onSu
         </div>
       )}
 
+      <div className="pt-4">
+        <OrderActionButtons order={order} role="freelancer" />
+      </div>
+
       <div className="pt-4 border-t border-gray-100 dark:border-dark-border flex justify-end gap-3 flex-wrap">
         <button 
           onClick={onViewDetails}
-          className="bg-primary-50 dark:bg-primary-900/10 text-primary-700 dark:text-primary-400 px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary-100 dark:bg-primary-900/20 transition-colors"
+          className="btn-secondary !px-4 !py-2 !text-sm"
         >
           View Details
         </button>
@@ -1134,11 +1141,11 @@ function SubmitWorkModal({ order, onClose }: { order: any, onClose: () => void }
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Delivery Message *</label>
-            <textarea required value={message} onChange={e => setMessage(e.target.value)} className="w-full px-3 py-2 border rounded-lg focus:ring-blue-500" rows={4} placeholder="Describe what you have delivered..." />
+            <textarea required value={message} onChange={e => setMessage(e.target.value)} className="w-full px-3 py-2 border rounded-lg focus:ring-ink-500" rows={4} placeholder="Describe what you have delivered..." />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Link to Work (Optional)</label>
-            <input type="url" value={link} onChange={e => setLink(e.target.value)} className="w-full px-3 py-2 border rounded-lg focus:ring-blue-500" placeholder="https://github.com/..." />
+            <input type="url" value={link} onChange={e => setLink(e.target.value)} className="w-full px-3 py-2 border rounded-lg focus:ring-ink-500" placeholder="https://github.com/..." />
           </div>
           <button type="submit" disabled={isSubmitting || !message.trim()} className="w-full bg-green-600 text-white font-medium py-3 rounded-lg hover:bg-green-700 disabled:opacity-50">
             {isSubmitting ? "Submitting..." : "Submit Delivery"}

@@ -31,7 +31,7 @@ function XpRingLarge({ percent, level }: { percent: number; level: number }) {
         </defs>
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">{level}</span>
+        <span className="text-2xl font-bold text-ink-400 dark:text-ink-400">{level}</span>
         <span className="text-xs text-gray-400 font-medium">LEVEL</span>
       </div>
     </div>
@@ -40,8 +40,8 @@ function XpRingLarge({ percent, level }: { percent: number; level: number }) {
 
 const BADGE_META: Record<string, { label: string; icon: string; color: string; desc: string }> = {
   first_project:        { label: "First Project",    icon: "🚀", color: "bg-green-50 border-green-200 text-green-800",   desc: "Complete 1 project" },
-  ten_projects:         { label: "10 Projects",      icon: "🔟", color: "bg-blue-50 border-blue-200 text-blue-800",     desc: "Complete 10 projects" },
-  fifty_projects:       { label: "50 Projects",      icon: "💎", color: "bg-purple-50 border-purple-200 text-purple-800", desc: "Complete 50 projects" },
+  ten_projects:         { label: "10 Projects",      icon: "🔟", color: "bg-ink-50 border-ink-200 text-ink-800",     desc: "Complete 10 projects" },
+  fifty_projects:       { label: "50 Projects",      icon: "💎", color: "bg-ink-50 border-ink-200 text-ink-800", desc: "Complete 50 projects" },
   top_rated:            { label: "Top Rated",        icon: "⭐", color: "bg-yellow-50 border-yellow-200 text-yellow-800", desc: "4.8+ avg, 5+ projects" },
   on_time_streak:       { label: "On-Time Streak",   icon: "⚡", color: "bg-cyan-50 border-cyan-200 text-cyan-800",     desc: "100% on-time, 5+ projects" },
   rising_talent:        { label: "Rising Talent",    icon: "📈", color: "bg-emerald-50 border-emerald-200 text-emerald-800", desc: "4.5+ avg, 3+ projects" },
@@ -51,10 +51,10 @@ const BADGE_META: Record<string, { label: string; icon: string; color: string; d
 
 const TIER_COLORS: Record<string, string> = {
   Newcomer:        "text-gray-600 bg-gray-50 border-gray-200",
-  "Rising Talent": "text-blue-700 bg-blue-50 border-blue-200",
-  Pro:             "text-purple-700 bg-purple-50 border-purple-200",
+  "Rising Talent": "text-ink-700 bg-ink-100 border-ink-200",
+  Pro:             "text-ink-700 bg-ink-100 border-ink-200",
   Expert:          "text-amber-700 bg-amber-50 border-amber-200",
-  Elite:           "text-white bg-gradient-to-r from-amber-400 to-orange-500 border-transparent",
+  Elite:           "text-white bg-accent border-transparent",
 };
 
 const XP_SOURCES = [
@@ -74,7 +74,7 @@ export function ProfileProgressionTab() {
   if (!data) {
     return (
       <div className="flex items-center justify-center py-20">
-        <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-2 border-ink-400 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -110,7 +110,7 @@ export function ProfileProgressionTab() {
     <div className="space-y-6 max-w-3xl">
 
       {/* ── Level & XP Card ── */}
-      <div className="bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 rounded-2xl p-6 border border-indigo-100 dark:border-indigo-800/30">
+      <div className="bg-ink-50 dark:bg-dark-surface-2 rounded-lg p-6 border border-ink-200 dark:border-dark-border">
         <div className="flex flex-col sm:flex-row items-center gap-6">
           <XpRingLarge percent={levelData.progressPercent} level={levelData.level} />
           <div className="flex-1 text-center sm:text-left">
@@ -119,13 +119,13 @@ export function ProfileProgressionTab() {
                 <Award className="w-3.5 h-3.5" /> {tier}
               </span>
             </div>
-            <p className="text-2xl font-bold text-gray-900 dark:text-white mb-1">
+            <p className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white mb-1">
               {levelData.totalXp.toLocaleString()} <span className="text-base font-normal text-gray-500">total XP</span>
             </p>
             <div className="flex items-center gap-2 mb-1">
               <div className="flex-1 bg-white dark:bg-gray-800 rounded-full h-2 shadow-inner">
                 <div
-                  className="h-2 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-700"
+                  className="h-2 rounded-full bg-accent transition-all duration-700"
                   style={{ width: `${levelData.progressPercent}%` }}
                 />
               </div>
@@ -145,7 +145,7 @@ export function ProfileProgressionTab() {
                 <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">{s.label}</p>
                 <p className="text-xs text-gray-400">{s.note}</p>
               </div>
-              <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400">+{s.xp}</span>
+              <span className="text-sm font-bold text-ink-400 dark:text-ink-400">+{s.xp}</span>
             </div>
           ))}
         </div>
@@ -177,7 +177,7 @@ export function ProfileProgressionTab() {
                   </div>
                   <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-1.5">
                     <div
-                      className="h-1.5 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-700"
+                      className="h-1.5 rounded-full bg-accent transition-all duration-700"
                       style={{ width: `${s.proficiencyScore}%` }}
                     />
                   </div>
@@ -223,7 +223,7 @@ export function ProfileProgressionTab() {
       {/* ── Public Profile Settings ── */}
       <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 border border-gray-100 dark:border-gray-800">
         <h3 className="font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-indigo-500" /> Public Profile
+          <TrendingUp className="w-4 h-4 text-ink-400" /> Public Profile
         </h3>
 
         {/* Enable toggle */}
@@ -234,19 +234,19 @@ export function ProfileProgressionTab() {
           </div>
           <button onClick={handleTogglePublic} disabled={saving} className="transition-colors">
             {isPublicProfile
-              ? <ToggleRight className="w-8 h-8 text-indigo-600" />
+              ? <ToggleRight className="w-8 h-8 text-ink-400" />
               : <ToggleLeft className="w-8 h-8 text-gray-400" />}
           </button>
         </div>
 
         {/* Profile URL */}
         {isPublicProfile && profileUrl && (
-          <div className="flex items-center gap-2 p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl border border-indigo-200 dark:border-indigo-800/30 mb-4">
-            <span className="text-xs text-indigo-600 dark:text-indigo-400 flex-1 truncate font-mono">{profileUrl}</span>
-            <button onClick={copyUrl} className="text-indigo-600 hover:text-indigo-700 transition-colors shrink-0" title="Copy">
+          <div className="flex items-center gap-2 p-3 bg-ink-100 dark:bg-dark-surface-2 rounded-xl border border-ink-200 dark:border-dark-border mb-4">
+            <span className="text-xs text-ink-600 dark:text-ink-300 flex-1 truncate font-mono">{profileUrl}</span>
+            <button onClick={copyUrl} className="text-ink-600 dark:text-ink-300 hover:text-ink-900 dark:hover:text-ink-100 transition-colors shrink-0" title="Copy">
               <Copy className="w-4 h-4" />
             </button>
-            <a href={profileUrl} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:text-indigo-700 shrink-0">
+            <a href={profileUrl} target="_blank" rel="noopener noreferrer" className="text-ink-600 dark:text-ink-300 hover:text-ink-900 dark:hover:text-ink-100 shrink-0">
               <ExternalLink className="w-4 h-4" />
             </a>
             {copiedSlug && <span className="text-xs text-emerald-600 font-semibold">Copied!</span>}
@@ -272,7 +272,7 @@ export function ProfileProgressionTab() {
                 className="transition-colors"
               >
                 {privacySettings[setting.field]
-                  ? <ToggleRight className="w-7 h-7 text-indigo-600" />
+                  ? <ToggleRight className="w-7 h-7 text-ink-400" />
                   : <ToggleLeft className="w-7 h-7 text-gray-400" />}
               </button>
             </div>

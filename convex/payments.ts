@@ -32,6 +32,29 @@ export const claimRazorpayWebhookEvent = internalMutation({
 });
 
 /**
+ * INTERNAL: Releases a claim when webhook processing failed after the claim.
+ *
+ * Without this, a failure leaves the event marked as processed: Razorpay's
+ * retry would be ignored as a duplicate and the payment would never settle.
+ */
+export const releaseRazorpayWebhookEvent = internalMutation({
+  args: { eventId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const existing = await ctx.db
+      .query("razorpayWebhookEvents")
+      .withIndex("by_eventId", (q) => q.eq("eventId", args.eventId))
+      .unique();
+
+    if (existing) {
+      await ctx.db.delete(existing._id);
+    }
+
+    return null;
+  },
+});
+
+/**
  * INTERNAL: Marks a payment as funded.
  * Called by the Razorpay webhook handler after a successful capture.
  */
@@ -90,8 +113,19 @@ export const markAsFunded = internalMutation({
       status: "active",
     });
 
-    // Fetch the order to get the project ID
     const order = await ctx.db.get(payment.orderId);
+
+    // Tell the freelancer they can start working.
+    if (order) {
+      await ctx.db.insert("notifications", {
+        userId: order.freelancerId,
+        type: "payment_received",
+        message: `Payment confirmed for "${order.title}". You can start working now.`,
+        isRead: false,
+        link: "/dashboard?tab=orders",
+      });
+    }
+
     if (order && order.projectId) {
       // Update the project status to in_progress
       await ctx.db.patch(order.projectId, {

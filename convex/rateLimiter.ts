@@ -1,5 +1,8 @@
 import { MutationCtx } from "./_generated/server";
 import { Id } from "./_generated/dataModel";
+import { internalMutation } from "./_generated/server";
+import { v } from "convex/values";
+import { isWithinWindow, remainingAttempts } from "./lib/rateWindow";
 
 /**
  * Enforces a rate limit for a specific action by a specific user.
@@ -34,42 +37,61 @@ export async function enforceRateLimit(
   errorMessage: string
 ): Promise<void> {
   const now = Date.now();
-  const windowStart = now - windowMs;
-  
-  // Step 1: Delete expired tokens for this user+action to keep table small.
-  // We fetch them first, then delete individually (Convex has no bulk delete).
-  const expiredTokens = await ctx.db
+
+  // One scan of this user+action bucket: expired tokens are removed as we go,
+  // so the table only ever holds the current window.
+  const tokens = await ctx.db
     .query("rateLimits")
     .withIndex("by_user_and_action", (q) =>
       q.eq("userId", userId).eq("action", action)
     )
-    .filter((q) => q.lt(q.field("timestamp"), windowStart))
     .collect();
 
-  for (const token of expiredTokens) {
-    await ctx.db.delete(token._id);
+  let activeCount = 0;
+  for (const token of tokens) {
+    if (isWithinWindow(token.timestamp, now, windowMs)) {
+      activeCount++;
+    } else {
+      await ctx.db.delete(token._id);
+    }
   }
 
-  // Step 2: Count active tokens within the current window.
-  const activeTokens = await ctx.db
-    .query("rateLimits")
-    .withIndex("by_user_and_action", (q) =>
-      q.eq("userId", userId).eq("action", action)
-    )
-    .filter((q) => q.gte(q.field("timestamp"), windowStart))
-    .collect();
-  
-  if (activeTokens.length >= maxCount) {
+  if (remainingAttempts(activeCount, maxCount) === 0) {
     throw new Error(errorMessage);
   }
-  
-  // Step 3: Insert a new token to record this attempt.
+
   await ctx.db.insert("rateLimits", {
     userId,
     action,
     timestamp: now,
   });
 }
+
+/**
+ * Internal mutation wrapper for rate limiting from actions (actions cannot
+ * write to the database directly). Used by OTP sending, for example.
+ */
+export const consumeInternal = internalMutation({
+  args: {
+    userId: v.id("users"),
+    action: v.string(),
+    maxCount: v.number(),
+    windowMs: v.number(),
+    errorMessage: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await enforceRateLimit(
+      ctx,
+      args.userId,
+      args.action,
+      args.maxCount,
+      args.windowMs,
+      args.errorMessage
+    );
+    return null;
+  },
+});
 
 /**
  * Returns how many rate limit tokens a user has consumed for an action

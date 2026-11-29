@@ -4,12 +4,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import { enforceRateLimit } from "./rateLimiter";
 import { Id } from "./_generated/dataModel";
-
-// NOTE (H5): The `internal` import is now the fully-typed generated API.
-// Previously this was cast `as any`, defeating TypeScript's ability to catch
-// renames or signature changes in the admin-check path. Any breaking change
-// to checkIsAdminById will now surface as a compile-time error.
-
+import { requireAdmin } from "./adminHelpers";
 
 export const openDispute = mutation({
   args: {
@@ -22,7 +17,6 @@ export const openDispute = mutation({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Unauthorized");
 
-    // L4 fix: Prevent empty or trivially short dispute reasons
     if (!args.reason || args.reason.trim().length < 10) {
       throw new Error("Please provide a reason of at least 10 characters.");
     }
@@ -41,6 +35,9 @@ export const openDispute = mutation({
       if (!order) throw new Error("Order not found");
       if (order.clientId !== userId && order.freelancerId !== userId) {
         throw new Error("You are not part of this order");
+      }
+      if (order.status === "completed" || order.status === "cancelled") {
+        throw new Error("This order is already finalised and cannot be disputed.");
       }
       
       const existingDispute = await ctx.db
@@ -64,6 +61,17 @@ export const openDispute = mutation({
       if (order.projectId) {
          await ctx.db.patch(order.projectId, { status: "disputed" });
       }
+
+      // Tell the other party that support is now involved.
+      const counterpartyId =
+        order.clientId === userId ? order.freelancerId : order.clientId;
+      await ctx.db.insert("notifications", {
+        userId: counterpartyId,
+        type: "dispute_opened",
+        message: `A support ticket was opened for order "${order.title}". Our team will review it.`,
+        isRead: false,
+        link: "/dashboard?tab=orders",
+      });
 
       await ctx.db.insert("activityLogs", {
         action: "Dispute Opened",
@@ -107,6 +115,19 @@ export const openDispute = mutation({
       await ctx.db.patch(args.projectId, {
         status: "disputed",
       });
+
+      // Tell the other party that support is now involved.
+      const counterpartyId =
+        project.clientId === userId ? project.selectedFreelancer : project.clientId;
+      if (counterpartyId) {
+        await ctx.db.insert("notifications", {
+          userId: counterpartyId,
+          type: "dispute_opened",
+          message: `A support ticket was opened for project "${project.title}". Our team will review it.`,
+          isRead: false,
+          link: "/dashboard?tab=orders",
+        });
+      }
 
       await ctx.db.insert("activityLogs", {
         action: "Dispute Opened",
@@ -163,13 +184,7 @@ export const openDispute = mutation({
 
 export const getOpenDisputes = query({
   handler: async (ctx) => {
-    const adminId = await getAuthUserId(ctx);
-    if (!adminId) throw new Error("Unauthorized");
-
-    const isAdmin = await ctx.runQuery(internal.adminHelpers.checkIsAdminById, { userId: adminId });
-    if (!isAdmin) {
-      throw new Error("Access denied: Admin privileges required");
-    }
+    await requireAdmin(ctx);
 
     const disputes = await ctx.db
       .query("disputes")
@@ -207,13 +222,7 @@ export const resolveDispute = mutation({
   },
   returns: v.id("disputes"),
   handler: async (ctx, args) => {
-    const adminId = await getAuthUserId(ctx);
-    if (!adminId) throw new Error("Unauthorized");
-
-    const isAdmin = await ctx.runQuery(internal.adminHelpers.checkIsAdminById, { userId: adminId });
-    if (!isAdmin) {
-      throw new Error("Access denied: Admin privileges required");
-    }
+    const adminId = await requireAdmin(ctx);
 
     const dispute = await ctx.db.get(args.disputeId);
     if (!dispute) throw new Error("Dispute not found");
@@ -251,6 +260,48 @@ export const resolveDispute = mutation({
             { orderId: dispute.orderId }
           );
         }
+      }
+    }
+
+    // Notify both parties with the outcome, in-app and by email.
+    const order = dispute.orderId ? await ctx.db.get(dispute.orderId) : null;
+    const project = dispute.projectId ? await ctx.db.get(dispute.projectId) : null;
+    const orderTitle = order?.title || project?.title || "your order";
+    const parties = [dispute.creatorId];
+    if (order) {
+      parties.push(
+        order.clientId === dispute.creatorId ? order.freelancerId : order.clientId
+      );
+    }
+    const outcomeLabel =
+      args.resolution === "resolved_refund"
+        ? "Refund issued to the client"
+        : args.resolution === "resolved_release"
+          ? "Funds released to the freelancer"
+          : "Ticket closed";
+
+    for (const partyId of parties) {
+      await ctx.db.insert("notifications", {
+        userId: partyId,
+        type: "dispute_resolved",
+        message: `Support resolved the ticket for "${orderTitle}": ${outcomeLabel}.`,
+        isRead: false,
+        link: "/dashboard?tab=orders",
+      });
+
+      const partyUser = await ctx.db.get(partyId);
+      if (partyUser?.email) {
+        await ctx.scheduler.runAfter(
+          0,
+          internal.email.sendDisputeResolvedEmail,
+          {
+            toEmail: partyUser.email,
+            toName: partyUser.email,
+            orderTitle,
+            resolution: outcomeLabel,
+            notes: args.notes,
+          }
+        );
       }
     }
 

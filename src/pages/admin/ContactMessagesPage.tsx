@@ -21,7 +21,7 @@ function timeAgo(ts: number): string {
 
 const STATUS_BADGE: Record<ContactStatus, string> = {
   open: "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800",
-  in_progress: "bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800",
+  in_progress: "bg-ink-100 dark:bg-dark-surface-2 text-ink-800 dark:text-ink-100 border border-ink-200 dark:border-dark-border",
   resolved: "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800",
 };
 
@@ -44,7 +44,7 @@ export default function ContactMessagesPage() {
   if (messages === undefined) {
     return (
       <div className="p-12 text-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4" />
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-ink-500 mx-auto mb-4" />
         <p className="text-gray-600 dark:text-gray-400">Loading contact messages...</p>
       </div>
     );
@@ -119,7 +119,7 @@ export default function ContactMessagesPage() {
             onClick={() => setFilter(tab.value)}
             className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
               filter === tab.value
-                ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
+                ? "bg-ink-400 dark:bg-ink-400/30 text-ink-400 dark:text-ink-400"
                 : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
             }`}
           >
@@ -176,7 +176,7 @@ export default function ContactMessagesPage() {
                         <span
                           className={`px-1.5 py-0.5 rounded text-xs font-medium ${
                             msg.source === "dashboard"
-                              ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400"
+                              ? "bg-ink-400 dark:bg-ink-400/30 text-ink-400 dark:text-ink-400"
                               : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400"
                           }`}
                         >
@@ -213,7 +213,7 @@ export default function ContactMessagesPage() {
                       onClick={() =>
                         setExpandedId(isExpanded ? null : msg._id)
                       }
-                      className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
+                      className="text-xs font-medium text-ink-400 dark:text-ink-400 hover:underline flex items-center gap-1"
                     >
                       {isExpanded ? (
                         <>
@@ -234,7 +234,7 @@ export default function ContactMessagesPage() {
                               handleStatusUpdate(msg._id, "in_progress")
                             }
                             disabled={updatingStatus === msg._id}
-                            className="text-xs font-medium px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors disabled:opacity-50"
+                            className="text-xs font-medium px-3 py-1.5 rounded-lg bg-ink-100 dark:bg-dark-surface-2 text-ink-800 dark:text-ink-100 hover:bg-ink-200 dark:hover:bg-dark-surface transition-colors disabled:opacity-50"
                           >
                             {updatingStatus === msg._id ? (
                               <Loader2 className="w-3 h-3 animate-spin" />
@@ -319,13 +319,13 @@ export default function ContactMessagesPage() {
                           })
                         }
                         placeholder="Add an internal note..."
-                        className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                        className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-ink-400 focus:border-transparent transition"
                       />
                       <div className="flex justify-end mt-2">
                         <button
                           onClick={() => handleSaveNote(msg._id)}
                           disabled={savingNote === msg._id}
-                          className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-colors disabled:opacity-50"
+                          className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-ink-100 dark:bg-dark-surface-2 text-ink-800 dark:text-ink-100 hover:bg-ink-200 dark:hover:bg-dark-surface transition-colors disabled:opacity-50"
                         >
                           {savingNote === msg._id ? (
                             <Loader2 className="w-3 h-3 animate-spin" />

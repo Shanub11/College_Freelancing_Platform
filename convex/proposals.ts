@@ -2,6 +2,9 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
+import { enforceRateLimit } from "./rateLimiter";
+import { Id } from "./_generated/dataModel";
+import { computeFreelancerPayout, computePlatformFee } from "./lib/fees";
 
 export const getNotifications = query({
   handler: async (ctx) => {
@@ -43,7 +46,7 @@ export const markAllAsRead = mutation({
     const userId = await getAuthUserId(ctx);
     if (!userId) return null;
 
-    // Item 7: Cap at 200 — prevents unbounded scans for users who accumulate
+    // Cap at 200 — prevents unbounded scans for users who accumulate
     // thousands of unread notifications (e.g. very active clients).
     const unreadNotifications = await ctx.db
       .query("notifications")
@@ -58,33 +61,6 @@ export const markAllAsRead = mutation({
   },
 });
 
-export const getProposalWithDetails = query({
-  args: {
-    proposalId: v.id("proposals"),
-  },
-  handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) return null;
-
-    const proposal = await ctx.db.get(args.proposalId);
-    if (!proposal) return null;
-
-    const project = await ctx.db.get(proposal.projectId);
-    if (!project) throw new Error("Project not found for this proposal");
-
-    // Only the freelancer who submitted, or the client who owns it, may view details.
-    if (proposal.freelancerId !== userId && project.clientId !== userId) {
-      return null;
-    }
-
-    return {
-      ...proposal,
-      projectTitle: project.title,
-      clientId: project.clientId,
-    };
-  },
-});
-
 export const acceptProposal = mutation({
   args: {
     proposalId: v.id("proposals"),
@@ -94,6 +70,15 @@ export const acceptProposal = mutation({
     if (!userId) {
       throw new Error("You must be logged in to accept a proposal.");
     }
+
+    await enforceRateLimit(
+      ctx,
+      userId as Id<"users">,
+      "proposal_accept",
+      20,
+      24 * 60 * 60 * 1000,
+      "You have accepted too many proposals today. Please try again tomorrow."
+    );
 
     const proposalToAccept = await ctx.db.get(args.proposalId);
     if (!proposalToAccept) {
@@ -129,8 +114,8 @@ export const acceptProposal = mutation({
     // Mark proposal as payment pending instead of accepted
     await ctx.db.patch(args.proposalId, { status: "payment_pending" });
 
-    const platformFee = Math.round(proposalToAccept.proposedPrice * 0.10);
-    const freelancerPayout = proposalToAccept.proposedPrice - platformFee;
+    const platformFee = computePlatformFee(proposalToAccept.proposedPrice);
+    const freelancerPayout = computeFreelancerPayout(proposalToAccept.proposedPrice);
 
     // Create the Order record with 'pending_payment' status
     const orderId = await ctx.db.insert("orders", {
@@ -151,7 +136,7 @@ export const acceptProposal = mutation({
       userId: proposalToAccept.freelancerId,
       type: "proposalAccepted",
       message: `Your proposal for "${project.title}" has been accepted! Waiting for client payment.`,
-      link: `/orders/${orderId}`,
+      link: "/dashboard?tab=orders",
       isRead: false,
     });
 
@@ -202,6 +187,15 @@ export const rejectProposal = mutation({
       throw new Error("You must be logged in to reject a proposal.");
     }
 
+    await enforceRateLimit(
+      ctx,
+      userId as Id<"users">,
+      "proposal_reject",
+      40,
+      24 * 60 * 60 * 1000,
+      "You are rejecting proposals too quickly. Please try again later."
+    );
+
     const proposalToReject = await ctx.db.get(args.proposalId);
     if (!proposalToReject) {
       throw new Error("Proposal not found.");
@@ -213,6 +207,30 @@ export const rejectProposal = mutation({
     }
 
     await ctx.db.patch(args.proposalId, { status: "rejected" });
+
+    await ctx.db.insert("notifications", {
+      userId: proposalToReject.freelancerId,
+      type: "proposal_rejected",
+      message: `Your proposal for "${project.title}" was not selected.`,
+      isRead: false,
+      link: "/dashboard?tab=browse",
+    });
+
+    const freelancerUser = await ctx.db.get(proposalToReject.freelancerId);
+    if (freelancerUser?.email) {
+      const freelancerProfile = await ctx.db
+        .query("profiles")
+        .withIndex("by_user", (q) => q.eq("userId", proposalToReject.freelancerId))
+        .unique();
+
+      await ctx.scheduler.runAfter(0, internal.email.sendProposalRejectedEmail, {
+        toEmail: freelancerUser.email,
+        toName: freelancerProfile
+          ? `${freelancerProfile.firstName} ${freelancerProfile.lastName}`
+          : freelancerUser.email,
+        projectTitle: project.title,
+      });
+    }
 
     // Log activity
     await ctx.db.insert("activityLogs", {

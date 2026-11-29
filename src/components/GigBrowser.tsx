@@ -90,7 +90,7 @@ export function GigBrowser({ userType, onViewProfile, hideHeader }: GigBrowserPr
 
       {!hideHeader && (
         <div className="space-y-1">
-          <h1 className="text-2xl md:text-heading font-bold text-gray-900 dark:text-white">
+          <h1 className="font-display text-[2rem] md:text-[2.5rem] leading-[1.08] text-gray-900 dark:text-white">
             {userType === "freelancer" ? "Browse Projects" : "Browse Services"}
           </h1>
           <p className="text-gray-500 dark:text-gray-400">
@@ -236,7 +236,7 @@ export function GigBrowser({ userType, onViewProfile, hideHeader }: GigBrowserPr
             </div>
           ) : (
             searchResults.map((item: any) => (
-              <div key={item._id} className="card-hover p-5 flex flex-col">
+              <div key={item._id} className="card-hover p-5 flex flex-col min-w-0">
                 {activeView === "gigs" ? <GigCard gig={item} onViewProfile={onViewProfile} /> : <ProjectCard project={item} />}
               </div>
             ))
@@ -252,7 +252,7 @@ function GigCard({ gig, onViewProfile }: { gig: any; onViewProfile?: (userId: Id
   return (
     <>
       <div className="flex items-center gap-2.5 mb-4">
-        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-500 to-accent flex items-center justify-center text-white text-sm font-bold flex-shrink-0 shadow-sm">
+        <div className="w-10 h-10 rounded-full bg-ink-900 flex items-center justify-center text-[#F7F5EF] font-display text-sm flex-shrink-0">
           {gig.freelancer?.firstName?.[0] || "F"}
         </div>
         <div className="flex-1 min-w-0">
@@ -266,11 +266,11 @@ function GigCard({ gig, onViewProfile }: { gig: any; onViewProfile?: (userId: Id
             </p>
           )}
         </div>
-        {gig.freelancer?.isVerified && <span className="badge-success text-micro">✓ Verified</span>}
+        {gig.freelancer?.isVerified && <span className="badge-success text-micro shrink-0 whitespace-nowrap">✓ Verified</span>}
       </div>
 
-      <h3 className="text-base font-bold text-gray-900 dark:text-white line-clamp-2 leading-snug mb-2 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">{gig.title}</h3>
-      <p className="text-gray-500 dark:text-gray-400 text-sm leading-relaxed line-clamp-2 mb-3">{sanitizeText(gig.description)}</p>
+      <h3 className="text-base font-bold text-gray-900 dark:text-white line-clamp-2 leading-snug mb-2 break-words group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">{gig.title}</h3>
+      <p className="text-gray-500 dark:text-gray-400 text-sm leading-relaxed line-clamp-2 mb-3 break-words">{sanitizeText(gig.description)}</p>
 
       <div className="flex flex-wrap gap-1.5 mb-4">
         {gig.tags?.slice(0, 2).map((tag: string) => <span key={tag} className="badge-primary text-micro">{tag}</span>)}
@@ -311,7 +311,7 @@ function ProjectCard({ project }: { project: any }) {
   return (
     <>
       <div className="flex items-start justify-between gap-2 mb-3">
-        <h3 className="text-base font-bold text-gray-900 dark:text-white leading-snug line-clamp-2 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors flex-1">{project.title}</h3>
+        <h3 className="text-base font-bold text-gray-900 dark:text-white leading-snug line-clamp-2 break-words group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors flex-1 min-w-0">{project.title}</h3>
         {hoursAgo <= 24 && <span className="badge-success text-micro animate-pulse-soft">NEW</span>}
       </div>
 

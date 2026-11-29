@@ -107,7 +107,7 @@ export function PayButton({
       <button
         onClick={handlePay}
         disabled={isDisabled}
-        className="bg-gradient-to-r from-emerald-600 to-green-600 text-white px-6 py-3 rounded-xl text-sm font-semibold
+        className="bg-ink-900 text-[#F7F5EF] px-6 py-3 rounded text-sm font-medium hover:bg-ink-800
                    hover:from-emerald-700 hover:to-green-700 shadow-md hover:shadow-lg
                    transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed 
                    w-full active:scale-[0.98] flex items-center justify-center gap-2"

@@ -90,7 +90,7 @@ export const createRazorpayOrder = action({
   args: { orderId: v.id("orders") },
   returns: v.string(),
   handler: async (ctx, args) => {
-    // FIX C2: Verify the caller is authenticated and is the order's client.
+    // Verify the caller is authenticated and is the order's client.
     // Without this check any logged-in user could create Razorpay orders for
     // arbitrary order IDs, causing orphaned payment records and Razorpay abuse.
     const callerId = await getAuthUserId(ctx);

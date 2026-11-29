@@ -200,7 +200,7 @@ export async function enforceModeration(
       timestamp: Date.now(),
     });
 
-    // FIX Item 11: Use .take(10) instead of .collect() — we only need to know
+    // Use .take(10) instead of .collect() — we only need to know
     // whether violations >= 3, so reading more than 10 rows is wasteful and
     // lets adversarial users create an ever-growing scan on every message send.
     const pastViolations = await ctx.db

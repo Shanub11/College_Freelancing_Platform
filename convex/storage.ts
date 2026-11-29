@@ -2,6 +2,7 @@ import { MutationCtx, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id } from "./_generated/dataModel";
+import { enforceRateLimit } from "./rateLimiter";
 
 // File size limits in bytes
 const MAX_PROFILE_IMAGE_SIZE = 5 * 1024 * 1024;   // 5MB
@@ -62,7 +63,7 @@ async function userCanDeleteFile(
     }
   }
 
-  // FIX Item 23: Cap all queries with .take(200) to avoid unbounded full-table
+  // Cap all queries with .take(200) to avoid unbounded full-table
   // scans for power users who have many records.
   const verificationRequests = await ctx.db
     .query("verificationRequests")
@@ -150,6 +151,18 @@ export const generateUploadUrl = mutation({
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Not authenticated");
+
+    // Upload URLs are unauthenticated by design once issued, so cap how many a
+    // single account can mint. Without this, an account can be used as free CDN
+    // storage by uploading repeatedly outside the validateUpload flow.
+    await enforceRateLimit(
+      ctx,
+      userId as Id<"users">,
+      "storage_upload_url",
+      20,
+      60 * 60 * 1000,
+      "Too many uploads started in the last hour. Please try again later."
+    );
 
     return await ctx.storage.generateUploadUrl();
   },

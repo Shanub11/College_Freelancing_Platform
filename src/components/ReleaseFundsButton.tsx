@@ -27,7 +27,7 @@ export function ReleaseFundsButton({ paymentId }: { paymentId: Id<"payments"> })
     <button 
       onClick={handleRelease} 
       disabled={isLoading}
-      className="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700"
+      className="bg-ink-700 text-white px-4 py-2 rounded hover:bg-ink-900"
     >
       {isLoading ? "Releasing..." : "Approve Work & Release Funds"}
     </button>

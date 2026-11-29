@@ -12,7 +12,7 @@ export function SignOutButton() {
 
   return (
     <button
-      className="bg-blue-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-blue-700 transition-colors"
+      className="bg-ink-700 text-white px-6 py-2 rounded-lg font-semibold hover:bg-ink-900 transition-colors"
       onClick={() => void signOut()}
     >
       Sign out

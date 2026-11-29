@@ -257,8 +257,6 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
     if (completedProjects.length >= 10) level = "Top Talent";
     else if (completedProjects.length >= 3) level = "Rising Star";
 
-    const successRate = 100; // Can be enhanced later via order history metrics
-
     return (
       <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-8 max-w-5xl mx-auto mt-4 relative">
         <div className="flex flex-col md:flex-row gap-8">
@@ -283,7 +281,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
                 <span className="bg-black bg-opacity-50 text-white text-sm px-3 py-1 rounded">Change Photo</span>
               </div>
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{profile.firstName} {profile.lastName}</h1>
+            <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">{profile.firstName} {profile.lastName}</h1>
             <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500 font-medium capitalize">{profile.tagline || "Student Freelancer"}</p>
 
             <div className="mt-2 text-sm text-gray-500 dark:text-gray-400 dark:text-gray-500">
@@ -293,11 +291,11 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
 
             {profile.isVerified && (
               <div className="mt-4 bg-green-100 text-green-800 px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-green-600" /> Verified Student
+                <CheckCircle2 className="w-3 h-3" /> Verified Student
               </div>
             )}
 
-            <div className="mt-4 bg-primary-50 dark:bg-primary-900/10 text-blue-800 px-4 py-2 rounded-lg w-full">
+            <div className="mt-4 bg-primary-50 dark:bg-primary-900/10 text-ink-500 px-4 py-2 rounded-lg w-full">
               <p className="text-sm font-semibold mb-1">Freelancer Tier</p>
               <p className="text-lg font-bold">{level}</p>
             </div>
@@ -338,7 +336,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
               <div className="bg-white dark:bg-dark-surface border rounded-lg p-4 text-center shadow-sm">
                 <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 text-xs font-semibold uppercase tracking-wider mb-1">Success</p>
                 <div className="flex items-center justify-center gap-1.5">
-                  <span className="text-xl font-bold text-gray-900 dark:text-white">{profileData?.onTimeRate !== undefined ? profileData.onTimeRate + '%' : 'N/A'}</span>
+                  <span className="text-xl font-bold text-gray-900 dark:text-white">{typeof profileData?.onTimeRate === 'number' ? profileData.onTimeRate + '%' : 'N/A'}</span>
                   <TrendingUp className="w-4 h-4 text-green-500" />
                 </div>
                 <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1">On-Time Delivery</p>
@@ -516,7 +514,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
                           setPortfolioItems(portfolioItems.filter(i => i.id !== item.id));
                           setIsAddingPortfolio(true);
                         }}
-                        className="absolute top-2 right-11 bg-blue-500 text-white w-7 h-7 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow hover:bg-blue-600 transition-colors"
+                        className="absolute top-2 right-11 bg-ink-500 text-white w-7 h-7 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow hover:bg-ink-500 transition-colors"
                         title="Edit project"
                       >
                         <Pencil className="w-3 h-3" />
@@ -760,18 +758,18 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
               <span className="bg-black bg-opacity-50 text-white text-sm px-3 py-1 rounded">Change Photo</span>
             </div>
           </div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{profile.firstName} {profile.lastName}</h1>
+          <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">{profile.firstName} {profile.lastName}</h1>
           <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500 font-medium capitalize">{profile.userType}</p>
 
           {profile.isVerified && (
             <div className="mt-4 bg-green-100 text-green-800 px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-green-600" /> Verified User
+              <CheckCircle2 className="w-3 h-3" /> Verified User
             </div>
           )}
 
           {profile.paymentVerified && (
-            <div className="mt-2 bg-primary-100 dark:bg-primary-900/20 text-blue-800 px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5">
-              <CreditCard className="w-3.5 h-3.5 text-blue-600" /> Payment Verified
+            <div className="mt-2 bg-primary-100 dark:bg-primary-900/20 text-ink-500 px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5">
+              <CreditCard className="w-3.5 h-3.5 text-ink-500" /> Payment Verified
             </div>
           )}
 
@@ -789,8 +787,8 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
                 </div>
                 <div className="flex justify-between">
                   <span>Average Rating</span>
-                  <span className="font-semibold text-gray-900 dark:text-white flex items-center gap-1">
-                    {profile.averageRating ? profile.averageRating.toFixed(1) : "New"} <Star className="w-3.5 h-3.5 text-yellow-400 fill-current" />
+                  <span className="font-mono text-sm text-gray-900 dark:text-white">
+                    {profile.averageRating ? profile.averageRating.toFixed(1) : "—"}
                   </span>
                 </div>
               </div>

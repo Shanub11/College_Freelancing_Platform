@@ -14,7 +14,7 @@ export function PrivacyPolicy() {
           <Link to="/" className="text-primary-600 hover:text-primary-700 text-sm font-medium mb-4 inline-block">
             ← Back to Home
           </Link>
-          <h1 className="text-4xl font-bold text-gray-900 dark:text-white mt-2">Privacy Policy</h1>
+          <h1 className="font-display text-[2.75rem] leading-[1.05] text-gray-900 dark:text-white mt-3">Privacy Policy</h1>
           <p className="text-gray-500 dark:text-gray-400 mt-2 text-sm">
             Last updated: July 14, 2026 &nbsp;|&nbsp; Effective: July 14, 2026
           </p>
@@ -82,7 +82,7 @@ export function PrivacyPolicy() {
                 <h3 className="font-semibold text-gray-900 dark:text-white text-sm mb-2">Technical Data</h3>
                 <ul className="list-disc list-inside text-sm space-y-1">
                   <li>IP address, browser type, operating system (via Sentry error reporting)</li>
-                  <li>Usage patterns and page interactions (via PostHog analytics)</li>
+                  <li>Usage patterns and page interactions (via PostHog, only if you consent)</li>
                 </ul>
               </div>
             </div>
@@ -150,7 +150,15 @@ export function PrivacyPolicy() {
               <li><strong>Grievance Redressal:</strong> Lodge a complaint with our Grievance Officer (see below).</li>
             </ul>
             <p className="text-sm mt-3">
-              To exercise these rights, email us at <a href="mailto:privacy@collegegig.in" className="text-primary-600 hover:underline">privacy@collegegig.in</a>.
+              <strong>Self-service deletion:</strong> you can delete your account at any time from
+              <strong> Dashboard → Account Settings → Delete account</strong>. This removes your login,
+              name, bio, portfolio, bank details and uploaded student ID, and anonymises your profile.
+              Order and payment records you were part of are retained in anonymised form because we are
+              legally required to keep financial records; they no longer identify you. You must have no
+              orders in progress.
+            </p>
+            <p className="text-sm mt-3">
+              To exercise any other right, email us at <a href="mailto:privacy@collegegig.in" className="text-primary-600 hover:underline">privacy@collegegig.in</a>.
               We will respond within 30 days.
             </p>
           </section>
@@ -159,9 +167,10 @@ export function PrivacyPolicy() {
           <section>
             <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3">7. Cookies & Tracking</h2>
             <p className="text-sm">
-              We use cookies and local storage for session management and authentication. We use PostHog
-              for product analytics. You may disable cookies in your browser settings, but this may affect
-              Platform functionality. We do not use advertising cookies or sell data to advertisers.
+              We use cookies and local storage for session management and authentication. Product
+              analytics (PostHog) are optional and remain switched off until you accept them in the
+              consent notice; you can decline without losing any functionality, and your choice is
+              remembered. We do not use advertising cookies or sell data to advertisers.
             </p>
           </section>
 
@@ -203,6 +212,9 @@ export function PrivacyPolicy() {
           <div className="border-t border-gray-200 dark:border-dark-border pt-6 flex flex-col sm:flex-row gap-4">
             <Link to="/terms" className="text-primary-600 hover:underline text-sm font-medium">
               Terms of Service →
+            </Link>
+            <Link to="/refunds" className="text-primary-600 hover:underline text-sm font-medium">
+              Refund &amp; Cancellation Policy →
             </Link>
             <Link to="/contact" className="text-primary-600 hover:underline text-sm font-medium">
               Contact Us →

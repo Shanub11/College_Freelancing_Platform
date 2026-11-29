@@ -14,7 +14,7 @@ export function TermsOfService() {
           <Link to="/" className="text-primary-600 hover:text-primary-700 text-sm font-medium mb-4 inline-block">
             ← Back to Home
           </Link>
-          <h1 className="text-4xl font-bold text-gray-900 dark:text-white mt-2">Terms of Service</h1>
+          <h1 className="font-display text-[2.75rem] leading-[1.05] text-gray-900 dark:text-white mt-3">Terms of Service</h1>
           <p className="text-gray-500 dark:text-gray-400 mt-2 text-sm">
             Last updated: July 14, 2026 &nbsp;|&nbsp; Effective: July 14, 2026
           </p>
@@ -156,6 +156,9 @@ export function TermsOfService() {
           <div className="border-t border-gray-200 dark:border-dark-border pt-6 flex flex-col sm:flex-row gap-4">
             <Link to="/privacy" className="text-primary-600 hover:underline text-sm font-medium">
               Privacy Policy →
+            </Link>
+            <Link to="/refunds" className="text-primary-600 hover:underline text-sm font-medium">
+              Refund &amp; Cancellation Policy →
             </Link>
             <Link to="/contact" className="text-primary-600 hover:underline text-sm font-medium">
               Contact Us →

@@ -7,9 +7,14 @@ import { SignOutButton } from "../SignOutButton";
 import type { ChatOpenData } from "@/lib/profileTypes";
 
 const ContactMessagesPage = lazy(() => import("../pages/admin/ContactMessagesPage"));
+const UsersPage = lazy(() => import("../pages/admin/UsersPage"));
+const OrdersPage = lazy(() => import("../pages/admin/OrdersPage"));
+const ModerationPage = lazy(() => import("../pages/admin/ModerationPage"));
 
 export function AdminDashboard({ adminId, onOpenChat }: { adminId?: Id<"users">, onOpenChat?: (data: ChatOpenData) => void }) {
-  const [activeTab, setActiveTab] = useState<"verifications" | "logs" | "tickets" | "contact">("verifications");
+  const [activeTab, setActiveTab] = useState<
+    "verifications" | "logs" | "tickets" | "contact" | "users" | "orders" | "moderation"
+  >("verifications");
   const contactMessages = useQuery(api.contact.getContactMessages);
   const openContactCount = (contactMessages ?? []).filter((m) => m.status === "open").length;
   const [expandedRequestId, setExpandedRequestId] = useState<Id<"verificationRequests"> | null>(null);
@@ -40,96 +45,78 @@ export function AdminDashboard({ adminId, onOpenChat }: { adminId?: Id<"users">,
     }
   };
 
+  const tabs = [
+    ["verifications", "Verifications"],
+    ["tickets", "Support tickets"],
+    ["logs", "Activity logs"],
+    ["contact", "Contact messages"],
+    ["users", "Users"],
+    ["orders", "Orders"],
+    ["moderation", "Moderation"],
+  ] as const;
+
+  const tabClass = (id: string) =>
+    `shrink-0 whitespace-nowrap px-3 py-1.5 rounded text-[0.8125rem] font-medium transition-colors ${
+      activeTab === id
+        ? "bg-ink-900 text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900"
+        : "text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-dark-surface-2 hover:text-ink-900 dark:hover:text-white"
+    }`;
+
   return (
-    <div className="min-h-screen bg-gray-100">
-      <header className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Admin Dashboard</h1>
-            <p className="text-sm text-gray-600">Manage platform verifications and view activity logs</p>
+    <div className="min-h-screen bg-[#F7F5EF] dark:bg-dark-bg">
+      <header className="sticky top-0 z-40 border-b border-ink-200 dark:border-dark-border bg-[#F7F5EF]/95 dark:bg-dark-bg/95 backdrop-blur-sm">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="font-display text-[1.6rem] leading-tight text-ink-900 dark:text-white truncate">Admin</h1>
+              <p className="text-xs text-ink-500 dark:text-ink-400">Verifications, support, orders and platform health</p>
+            </div>
+            <SignOutButton />
           </div>
-          <div className="flex items-center gap-4">
-            <div className="flex bg-white rounded-lg p-1 shadow-sm border">
-              <button
-                onClick={() => setActiveTab("verifications")}
-                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                  activeTab === "verifications"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-gray-600 hover:text-gray-900"
-                }`}
-              >
-                Verifications
-              </button>
-              <button
-                onClick={() => setActiveTab("tickets")}
-                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                  activeTab === "tickets"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-gray-600 hover:text-gray-900"
-                }`}
-              >
-                Support Tickets
-              </button>
-              <button
-                onClick={() => setActiveTab("logs")}
-                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                  activeTab === "logs"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-gray-600 hover:text-gray-900"
-                }`}
-              >
-                Activity Logs
-              </button>
-              <button
-                onClick={() => setActiveTab("contact")}
-                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors relative ${
-                  activeTab === "contact"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-gray-600 hover:text-gray-900"
-                }`}
-              >
-                Contact Messages
-                {openContactCount > 0 && (
-                  <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold bg-red-500 text-white rounded-full">
+
+          <nav aria-label="Admin sections" className="mt-3 flex flex-wrap gap-1">
+            {tabs.map(([id, label]) => (
+              <button key={id} onClick={() => setActiveTab(id)} className={tabClass(id)} aria-current={activeTab === id ? "page" : undefined}>
+                {label}
+                {id === "contact" && openContactCount > 0 && (
+                  <span className="ml-1.5 inline-flex items-center justify-center min-w-[16px] px-1 py-0.5 text-[10px] font-mono bg-red-500 text-white rounded-full">
                     {openContactCount}
                   </span>
                 )}
               </button>
-            </div>
-            <SignOutButton />
-          </div>
+            ))}
+          </nav>
         </div>
-        
       </header>
       <main className="py-8">
         <div className="max-w-7xl mx-auto sm:px-6 lg:px-8">
           {activeTab === "verifications" ? (
-            <div className="bg-white shadow-sm rounded-lg">
+            <div className="bg-white dark:bg-dark-surface shadow-sm rounded-lg">
             <div className="px-4 py-5 sm:p-6">
-              <h3 className="text-lg leading-6 font-medium text-gray-900">
+              <h3 className="text-lg leading-6 font-medium text-gray-900 dark:text-white">
                 Pending Verifications ({pendingVerifications.length})
               </h3>
               <div className="mt-4">
                 {pendingVerifications.length === 0 ? (
-                  <p className="text-gray-500">No profiles are currently pending verification.</p>
+                  <p className="text-gray-500 dark:text-gray-400">No profiles are currently pending verification.</p>
                 ) : (
                   <div className="space-y-4">
                     {pendingVerifications.map((req) => (
                       req.profileId && (
-                        <div key={req._id} className="border bg-white rounded-lg shadow-sm">
+                        <div key={req._id} className="border bg-white dark:bg-dark-surface rounded-lg shadow-sm">
                           <div 
                             className="p-4 flex items-center justify-between cursor-pointer"
                             onClick={() => setExpandedRequestId(expandedRequestId === req._id ? null : req._id)}
                           >
                             <div>
-                              <p className="text-sm font-medium text-gray-900">{req.profileName}</p>
-                              <p className="text-sm text-gray-500">{req.collegeName}</p>
+                              <p className="text-sm font-medium text-gray-900 dark:text-white">{req.profileName}</p>
+                              <p className="text-sm text-gray-500 dark:text-gray-400">{req.collegeName}</p>
                             </div>
                             <div className="flex items-center gap-4">
-                              <span className="text-xs text-gray-400">
+                              <span className="text-xs text-gray-400 dark:text-gray-500">
                                 {new Date(req._creationTime).toLocaleDateString()}
                               </span>
-                              <button className="text-gray-500 hover:text-gray-700">
+                              <button className="text-gray-500 dark:text-gray-400 hover:text-gray-700">
                                 {expandedRequestId === req._id ? '▲' : '▼'}
                               </button>
                             </div>
@@ -138,26 +125,26 @@ export function AdminDashboard({ adminId, onOpenChat }: { adminId?: Id<"users">,
                             <div className="border-t p-4 space-y-4">
                               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
                                 <div>
-                                  <p className="font-medium text-gray-500">College Email</p>
-                                  <p className="text-gray-900">{req.collegeEmail}</p>
+                                  <p className="font-medium text-gray-500 dark:text-gray-400">College Email</p>
+                                  <p className="text-gray-900 dark:text-white">{req.collegeEmail}</p>
                                 </div>
                                 <div>
-                                  <p className="font-medium text-gray-500">Course</p>
-                                  <p className="text-gray-900">{req.course}</p>
+                                  <p className="font-medium text-gray-500 dark:text-gray-400">Course</p>
+                                  <p className="text-gray-900 dark:text-white">{req.course}</p>
                                 </div>
                                 <div>
-                                  <p className="font-medium text-gray-500">Department</p>
-                                  <p className="text-gray-900">{req.department}</p>
+                                  <p className="font-medium text-gray-500 dark:text-gray-400">Department</p>
+                                  <p className="text-gray-900 dark:text-white">{req.department}</p>
                                 </div>
                               </div>
                               <div className="grid grid-cols-2 gap-4">
                                 {req.studentIdUrl && (
-                                  <a href={req.studentIdUrl} target="_blank" rel="noopener noreferrer" className="bg-gray-100 p-3 rounded-lg text-center hover:bg-gray-200 transition-colors">
+                                  <a href={req.studentIdUrl} target="_blank" rel="noopener noreferrer" className="bg-gray-100 dark:bg-dark-surface-2 p-3 rounded-lg text-center hover:bg-gray-200 transition-colors">
                                     View Student ID
                                   </a>
                                 )}
                                 {req.govtIdUrl && (
-                                  <a href={req.govtIdUrl} target="_blank" rel="noopener noreferrer" className="bg-gray-100 p-3 rounded-lg text-center hover:bg-gray-200 transition-colors">
+                                  <a href={req.govtIdUrl} target="_blank" rel="noopener noreferrer" className="bg-gray-100 dark:bg-dark-surface-2 p-3 rounded-lg text-center hover:bg-gray-200 transition-colors">
                                     View Government ID
                                   </a>
                                 )}
@@ -188,8 +175,20 @@ export function AdminDashboard({ adminId, onOpenChat }: { adminId?: Id<"users">,
             </div>
           ) : activeTab === "tickets" ? (
             <TicketsList adminId={adminId} onOpenChat={onOpenChat} />
+          ) : activeTab === "users" ? (
+            <Suspense fallback={<div className="p-12 text-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-ink-500 mx-auto" /></div>}>
+              <UsersPage />
+            </Suspense>
+          ) : activeTab === "orders" ? (
+            <Suspense fallback={<div className="p-12 text-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-ink-500 mx-auto" /></div>}>
+              <OrdersPage />
+            </Suspense>
+          ) : activeTab === "moderation" ? (
+            <Suspense fallback={<div className="p-12 text-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-ink-500 mx-auto" /></div>}>
+              <ModerationPage />
+            </Suspense>
           ) : activeTab === "contact" ? (
-            <Suspense fallback={<div className="p-12 text-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" /></div>}>
+            <Suspense fallback={<div className="p-12 text-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-ink-500 mx-auto" /></div>}>
               <ContactMessagesPage />
             </Suspense>
           ) : (
@@ -224,48 +223,48 @@ function TicketsList({ adminId, onOpenChat }: { adminId?: Id<"users">, onOpenCha
   };
 
   return (
-    <div className="bg-white shadow-sm rounded-lg p-6">
-      <h3 className="text-lg leading-6 font-medium text-gray-900 mb-4">
+    <div className="bg-white dark:bg-dark-surface shadow-sm rounded-lg p-6">
+      <h3 className="text-lg leading-6 font-medium text-gray-900 dark:text-white mb-4">
         Open Support Tickets ({disputes.length})
       </h3>
       {disputes.length === 0 ? (
-        <p className="text-gray-500">No open tickets requiring your attention.</p>
+        <p className="text-gray-500 dark:text-gray-400">No open tickets requiring your attention.</p>
       ) : (
         <div className="space-y-6">
           {disputes.map((dispute: any) => (
-            <div key={dispute._id} className="border border-red-200 rounded-lg p-4 bg-red-50">
+            <div key={dispute._id} className="border border-red-200 dark:border-danger-500/30 rounded-lg p-4 bg-red-50 dark:bg-danger-600/10">
               <div className="flex justify-between items-start mb-2">
                 <div>
-                  <h4 className="font-bold text-red-900">Ticket for Project: {dispute.project?.title}</h4>
-                  <p className="text-sm text-red-800 font-medium">Opened by: {dispute.creatorName}</p>
+                  <h4 className="font-bold text-red-900 dark:text-red-200">Ticket for Project: {dispute.project?.title}</h4>
+                  <p className="text-sm text-red-800 dark:text-red-300 font-medium">Opened by: {dispute.creatorName}</p>
                 </div>
-                <span className="text-xs bg-red-200 text-red-900 px-2 py-1 rounded-full font-bold">Needs Resolution</span>
+                <span className="text-xs bg-red-200 dark:bg-danger-600/25 text-red-900 dark:text-red-200 px-2 py-1 rounded-full font-bold whitespace-nowrap">Needs Resolution</span>
               </div>
-              <p className="text-sm text-red-800 bg-white p-3 rounded border border-red-100 my-3">
+              <p className="text-sm text-red-800 dark:text-red-200 bg-white dark:bg-dark-surface p-3 rounded border border-red-100 dark:border-danger-500/25 my-3 break-words">
                 <span className="font-semibold">Reason:</span> {dispute.reason}
               </p>
               
-              <div className="mt-4 pt-4 border-t border-red-200">
+              <div className="mt-4 pt-4 border-t border-red-200 dark:border-danger-500/30">
                 {resolvingId === dispute._id ? (
                   <div className="space-y-3">
-                    <label className="block text-sm font-medium text-red-900">Admin Resolution Notes:</label>
+                    <label className="block text-sm font-medium text-red-900 dark:text-red-200">Admin Resolution Notes:</label>
                     <textarea 
                       rows={2}
                       value={resolutionNotes}
                       onChange={(e) => setResolutionNotes(e.target.value)}
                       placeholder="Explain the ruling (visible in logs)..."
-                      className="w-full px-3 py-2 border rounded-md"
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-dark-border rounded-md bg-white dark:bg-dark-surface text-gray-900 dark:text-white"
                     />
-                    <div className="flex justify-end gap-2">
-                      <button onClick={() => setResolvingId(null)} className="px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 rounded">Cancel</button>
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <button onClick={() => setResolvingId(null)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-2 rounded">Cancel</button>
                       <button onClick={() => handleResolve(dispute._id, "resolved_refund")} className="px-3 py-1.5 text-sm bg-yellow-600 text-white rounded hover:bg-yellow-700">Refund Client</button>
                       <button onClick={() => handleResolve(dispute._id, "resolved_release")} className="px-3 py-1.5 text-sm bg-green-600 text-white rounded hover:bg-green-700">Release to Freelancer</button>
                     </div>
                   </div>
                 ) : (
-                  <div className="flex justify-end gap-3">
+                  <div className="flex flex-wrap justify-end gap-3">
                     <button 
-                      className="text-sm text-blue-700 underline hover:text-blue-900" 
+                      className="text-sm font-medium text-accent underline underline-offset-2 hover:text-accent-700 dark:text-accent-300" 
                       onClick={() => {
                         if (onOpenChat && adminId) {
                           onOpenChat({ 
@@ -308,17 +307,17 @@ function ActivityLogList() {
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-      <div className="px-4 py-5 sm:px-6 border-b border-gray-200">
+    <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm overflow-hidden">
+      <div className="px-4 py-5 sm:px-6 border-b border-gray-200 dark:border-dark-border">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <h3 className="text-lg leading-6 font-medium text-gray-900">Activity Logs</h3>
+          <h3 className="text-lg leading-6 font-medium text-gray-900 dark:text-white">Activity Logs</h3>
           
           {/* Filters */}
           <div className="flex flex-wrap gap-3">
             <select
               value={filterAction}
               onChange={(e) => setFilterAction(e.target.value)}
-              className="text-sm border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
+              className="text-sm border border-gray-300 dark:border-dark-border rounded-md shadow-sm focus:ring-ink-500 focus:border-ink-500"
             >
               <option value="">All Actions</option>
               <option value="User Login">User Login</option>
@@ -337,7 +336,7 @@ function ActivityLogList() {
               type="date"
               value={filterDate}
               onChange={(e) => setFilterDate(e.target.value)}
-              className="text-sm border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
+              className="text-sm border border-gray-300 dark:border-dark-border rounded-md shadow-sm focus:ring-ink-500 focus:border-ink-500"
             />
 
             <input
@@ -345,13 +344,13 @@ function ActivityLogList() {
               placeholder="Search by Name"
               value={filterPerformerName}
               onChange={(e) => setFilterPerformerName(e.target.value)}
-              className="text-sm px-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 w-48"
+              className="text-sm px-2 border border-gray-300 dark:border-dark-border rounded-md shadow-sm focus:ring-ink-500 focus:border-ink-500 w-48"
             />
 
             {(filterAction || filterDate || filterPerformerName) && (
               <button
                 onClick={clearFilters}
-                className="text-sm text-gray-500 hover:text-gray-700 px-2 py-1"
+                className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 px-2 py-1"
               >
                 Clear
               </button>
@@ -362,45 +361,45 @@ function ActivityLogList() {
       
       {logs === undefined ? (
         <div className="p-12 text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading activity logs...</p>
+          <div className="animate-spin rounded-full h-6 w-6 border-2 border-ink-300 border-t-ink-900 dark:border-dark-border dark:border-t-ink-100 mx-auto mb-4"></div>
+          <p className="text-gray-600 dark:text-gray-300">Loading activity logs...</p>
         </div>
       ) : logs.length === 0 ? (
         <div className="p-12 text-center">
-          <div className="text-gray-400 text-6xl mb-4">📋</div>
-          <h3 className="text-lg font-medium text-gray-900">No logs found</h3>
-          <p className="text-gray-600">Try adjusting your filters.</p>
+          <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-gray-400 dark:text-gray-500 mb-3">No entries</div>
+          <h3 className="text-lg font-medium text-gray-900 dark:text-white">No logs found</h3>
+          <p className="text-gray-600 dark:text-gray-300">Try adjusting your filters.</p>
         </div>
       ) : (
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+          <thead className="bg-gray-50 dark:bg-dark-surface-2">
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Performed By</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Details</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Time</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Action</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Performed By</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Details</th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody className="bg-white dark:bg-dark-surface divide-y divide-gray-200">
             {logs.map((log: any) => (
               <tr key={log._id} className="hover:bg-gray-50">
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                   {new Date(log.timestamp).toLocaleString()}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
-                    ${log.action.includes("Approved") ? "bg-green-100 text-green-800" : 
-                      log.action.includes("Rejected") ? "bg-red-100 text-red-800" : 
-                      "bg-blue-100 text-blue-800"}`}>
+                    ${log.action.includes("Approved") ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300" : 
+                      log.action.includes("Rejected") ? "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300" : 
+                      "bg-ink-100 text-ink-700 dark:bg-dark-surface-2 dark:text-ink-200"}`}>
                     {log.action}
                   </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="text-sm font-medium text-gray-900">{log.performerName}</div>
-                  <div className="text-sm text-gray-500">{log.performerEmail}</div>
+                  <div className="text-sm font-medium text-gray-900 dark:text-white">{log.performerName}</div>
+                  <div className="text-sm text-gray-500 dark:text-gray-400">{log.performerEmail}</div>
                 </td>
-                <td className="px-6 py-4 text-sm text-gray-500 max-w-md truncate" title={log.details}>
+                <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400 max-w-md truncate" title={log.details}>
                   {log.details}
                 </td>
               </tr>

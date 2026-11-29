@@ -5,6 +5,7 @@ import { api } from "../convex/_generated/api";
 import { Toaster } from "sonner";
 import AppErrorBoundary from "./components/AppErrorBoundary";
 import { NetworkBanner } from "./components/NetworkBanner";
+import { ConsentBanner } from "./components/ConsentBanner";
 
 const Dashboard = lazy(() => import("./components/Dashboard").then(m => ({ default: m.Dashboard })));
 const ProfileSetup = lazy(() => import("./components/ProfileSetup").then(m => ({ default: m.ProfileSetup })));
@@ -16,17 +17,17 @@ const ContactPage = lazy(() => import("./components/ContactPage").then(m => ({ d
 const TermsOfServicePage = lazy(() => import("./components/TermsOfService").then(m => ({ default: m.TermsOfService })));
 const PrivacyPolicyPage = lazy(() => import("./components/PrivacyPolicy").then(m => ({ default: m.PrivacyPolicy })));
 const PublicProfilePage = lazy(() => import("./components/PublicProfilePage").then(m => ({ default: m.PublicProfilePage })));
+const ForgotPasswordPage = lazy(() => import("./components/ForgotPassword").then(m => ({ default: m.ForgotPassword })));
+const RefundPolicyPage = lazy(() => import("./components/RefundPolicy").then(m => ({ default: m.RefundPolicy })));
+const NotFoundPage = lazy(() => import("./components/NotFound").then(m => ({ default: m.NotFound })));
 
 function BrandedLoader() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-gray-50 dark:bg-dark-bg">
-      <div className="relative">
-        <div className="w-12 h-12 bg-primary-600 rounded-xl flex items-center justify-center animate-pulse-soft">
-          <span className="text-white font-bold text-lg">CG</span>
-        </div>
-        <div className="absolute inset-0 w-12 h-12 rounded-xl border-2 border-primary-300 animate-ping opacity-20"></div>
+    <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-[#F7F5EF] dark:bg-dark-bg">
+      <div className="w-10 h-10 bg-ink-900 dark:bg-ink-50 rounded flex items-center justify-center animate-pulse-soft">
+        <span className="text-[#F7F5EF] dark:text-ink-900 font-display text-base pt-0.5">CG</span>
       </div>
-      <p className="text-sm text-gray-400 font-medium">Loading CollegeGig...</p>
+      <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-400">Loading</p>
     </div>
   );
 }
@@ -35,27 +36,25 @@ function PublicContactPage() {
   return (
     <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-dark-bg">
       {/* Header */}
-      <header className="bg-white dark:bg-dark-surface shadow-sm border-b border-gray-100 dark:border-dark-border py-4">
-        <div className="max-w-5xl mx-auto px-4 flex justify-between items-center">
-          <a href="/" className="flex items-center space-x-3">
-            <div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center">
-              <span className="text-white font-bold text-sm">CG</span>
-            </div>
-            <span className="text-xl font-bold text-gray-900 dark:text-white">CollegeGig</span>
+      <header className="bg-[#F7F5EF] dark:bg-dark-bg border-b border-ink-200 dark:border-dark-border py-4">
+        <div className="max-w-5xl mx-auto px-5 sm:px-8 flex justify-between items-center">
+          <a href="/" className="flex items-center gap-2.5">
+            <span className="h-8 w-8 rounded bg-ink-900 dark:bg-ink-50 text-[#F7F5EF] dark:text-ink-900 flex items-center justify-center font-display text-[15px] pt-0.5">CG</span>
+            <span className="font-display text-[1.35rem] leading-none text-ink-900 dark:text-white">CollegeGig</span>
           </a>
-          <a href="/" className="btn-secondary !py-2 !px-4 !text-sm">
-            Back to Home
+          <a href="/" className="btn-secondary !py-2 !px-4 !text-[0.8125rem]">
+            Back to home
           </a>
         </div>
       </header>
-      
+
       {/* Main Content */}
       <main className="flex-grow py-8">
         <ContactPage />
       </main>
 
       {/* Footer */}
-      <footer className="bg-gray-900 dark:bg-dark-bg text-white py-6 border-t border-gray-800 dark:border-dark-border text-center text-sm text-gray-400">
+      <footer className="bg-[#F7F5EF] dark:bg-dark-bg py-5 border-t border-ink-200 dark:border-dark-border text-center text-xs text-ink-400">
         &copy; {new Date().getFullYear()} CollegeGig. All rights reserved.
       </footer>
     </div>
@@ -88,10 +87,12 @@ export default function App() {
     <AppErrorBoundary>
       <Router>
         <NetworkBanner />
-        <div className="min-h-screen bg-gray-50 dark:bg-dark-bg transition-colors duration-300">
+        <div className="min-h-screen bg-[#F7F5EF] dark:bg-dark-bg transition-colors duration-300">
           <Authenticated>
             <Suspense fallback={<BrandedLoader />}>
               <Routes>
+                {/* Signed-in users land on the dashboard, not the marketing page. */}
+                <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<AuthenticatedApp />} />
                 <Route path="/projects/:projectId" element={<ProjectDetailsPage />} />
                 <Route path="/projects/:projectId/propose" element={<SubmitProposalPage />} />
@@ -100,7 +101,9 @@ export default function App() {
                 <Route path="/terms" element={<TermsOfServicePage />} />
                 <Route path="/privacy" element={<PrivacyPolicyPage />} />
                 <Route path="/help" element={<Navigate to="/contact" replace />} />
-                <Route path="*" element={<Navigate to="/dashboard" />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/refunds" element={<RefundPolicyPage />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
           </Authenticated>
@@ -108,14 +111,20 @@ export default function App() {
             <Suspense fallback={<BrandedLoader />}>
               <Routes>
                 <Route path="/" element={<LandingPage />} />
+                {/* Signed-out visitors who land on an authenticated-only URL should get the
+                    sign-in page, not the 404 page (e.g. an expired session on /dashboard). */}
+                <Route path="/dashboard" element={<Navigate to="/" replace />} />
                 <Route path="/u/:username" element={<PublicProfilePage />} />
                 <Route path="/contact" element={<PublicContactPage />} />
                 <Route path="/terms" element={<TermsOfServicePage />} />
                 <Route path="/privacy" element={<PrivacyPolicyPage />} />
-                <Route path="*" element={<Navigate to="/" />} />
+                <Route path="/refunds" element={<RefundPolicyPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
           </Unauthenticated>
+          <ConsentBanner />
           <Toaster position="top-right" />
         </div>
       </Router>

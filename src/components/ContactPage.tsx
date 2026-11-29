@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import {
@@ -27,12 +28,15 @@ interface FormErrors {
 export function ContactPage() {
   const user = useQuery(api.auth.loggedInUser);
   const submitContactForm = useMutation(api.contact.submitContactForm);
+  // Support links from an order pass the order/project id through router state.
+  const location = useLocation();
+  const linkedProjectId = (location.state as { projectId?: string } | null)?.projectId || "";
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
-  const [projectId, setProjectId] = useState("");
+  const [projectId, setProjectId] = useState(linkedProjectId);
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -138,7 +142,7 @@ export function ContactPage() {
     <div className="max-w-5xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
       {/* Page Header */}
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+        <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-gray-100">
           Contact Us
         </h1>
         <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
@@ -168,7 +172,7 @@ export function ContactPage() {
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="text-sm text-indigo-600 dark:text-indigo-400 hover:underline"
+                  className="text-sm text-ink-600 dark:text-ink-300 hover:underline"
                 >
                   Send another message
                 </button>
@@ -192,7 +196,7 @@ export function ContactPage() {
                       if (errors.name) setErrors({ ...errors, name: undefined });
                     }}
                     placeholder="Enter your full name"
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-ink-400 focus:border-transparent transition"
                   />
                   {errors.name && (
                     <p
@@ -222,7 +226,7 @@ export function ContactPage() {
                         setErrors({ ...errors, email: undefined });
                     }}
                     placeholder="you@example.com"
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-ink-400 focus:border-transparent transition"
                   />
                   {errors.email && (
                     <p
@@ -250,7 +254,7 @@ export function ContactPage() {
                       if (errors.subject)
                         setErrors({ ...errors, subject: undefined });
                     }}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-ink-400 focus:border-transparent transition"
                   >
                     <option value="" disabled>
                       Select a topic...
@@ -292,7 +296,7 @@ export function ContactPage() {
                         setErrors({ ...errors, message: undefined });
                     }}
                     placeholder="Describe your issue or question in detail..."
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition resize-y"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-ink-400 focus:border-transparent transition resize-y"
                   />
                   {errors.message && (
                     <p
@@ -321,12 +325,12 @@ export function ContactPage() {
                     value={projectId}
                     onChange={(e) => setProjectId(e.target.value)}
                     placeholder="e.g. PRJ-2024-XXXXX"
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-ink-400 focus:border-transparent transition"
                   />
                 </div>
 
                 {/* Payment note */}
-                <div className="flex gap-2.5 p-3.5 bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800 rounded-lg text-xs text-blue-800 dark:text-blue-300">
+                <div className="flex gap-2.5 p-3.5 bg-ink-100 dark:bg-dark-surface-2 border border-ink-200 dark:border-dark-border rounded-lg text-xs text-ink-700 dark:text-ink-200">
                   <AlertCircle className="w-4 h-4 flex-shrink-0" />
                   <p>
                     For payment queries, please include your Transaction or
@@ -350,7 +354,7 @@ export function ContactPage() {
                   type="button"
                   onClick={handleSubmit}
                   disabled={isSubmitting}
-                  className="w-full bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 text-white text-sm font-semibold px-6 py-2.5 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? (
                     <>
@@ -379,8 +383,8 @@ export function ContactPage() {
             <div className="space-y-3">
               {/* Mail */}
               <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                <div className="p-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg">
-                  <Mail className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                <div className="p-2 bg-ink-100 dark:bg-dark-surface-2 rounded-lg">
+                  <Mail className="w-5 h-5 text-ink-600 dark:text-ink-300" />
                 </div>
                 <div>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -388,7 +392,7 @@ export function ContactPage() {
                   </p>
                   <a
                     href="mailto:support@collegegig.in"
-                    className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                    className="text-sm font-semibold text-ink-700 dark:text-ink-200 hover:underline"
                   >
                     support@collegegig.in
                   </a>
@@ -397,8 +401,8 @@ export function ContactPage() {
 
               {/* Phone */}
               <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                <div className="p-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg">
-                  <Phone className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                <div className="p-2 bg-ink-100 dark:bg-dark-surface-2 rounded-lg">
+                  <Phone className="w-5 h-5 text-ink-600 dark:text-ink-300" />
                 </div>
                 <div>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -406,7 +410,7 @@ export function ContactPage() {
                   </p>
                   <a
                     href="tel:+919876543210"
-                    className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                    className="text-sm font-semibold text-ink-700 dark:text-ink-200 hover:underline"
                   >
                     +91 98765 43210
                   </a>
@@ -415,8 +419,8 @@ export function ContactPage() {
 
               {/* Hours */}
               <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                <div className="p-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg">
-                  <Clock className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                <div className="p-2 bg-ink-100 dark:bg-dark-surface-2 rounded-lg">
+                  <Clock className="w-5 h-5 text-ink-600 dark:text-ink-300" />
                 </div>
                 <div>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -430,8 +434,8 @@ export function ContactPage() {
 
               {/* Location */}
               <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                <div className="p-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg">
-                  <MapPin className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                <div className="p-2 bg-ink-100 dark:bg-dark-surface-2 rounded-lg">
+                  <MapPin className="w-5 h-5 text-ink-600 dark:text-ink-300" />
                 </div>
                 <div>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -445,8 +449,8 @@ export function ContactPage() {
 
               {/* Response Time */}
               <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                <div className="p-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg">
-                  <MessageSquare className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                <div className="p-2 bg-ink-100 dark:bg-dark-surface-2 rounded-lg">
+                  <MessageSquare className="w-5 h-5 text-ink-600 dark:text-ink-300" />
                 </div>
                 <div>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -474,7 +478,7 @@ export function ContactPage() {
                       type="button"
                       onClick={() => setOpenFaq(isOpen ? null : idx)}
                       aria-expanded={isOpen}
-                      className="flex items-center justify-between w-full py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                      className="flex items-center justify-between w-full py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100 hover:text-ink-400 dark:hover:text-ink-400 transition-colors"
                     >
                       <span className="pr-4">{faq.question}</span>
                       <ChevronDown

@@ -1,6 +1,8 @@
 "use node";
 import { internalAction } from "./_generated/server";
 import { v } from "convex/values";
+import { computeFreelancerPayout } from "./lib/fees";
+import { APP_URL, FROM_EMAIL, FROM_NAME, escapeHtml } from "./lib/brevo";
 
 declare const process: any;
 
@@ -8,8 +10,6 @@ declare const process: any;
 // All emails are sent via Brevo (formerly Sendinblue).
 // BREVO_API_KEY must be set in Convex environment variables.
 
-const FROM_EMAIL = "notifications@collegegig.in";
-const FROM_NAME = "CollegeGig";
 const BREVO_API_URL = "https://api.brevo.com/v3/smtp/email";
 
 async function sendBrevoEmail(
@@ -18,14 +18,6 @@ async function sendBrevoEmail(
   subject: string,
   htmlContent: string
 ): Promise<void> {
-  if (!process.env.CONVEX_SITE_URL) {
-    console.warn(
-      "[Email] CONVEX_SITE_URL is not set in Convex env vars. " +
-      "Email CTA links will use the hardcoded fallback URL. " +
-      "Set CONVEX_SITE_URL in Convex Dashboard → Settings → Environment Variables."
-    );
-  }
-
   const apiKey = process.env.BREVO_API_KEY;
 
   if (!apiKey) {
@@ -64,10 +56,10 @@ async function sendBrevoEmail(
 function baseTemplate(title: string, bodyHtml: string, ctaUrl?: string, ctaLabel?: string): string {
   const cta = ctaUrl && ctaLabel
     ? `<div style="text-align:center;margin:32px 0;">
-        <a href="${ctaUrl}" 
+        <a href="${escapeHtml(ctaUrl)}" 
            style="background:#2563eb;color:#fff;padding:12px 28px;border-radius:8px;
                   text-decoration:none;font-weight:600;font-size:15px;display:inline-block;">
-          ${ctaLabel}
+          ${escapeHtml(ctaLabel)}
         </a>
        </div>`
     : "";
@@ -132,12 +124,12 @@ export const sendNewProposalEmail = internalAction({
   },
   returns: v.null(),
   handler: async (_ctx, args) => {
-    const subject = `New proposal on "${args.projectTitle}"`;
+    const subject = `New proposal on "${escapeHtml(args.projectTitle)}"`;
     const body = `
-      <p>Hi ${args.toName},</p>
+      <p>Hi ${escapeHtml(args.toName)},</p>
       <p>
-        <strong>${args.freelancerName}</strong> has submitted a proposal for your project
-        <strong>"${args.projectTitle}"</strong>.
+        <strong>${escapeHtml(args.freelancerName)}</strong> has submitted a proposal for your project
+        <strong>"${escapeHtml(args.projectTitle)}"</strong>.
       </p>
       <table style="background:#f9fafb;border-radius:8px;padding:16px;width:100%;margin:16px 0;">
         <tr>
@@ -149,7 +141,6 @@ export const sendNewProposalEmail = internalAction({
       </table>
       <p>Log in to review the proposal, read their cover letter, and accept or reject it.</p>
     `;
-    const siteUrl = process.env.CONVEX_SITE_URL || "https://www.collegegig.in";
     await sendBrevoEmail(
       args.toEmail,
       args.toName,
@@ -157,7 +148,7 @@ export const sendNewProposalEmail = internalAction({
       baseTemplate(
         "You have a new proposal!",
         body,
-        `${siteUrl}/dashboard`,
+        `${APP_URL}/dashboard`,
         "View Proposal"
       )
     );
@@ -175,10 +166,10 @@ export const sendProposalAcceptedEmail = internalAction({
   },
   returns: v.null(),
   handler: async (_ctx, args) => {
-    const subject = `Your proposal for "${args.projectTitle}" was accepted!`;
+    const subject = `Your proposal for "${escapeHtml(args.projectTitle)}" was accepted!`;
     const body = `
-      <p>Hi ${args.toName},</p>
-      <p>Great news! Your proposal for <strong>"${args.projectTitle}"</strong> has been accepted.</p>
+      <p>Hi ${escapeHtml(args.toName)},</p>
+      <p>Great news! Your proposal for <strong>"${escapeHtml(args.projectTitle)}"</strong> has been accepted.</p>
       <table style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;
                     padding:16px;width:100%;margin:16px 0;">
         <tr>
@@ -190,7 +181,7 @@ export const sendProposalAcceptedEmail = internalAction({
         <tr>
           <td style="color:#166534;font-size:14px;padding-top:8px;">Your Payout</td>
           <td style="font-weight:700;color:#166534;text-align:right;padding-top:8px;">
-            ₹${Math.round(args.agreedPrice * 0.9).toLocaleString("en-IN")}
+            ₹${computeFreelancerPayout(args.agreedPrice).toLocaleString("en-IN")}
           </td>
         </tr>
       </table>
@@ -199,7 +190,6 @@ export const sendProposalAcceptedEmail = internalAction({
         activate and the clock starts. Log in to check the status.
       </p>
     `;
-    const siteUrl = process.env.CONVEX_SITE_URL || "https://www.collegegig.in";
     await sendBrevoEmail(
       args.toEmail,
       args.toName,
@@ -207,7 +197,7 @@ export const sendProposalAcceptedEmail = internalAction({
       baseTemplate(
         "Proposal Accepted 🎉",
         body,
-        `${siteUrl}/dashboard`,
+        `${APP_URL}/dashboard`,
         "View My Orders"
       )
     );
@@ -225,12 +215,12 @@ export const sendOrderSubmittedEmail = internalAction({
   },
   returns: v.null(),
   handler: async (_ctx, args) => {
-    const subject = `Work submitted for "${args.orderTitle}" — your review needed`;
+    const subject = `Work submitted for "${escapeHtml(args.orderTitle)}" — your review needed`;
     const body = `
-      <p>Hi ${args.toName},</p>
+      <p>Hi ${escapeHtml(args.toName)},</p>
       <p>
-        <strong>${args.freelancerName}</strong> has submitted their work for your order
-        <strong>"${args.orderTitle}"</strong>.
+        <strong>${escapeHtml(args.freelancerName)}</strong> has submitted their work for your order
+        <strong>"${escapeHtml(args.orderTitle)}"</strong>.
       </p>
       <div style="background:#fefce8;border:1px solid #fde047;border-radius:8px;
                   padding:16px;margin:16px 0;">
@@ -242,7 +232,6 @@ export const sendOrderSubmittedEmail = internalAction({
       </div>
       <p>Log in to review the delivery, request revisions, or approve and release funds.</p>
     `;
-    const siteUrl = process.env.CONVEX_SITE_URL || "https://www.collegegig.in";
     await sendBrevoEmail(
       args.toEmail,
       args.toName,
@@ -250,7 +239,7 @@ export const sendOrderSubmittedEmail = internalAction({
       baseTemplate(
         "Work has been submitted for your review",
         body,
-        `${siteUrl}/dashboard`,
+        `${APP_URL}/dashboard`,
         "Review Delivery"
       )
     );
@@ -269,22 +258,21 @@ export const sendDisputeOpenedEmail = internalAction({
   handler: async (_ctx, args) => {
     const subject = "A support ticket has been opened on your account";
     const body = `
-      <p>Hi ${args.toName},</p>
+      <p>Hi ${escapeHtml(args.toName)},</p>
       <p>
         A support ticket has been opened 
-        ${args.projectTitle ? `for project <strong>"${args.projectTitle}"</strong>` : ""}.
+        ${args.projectTitle ? `for project <strong>"${escapeHtml(args.projectTitle)}"</strong>` : ""}.
       </p>
       <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;
                   padding:16px;margin:16px 0;">
         <p style="margin:0;color:#7f1d1d;font-weight:600;">Reason provided:</p>
-        <p style="margin:8px 0 0 0;color:#991b1b;font-size:14px;">${args.disputeReason}</p>
+        <p style="margin:8px 0 0 0;color:#991b1b;font-size:14px;">${escapeHtml(args.disputeReason)}</p>
       </div>
       <p>
         Our admin team will review this ticket and contact both parties. 
         Please log in to check for updates.
       </p>
     `;
-    const siteUrl = process.env.CONVEX_SITE_URL || "https://www.collegegig.in";
     await sendBrevoEmail(
       args.toEmail,
       args.toName,
@@ -292,7 +280,7 @@ export const sendDisputeOpenedEmail = internalAction({
       baseTemplate(
         "Support Ticket Opened",
         body,
-        `${siteUrl}/dashboard`,
+        `${APP_URL}/dashboard`,
         "View Dashboard"
       )
     );
@@ -310,14 +298,14 @@ export const sendPaymentReceivedEmail = internalAction({
   },
   returns: v.null(),
   handler: async (_ctx, args) => {
-    const subject = `Payment confirmed — "${args.orderTitle}" is now active`;
-    const payout = Math.round(args.amount * 0.9);
+    const subject = `Payment confirmed — "${escapeHtml(args.orderTitle)}" is now active`;
+    const payout = computeFreelancerPayout(args.amount);
     const body = `
-      <p>Hi ${args.toName},</p>
+      <p>Hi ${escapeHtml(args.toName)},</p>
       <p>
         Payment has been confirmed for your order 
-        <strong>"${args.orderTitle}"</strong> from 
-        <strong>${args.clientName}</strong>. Your order is now active!
+        <strong>"${escapeHtml(args.orderTitle)}"</strong> from 
+        <strong>${escapeHtml(args.clientName)}</strong>. Your order is now active!
       </p>
       <table style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;
                     padding:16px;width:100%;margin:16px 0;">
@@ -338,7 +326,6 @@ export const sendPaymentReceivedEmail = internalAction({
       </table>
       <p>Log in to view the full order requirements and start working.</p>
     `;
-    const siteUrl = process.env.CONVEX_SITE_URL || "https://www.collegegig.in";
     await sendBrevoEmail(
       args.toEmail,
       args.toName,
@@ -346,7 +333,7 @@ export const sendPaymentReceivedEmail = internalAction({
       baseTemplate(
         "Payment Received — Start Working! 🚀",
         body,
-        `${siteUrl}/dashboard`,
+        `${APP_URL}/dashboard`,
         "View My Orders"
       )
     );
@@ -365,25 +352,24 @@ export const sendContactNotification = internalAction({
   },
   returns: v.null(),
   handler: async (_ctx, args) => {
-    const siteUrl = process.env.CONVEX_SITE_URL || "https://www.collegegig.in";
 
     // 1. Notify admin / support team
     try {
-      const adminSubject = `[CollegeGig Support] New contact message: ${args.subject}`;
+      const adminSubject = `[CollegeGig Support] New contact message: ${escapeHtml(args.subject)}`;
       const adminBody = `
         <p>A new contact form submission has been received.</p>
         <table style="background:#f9fafb;border-radius:8px;padding:16px;width:100%;margin:16px 0;">
           <tr>
             <td style="color:#6b7280;font-size:14px;padding:4px 8px;">Name</td>
-            <td style="font-weight:700;color:#111827;text-align:right;padding:4px 8px;">${args.name}</td>
+            <td style="font-weight:700;color:#111827;text-align:right;padding:4px 8px;">${escapeHtml(args.name)}</td>
           </tr>
           <tr>
             <td style="color:#6b7280;font-size:14px;padding:4px 8px;">Email</td>
-            <td style="font-weight:700;color:#111827;text-align:right;padding:4px 8px;">${args.email}</td>
+            <td style="font-weight:700;color:#111827;text-align:right;padding:4px 8px;">${escapeHtml(args.email)}</td>
           </tr>
           <tr>
             <td style="color:#6b7280;font-size:14px;padding:4px 8px;">Subject</td>
-            <td style="font-weight:700;color:#111827;text-align:right;padding:4px 8px;">${args.subject}</td>
+            <td style="font-weight:700;color:#111827;text-align:right;padding:4px 8px;">${escapeHtml(args.subject)}</td>
           </tr>
         </table>
         <p>View the full message and respond in the admin panel.</p>
@@ -396,7 +382,7 @@ export const sendContactNotification = internalAction({
         baseTemplate(
           "New Contact Form Submission",
           adminBody,
-          `${siteUrl}/admin/contact`,
+          `${APP_URL}/admin/contact`,
           "View in Admin Panel"
         )
       );
@@ -408,10 +394,10 @@ export const sendContactNotification = internalAction({
     try {
       const userSubject = "We've received your message — CollegeGig Support";
       const userBody = `
-        <p>Hi ${args.name},</p>
+        <p>Hi ${escapeHtml(args.name)},</p>
         <p>
           Thank you for reaching out! We've received your message regarding
-          <strong>"${args.subject}"</strong>.
+          <strong>"${escapeHtml(args.subject)}"</strong>.
         </p>
         <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;
                     padding:16px;margin:16px 0;">
@@ -434,7 +420,7 @@ export const sendContactNotification = internalAction({
         baseTemplate(
           "We've Got Your Message!",
           userBody,
-          `${siteUrl}/contact`,
+          `${APP_URL}/contact`,
           "Visit CollegeGig"
         )
       );
@@ -442,6 +428,189 @@ export const sendContactNotification = internalAction({
       console.error("[Brevo] Failed to send user confirmation for contact form:", err);
     }
 
+    return null;
+  },
+});
+
+// ─── Additional lifecycle notifications ────────────────────────────────────
+
+export const sendProposalRejectedEmail = internalAction({
+  args: {
+    toEmail: v.string(),
+    toName: v.string(),
+    projectTitle: v.string(),
+  },
+  returns: v.null(),
+  handler: async (_ctx, args) => {
+    await sendBrevoEmail(
+      args.toEmail,
+      args.toName,
+      `Update on your proposal for "${escapeHtml(args.projectTitle)}"`,
+      baseTemplate(
+        "Proposal update",
+        `<p>Hi ${escapeHtml(args.toName)},</p>
+         <p>The client has chosen another freelancer for
+            <strong>"${escapeHtml(args.projectTitle)}"</strong>.</p>
+         <p>This is normal — most freelancers send several proposals before winning one.
+            Keep your profile and gigs fresh and you will get the next one.</p>`,
+        `${APP_URL}/dashboard?tab=browse`,
+        "Browse more projects"
+      )
+    );
+    return null;
+  },
+});
+
+export const sendOrderCancelledEmail = internalAction({
+  args: {
+    toEmail: v.string(),
+    toName: v.string(),
+    orderTitle: v.string(),
+    refunded: v.boolean(),
+  },
+  returns: v.null(),
+  handler: async (_ctx, args) => {
+    await sendBrevoEmail(
+      args.toEmail,
+      args.toName,
+      `Order cancelled — "${escapeHtml(args.orderTitle)}"`,
+      baseTemplate(
+        "Order cancelled",
+        `<p>Hi ${escapeHtml(args.toName)},</p>
+         <p>The order <strong>"${escapeHtml(args.orderTitle)}"</strong> has been cancelled.</p>
+         <p>${args.refunded
+            ? "The escrowed amount has been refunded to the original payment method. Banks usually take 5–7 working days to reflect it."
+            : "No funds were captured for this order."}</p>`,
+        `${APP_URL}/dashboard?tab=orders`,
+        "View orders"
+      )
+    );
+    return null;
+  },
+});
+
+export const sendDisputeResolvedEmail = internalAction({
+  args: {
+    toEmail: v.string(),
+    toName: v.string(),
+    orderTitle: v.string(),
+    resolution: v.string(),
+    notes: v.string(),
+  },
+  returns: v.null(),
+  handler: async (_ctx, args) => {
+    await sendBrevoEmail(
+      args.toEmail,
+      args.toName,
+      `Support ticket resolved — "${escapeHtml(args.orderTitle)}"`,
+      baseTemplate(
+        "Your support ticket was resolved",
+        `<p>Hi ${escapeHtml(args.toName)},</p>
+         <p>Our team has resolved the ticket for <strong>"${escapeHtml(args.orderTitle)}"</strong>.</p>
+         <div style="background:#f9fafb;border-radius:8px;padding:16px;margin:16px 0;">
+           <p style="margin:0;color:#6b7280;font-size:13px;">Outcome</p>
+           <p style="margin:4px 0 0 0;font-weight:600;color:#111827;">${escapeHtml(args.resolution)}</p>
+           <p style="margin:12px 0 0 0;color:#374151;font-size:14px;">${escapeHtml(args.notes)}</p>
+         </div>`,
+        `${APP_URL}/dashboard?tab=orders`,
+        "View order"
+      )
+    );
+    return null;
+  },
+});
+
+export const sendVerificationDecisionEmail = internalAction({
+  args: {
+    toEmail: v.string(),
+    toName: v.string(),
+    approved: v.boolean(),
+    adminNotes: v.optional(v.string()),
+  },
+  returns: v.null(),
+  handler: async (_ctx, args) => {
+    await sendBrevoEmail(
+      args.toEmail,
+      args.toName,
+      args.approved
+        ? "You are now a verified student on CollegeGig"
+        : "Your CollegeGig verification needs attention",
+      baseTemplate(
+        args.approved ? "Verification approved 🎉" : "Verification not approved",
+        args.approved
+          ? `<p>Hi ${escapeHtml(args.toName)},</p>
+             <p>Your student verification was approved. Your profile now shows the
+                verified badge, which clients filter for.</p>
+             <p>Make sure your gigs are published so clients can find you.</p>`
+          : `<p>Hi ${escapeHtml(args.toName)},</p>
+             <p>We could not approve your student verification.</p>
+             ${args.adminNotes
+               ? `<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:16px;margin:16px 0;">
+                    <p style="margin:0;color:#7f1d1d;font-weight:600;">Reviewer notes</p>
+                    <p style="margin:8px 0 0 0;color:#991b1b;font-size:14px;">${escapeHtml(args.adminNotes)}</p>
+                  </div>`
+               : ""}
+             <p>You can correct the details and submit again from your dashboard.</p>`,
+        `${APP_URL}/dashboard?tab=verification`,
+        "Open verification"
+      )
+    );
+    return null;
+  },
+});
+
+export const sendEmailChangedEmail = internalAction({
+  args: { toEmail: v.string(), newEmail: v.string() },
+  returns: v.null(),
+  handler: async (_ctx, args) => {
+    await sendBrevoEmail(
+      args.toEmail,
+      "CollegeGig user",
+      "Your CollegeGig email address was changed",
+      baseTemplate(
+        "Email address changed",
+        `<p>The email address on your CollegeGig account was changed to
+            <strong>${escapeHtml(args.newEmail)}</strong>.</p>
+         <p>If you did not make this change, reply to this email immediately or contact
+            support@collegegig.in so we can secure your account.</p>`,
+        `${APP_URL}/dashboard?tab=settings`,
+        "Review account settings"
+      )
+    );
+    return null;
+  },
+});
+
+export const sendPaymentReleasedEmail = internalAction({
+  args: {
+    toEmail: v.string(),
+    toName: v.string(),
+    orderTitle: v.string(),
+    amount: v.number(),
+  },
+  returns: v.null(),
+  handler: async (_ctx, args) => {
+    await sendBrevoEmail(
+      args.toEmail,
+      args.toName,
+      `Payment released — "${escapeHtml(args.orderTitle)}"`,
+      baseTemplate(
+        "Your payout is on the way",
+        `<p>Hi ${escapeHtml(args.toName)},</p>
+         <p>Escrow for <strong>"${escapeHtml(args.orderTitle)}"</strong> has been released.</p>
+         <table style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:16px;width:100%;margin:16px 0;">
+           <tr>
+             <td style="color:#166534;font-size:14px;">Payout</td>
+             <td style="font-weight:700;color:#166534;text-align:right;">
+               ₹${computeFreelancerPayout(args.amount).toLocaleString("en-IN")}
+             </td>
+           </tr>
+         </table>
+         <p>It reaches your linked bank account according to Razorpay's settlement schedule.</p>`,
+        `${APP_URL}/dashboard?tab=earnings`,
+        "View earnings"
+      )
+    );
     return null;
   },
 });

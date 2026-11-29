@@ -35,17 +35,17 @@ function XpRing({ percent, level }: { percent: number; level: number }) {
 // ── Tier badge chip ───────────────────────────────────────────────────────────
 const TIER_COLORS: Record<string, string> = {
   Newcomer:      "bg-gray-100 text-gray-700 border-gray-200",
-  "Rising Talent": "bg-blue-50 text-blue-700 border-blue-200",
-  Pro:           "bg-purple-50 text-purple-700 border-purple-200",
+  "Rising Talent": "bg-ink-100 text-ink-700 border-ink-200",
+  Pro:           "bg-ink-100 text-ink-700 border-ink-200",
   Expert:        "bg-amber-50 text-amber-700 border-amber-200",
-  Elite:         "bg-gradient-to-r from-amber-400 to-orange-500 text-white border-transparent",
+  Elite:         "bg-accent text-white border-transparent",
 };
 
 // ── Badge metadata ────────────────────────────────────────────────────────────
 const BADGE_META: Record<string, { label: string; icon: string; color: string; desc: string }> = {
   first_project:        { label: "First Project",       icon: "🚀", color: "bg-green-50 border-green-200",   desc: "Delivered your first platform project" },
-  ten_projects:         { label: "10 Projects",         icon: "🔟", color: "bg-blue-50 border-blue-200",     desc: "Completed 10 verified projects" },
-  fifty_projects:       { label: "50 Projects",         icon: "💎", color: "bg-purple-50 border-purple-200", desc: "Completed 50 verified projects" },
+  ten_projects:         { label: "10 Projects",         icon: "🔟", color: "bg-ink-50 border-ink-200",     desc: "Completed 10 verified projects" },
+  fifty_projects:       { label: "50 Projects",         icon: "💎", color: "bg-ink-50 border-ink-200", desc: "Completed 50 verified projects" },
   top_rated:            { label: "Top Rated",           icon: "⭐", color: "bg-yellow-50 border-yellow-200", desc: "4.8+ average with 5+ projects" },
   on_time_streak:       { label: "On-Time Streak",      icon: "⚡", color: "bg-cyan-50 border-cyan-200",     desc: "100% on-time delivery rate" },
   rising_talent:        { label: "Rising Talent",       icon: "📈", color: "bg-emerald-50 border-emerald-200", desc: "4.5+ rating with 3+ projects" },
@@ -70,7 +70,7 @@ function SkillBar({ skill }: { skill: any }) {
         </div>
         <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-1.5">
           <div
-            className="h-1.5 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-700"
+            className="h-1.5 rounded-full bg-accent transition-all duration-700"
             style={{ width: `${skill.proficiencyScore}%` }}
           />
         </div>
@@ -99,7 +99,7 @@ export function PublicProfilePage() {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+          <div className="w-10 h-10 border-3 border-ink-400 border-t-transparent rounded-full animate-spin" />
           <p className="text-gray-500 text-sm">Loading profile…</p>
         </div>
       </div>
@@ -111,7 +111,7 @@ export function PublicProfilePage() {
       <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center">
         <div className="text-center">
           <p className="text-5xl mb-4">👤</p>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Profile not found</h1>
+          <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white mb-2">Profile not found</h1>
           <p className="text-gray-500">This profile doesn't exist or isn't public.</p>
         </div>
       </div>
@@ -124,7 +124,7 @@ export function PublicProfilePage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
       {/* ── Hero Header ── */}
-      <div className="bg-gradient-to-br from-indigo-600 via-purple-600 to-violet-700 text-white">
+      <div className="bg-ink-900 text-[#F7F5EF]">
         <div className="max-w-5xl mx-auto px-4 py-10">
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
             {/* Avatar + XP ring */}
@@ -137,13 +137,13 @@ export function PublicProfilePage() {
                   className="absolute inset-2 w-24 h-24 rounded-full object-cover border-3 border-white shadow-lg"
                 />
               ) : (
-                <div className="absolute inset-2 w-24 h-24 rounded-full bg-indigo-400 flex items-center justify-center border-3 border-white shadow-lg">
+                <div className="absolute inset-2 w-24 h-24 rounded-full bg-ink-400 flex items-center justify-center border-3 border-white shadow-lg">
                   <span className="text-3xl font-bold text-white">
                     {profile.firstName?.[0]}{profile.lastName?.[0]}
                   </span>
                 </div>
               )}
-              <div className="absolute -bottom-1 -right-1 bg-white text-indigo-700 text-xs font-bold rounded-full w-7 h-7 flex items-center justify-center shadow-md border border-indigo-100">
+              <div className="absolute -bottom-1 -right-1 bg-white dark:bg-dark-surface text-ink-700 dark:text-ink-200 text-xs font-bold rounded-full w-7 h-7 flex items-center justify-center shadow-md border border-ink-200 dark:border-dark-border">
                 {levelData.level}
               </div>
             </div>
@@ -188,7 +188,7 @@ export function PublicProfilePage() {
             {[
               { label: "Projects", value: stats.projectCount, icon: <Briefcase className="w-4 h-4" /> },
               { label: "Rating", value: stats.avgRating > 0 ? `${stats.avgRating.toFixed(1)} ★` : "New", icon: <Star className="w-4 h-4" /> },
-              { label: "On-Time", value: `${stats.onTimeRate}%`, icon: <Clock className="w-4 h-4" /> },
+              { label: "On-Time", value: typeof stats.onTimeRate === "number" ? `${stats.onTimeRate}%` : "—", icon: <Clock className="w-4 h-4" /> },
               { label: "Repeat Clients", value: `${stats.repeatClientRate}%`, icon: <Users className="w-4 h-4" /> },
             ].map((s) => (
               <div key={s.label} className="bg-white/10 backdrop-blur-sm rounded-xl p-3 text-center border border-white/20">
@@ -212,7 +212,7 @@ export function PublicProfilePage() {
                 onClick={() => setActiveTab(tab)}
                 className={`px-4 py-3.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
                   activeTab === tab
-                    ? "border-indigo-600 text-indigo-600 dark:text-indigo-400"
+                    ? "border-ink-400 text-ink-400 dark:text-ink-400"
                     : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
                 }`}
               >
@@ -365,7 +365,7 @@ export function PublicProfilePage() {
                 <div key={r._id} className="bg-white dark:bg-gray-900 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800">
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2">
-                      <div className="w-9 h-9 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 rounded-full flex items-center justify-center font-bold text-sm">
+                      <div className="w-9 h-9 bg-ink-100 dark:bg-dark-surface-2 text-ink-700 dark:text-ink-200 rounded-full flex items-center justify-center font-bold text-sm">
                         {r.reviewerName[0]}
                       </div>
                       <span className="font-semibold text-gray-900 dark:text-white text-sm">{r.reviewerName}</span>
@@ -410,7 +410,7 @@ function ProjectCard({ project, expanded, onToggle }: {
         </p>
 
         <div className="flex flex-wrap gap-1.5 mt-3">
-          <span className="text-xs px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded-full border border-indigo-100">
+          <span className="text-xs px-2 py-0.5 bg-ink-100 dark:bg-dark-surface-2 text-ink-700 dark:text-ink-200 rounded-full border border-ink-200 dark:border-dark-border">
             {project.category}
           </span>
           {(project.skills || []).slice(0, 3).map((s: string) => (
@@ -433,7 +433,7 @@ function ProjectCard({ project, expanded, onToggle }: {
         )}
 
         {onToggle && (
-          <button onClick={onToggle} className="mt-3 text-xs text-indigo-600 dark:text-indigo-400 flex items-center gap-1 hover:underline">
+          <button onClick={onToggle} className="mt-3 text-xs text-ink-400 dark:text-ink-400 flex items-center gap-1 hover:underline">
             {expanded ? <><ChevronUp className="w-3 h-3" /> Less</> : <><ChevronDown className="w-3 h-3" /> More</>}
           </button>
         )}

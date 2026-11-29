@@ -65,12 +65,12 @@ export function ChatInterface({ isOpen, onClose, initialConversation, currentUse
   const selectedConversation = conversations.find(c => c._id === selectedConversationId);
 
   return (
-    <div className="fixed inset-0 bg-black/60 dark:bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-2xl shadow-2xl w-full max-w-5xl h-[85vh] flex overflow-hidden">
+    <div className="fixed inset-0 bg-ink-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label="Messages" onClick={(e) => e.stopPropagation()} className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg shadow-2xl w-full max-w-5xl h-[85vh] flex overflow-hidden">
         {/* Sidebar */}
-        <div className="w-1/3 border-r border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-surface/40 flex flex-col">
+        <div className={`w-full md:w-1/3 border-r border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-surface/40 flex-col ${selectedConversationId ? "hidden md:flex" : "flex"}`}>
           <div className="p-5 border-b border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface flex items-center gap-3">
-            <button onClick={onClose} className="p-2 -ml-2 text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-gray-100 dark:hover:bg-dark-surface-2 rounded-full transition-colors" title="Back">
+            <button onClick={onClose} className="md:hidden p-2 -ml-2 text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-gray-100 dark:hover:bg-dark-surface-2 rounded-full transition-colors" title="Back">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
             </button>
             <h2 className="text-xl font-bold text-gray-900 dark:text-white">Messages</h2>
@@ -123,13 +123,14 @@ export function ChatInterface({ isOpen, onClose, initialConversation, currentUse
         </div>
 
         {/* Chat Area */}
-        <div className="flex-1 flex flex-col bg-white dark:bg-dark-bg relative">
+        <div className={`flex-1 min-w-0 flex-col bg-white dark:bg-dark-bg relative ${selectedConversationId ? "flex" : "hidden md:flex"}`}>
           {selectedConversationId ? (
             <ChatWindow 
               conversationId={selectedConversationId} 
               currentUserId={currentUserId}
               recipientName={selectedConversation?.otherUserName || "User"}
               onClose={onClose}
+              onBack={() => setSelectedConversationId(null)}
             />
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center text-gray-400 dark:text-gray-500">
@@ -143,7 +144,7 @@ export function ChatInterface({ isOpen, onClose, initialConversation, currentUse
   );
 }
 
-function ChatWindow({ conversationId, currentUserId, recipientName, onClose }: { conversationId: Id<"conversations">, currentUserId: Id<"users">, recipientName: string, onClose: () => void }) {
+function ChatWindow({ conversationId, currentUserId, recipientName, onClose, onBack }: { conversationId: Id<"conversations">, currentUserId: Id<"users">, recipientName: string, onClose: () => void, onBack?: () => void }) {
   const messages = useQuery(api.chat.getMessages, { conversationId }) || [];
   const sendMessage = useMutation(api.chat.sendMessage);
   const generateUploadUrl = useMutation(api.chat.generateUploadUrl);
@@ -152,6 +153,13 @@ function ChatWindow({ conversationId, currentUserId, recipientName, onClose }: {
   const [newMessage, setNewMessage] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [showEmoji, setShowEmoji] = useState(false);
+  const emojiPalette = [
+    "😀", "😄", "😊", "🙂", "😉", "😍", "🤩", "😎",
+    "👍", "👏", "🙏", "💪", "🔥", "✨", "🎉", "💯",
+    "✅", "❌", "⚠️", "⏰", "📌", "📎", "💡", "🚀",
+    "❤️", "💬", "📩", "🤝", "💰", "📈", "🧑‍💻", "🎯",
+  ];
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -216,20 +224,23 @@ function ChatWindow({ conversationId, currentUserId, recipientName, onClose }: {
   return (
     <div className="flex flex-col h-full bg-white dark:bg-dark-bg w-full">
       {/* Header */}
-      <div className="p-4 border-b border-gray-200 dark:border-dark-border flex justify-between items-center bg-white dark:bg-dark-surface z-10">
-        <div className="flex items-center gap-4">
+      <div className="p-3 md:p-4 border-b border-gray-200 dark:border-dark-border flex justify-between items-center gap-2 bg-white dark:bg-dark-surface z-10">
+        <button onClick={onBack ?? onClose} aria-label="Back to conversations" className="md:hidden p-2 shrink-0 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white bg-gray-50 dark:bg-dark-surface-2 rounded-full transition-colors">
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <div className="flex items-center gap-3 md:gap-4 min-w-0 flex-1">
           <div className="w-12 h-12 bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 rounded-full flex items-center justify-center font-bold text-xl shadow-inner border border-primary-100 dark:border-primary-800/50">
             {recipientName?.[0] || "U"}
           </div>
-          <div>
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white leading-tight mb-0.5">{recipientName}</h3>
+          <div className="min-w-0">
+            <h3 className="text-base md:text-lg font-bold text-gray-900 dark:text-white leading-tight mb-0.5 truncate">{recipientName}</h3>
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
               <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">Online</p>
             </div>
           </div>
         </div>
-        <button onClick={onClose} className="md:hidden p-2 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white bg-gray-50 dark:bg-dark-surface-2 rounded-full transition-colors">
+        <button onClick={onClose} aria-label="Close messages" className="p-2 shrink-0 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white bg-gray-50 dark:bg-dark-surface-2 rounded-full transition-colors">
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
         </button>
       </div>
@@ -269,8 +280,8 @@ function ChatWindow({ conversationId, currentUserId, recipientName, onClose }: {
                   </span>
                 </div>
               )}
-              <div className={`flex relative z-10 ${isMe ? "justify-end" : "justify-start"}`}>
-                <div className={`relative max-w-[85%] md:max-w-[70%] rounded-2xl px-4 py-2.5 shadow-sm ${
+              <div className={`flex relative z-10 min-w-0 ${isMe ? "justify-end" : "justify-start"}`}>
+                <div className={`relative min-w-0 max-w-[85%] md:max-w-[70%] rounded-2xl break-words px-4 py-2.5 shadow-sm ${
                   isMe ? "bg-primary-600 text-white rounded-tr-none dark:bg-primary-950/40 dark:text-gray-100 dark:border dark:border-primary-800/30" 
                        : "bg-white dark:bg-dark-surface text-gray-900 dark:text-gray-100 border border-gray-100 dark:border-dark-border rounded-tl-none"
                 }`}>
@@ -322,12 +333,12 @@ function ChatWindow({ conversationId, currentUserId, recipientName, onClose }: {
             <button type="button" onClick={() => setSelectedFile(null)} className="p-1.5 text-gray-400 hover:text-red-500 rounded-full hover:bg-white dark:hover:bg-dark-bg transition-colors"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
           </div>
         )}
-        <div className="flex items-end gap-2.5">
+        <div className="flex items-end gap-1.5 md:gap-2.5">
           <div className="flex items-center">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="p-3 text-gray-500 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-gray-100 dark:hover:bg-dark-surface-2 rounded-full transition-colors flex-shrink-0"
+              className="p-2 md:p-3 text-gray-500 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-gray-100 dark:hover:bg-dark-surface-2 rounded-full transition-colors flex-shrink-0"
               title="Attach file"
             >
               <svg className="w-5 h-5 transform -rotate-45" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -342,18 +353,39 @@ function ChatWindow({ conversationId, currentUserId, recipientName, onClose }: {
                 if (e.target.files?.[0]) setSelectedFile(e.target.files[0]);
               }}
             />
-            <button
-              type="button"
-              className="p-3 text-gray-500 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-gray-100 dark:hover:bg-dark-surface-2 rounded-full transition-colors flex-shrink-0"
-              title="Add emoji"
-              onClick={() => toast.info("Emoji picker coming soon! You can use system emoji keyboard (Win + .)")}
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                className="p-2 md:p-3 text-gray-500 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-gray-100 dark:hover:bg-dark-surface-2 rounded-full transition-colors flex-shrink-0"
+                title="Add emoji"
+                aria-label="Add emoji"
+                onClick={() => setShowEmoji((open) => !open)}
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </button>
+              {showEmoji && (
+                <div className="absolute bottom-12 left-0 z-20 grid grid-cols-8 gap-0.5 rounded-xl border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface p-2 shadow-xl w-64">
+                  {emojiPalette.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      onClick={() => {
+                        setNewMessage((current) => current + emoji);
+                        setShowEmoji(false);
+                        textareaRef.current?.focus();
+                      }}
+                      className="text-lg rounded p-1 hover:bg-gray-100 dark:hover:bg-dark-surface-2"
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-          <div className="flex-1 bg-gray-50 dark:bg-dark-surface-2 rounded-2xl border border-gray-200 dark:border-dark-border overflow-hidden flex items-end focus-within:ring-2 focus-within:ring-primary-500/20 focus-within:border-primary-500 transition-all max-h-[150px]">
+          <div className="flex-1 min-w-0 bg-gray-50 dark:bg-dark-surface-2 rounded-2xl border border-gray-200 dark:border-dark-border overflow-hidden flex items-end focus-within:ring-2 focus-within:ring-primary-500/20 focus-within:border-primary-500 transition-all max-h-[150px]">
             <textarea
               ref={textareaRef}
               value={newMessage}
@@ -361,7 +393,7 @@ function ChatWindow({ conversationId, currentUserId, recipientName, onClose }: {
               onKeyDown={handleKeyDown}
               placeholder="Type your message..."
               rows={1}
-              className="flex-1 px-4 py-3 bg-transparent focus:outline-none text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 resize-none max-h-[120px] overflow-y-auto leading-relaxed"
+              className="flex-1 min-w-0 px-3 md:px-4 py-3 bg-transparent focus:outline-none text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 resize-none max-h-[120px] overflow-y-auto leading-relaxed"
             />
           </div>
           <button 

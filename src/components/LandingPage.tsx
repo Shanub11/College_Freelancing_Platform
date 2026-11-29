@@ -1,488 +1,502 @@
-import { useRef, useState, useEffect } from "react";
-import { SignInForm } from "../SignInForm";
+import { useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { useTheme } from "../hooks/useTheme";
-import { Link } from "react-router-dom";
-import {
-  Code,
-  Paintbrush,
-  PenTool,
-  Video,
-  BookOpen,
-  TrendingUp,
-  BarChart3,
-  Smartphone,
-  Sparkles,
-  ShieldCheck,
-  Lock,
-  CreditCard,
-  Star,
-  GraduationCap,
-  IndianRupee,
-  Clock,
-  Heart,
-  ArrowRight,
-  Menu,
-  X
-} from "lucide-react";
+import { SignInForm } from "../SignInForm";
+import { ArrowUpRight, Check, Moon, Sun } from "lucide-react";
 
-const TESTIMONIALS = [
-  { name: "Arjun S.", college: "IIT Delhi", role: "Freelancer", text: "Earned ₹40K in my first month while studying. CollegeGig changed my college life!", rating: 5 },
-  { name: "Priya M.", college: "Startup Founder", role: "Client", text: "Got my MVP built by a brilliant student at 1/3 the agency cost. Highly recommend.", rating: 5 },
-  { name: "Rahul K.", college: "BITS Pilani", role: "Freelancer", text: "Built my portfolio and got a PPO through connections I made here.", rating: 5 },
+const DISCIPLINES = [
+  {
+    name: "Development",
+    detail: "React and Next.js builds, landing pages, API wiring, bug fixes.",
+  },
+  {
+    name: "Design",
+    detail: "Product UI, brand identity, Figma prototypes, design systems.",
+  },
+  {
+    name: "Writing",
+    detail: "Long-form articles, technical documentation, launch copy.",
+  },
+  {
+    name: "Video",
+    detail: "Short-form editing, colour grading, captions, thumbnails.",
+  },
+  {
+    name: "Data",
+    detail: "Cleaning, dashboards, notebooks, survey analysis.",
+  },
+  {
+    name: "Tutoring",
+    detail: "Coursework support, interview prep, subject walkthroughs.",
+  },
 ];
 
-const CATEGORIES = [
-  { name: "Web Development", icon: Code, count: "150+" },
-  { name: "Design", icon: Paintbrush, count: "200+" },
-  { name: "Writing", icon: PenTool, count: "180+" },
-  { name: "Video Editing", icon: Video, count: "120+" },
-  { name: "Tutoring", icon: BookOpen, count: "300+" },
-  { name: "Marketing", icon: TrendingUp, count: "90+" },
-  { name: "Data Analysis", icon: BarChart3, count: "80+" },
-  { name: "Mobile Apps", icon: Smartphone, count: "100+" },
+const CLIENT_STEPS = [
+  { title: "Post the brief", detail: "Scope, budget and deadline. Takes about two minutes and costs nothing." },
+  { title: "Review proposals", detail: "Compare verified students on samples, ratings and price — not on sales copy." },
+  { title: "Fund the escrow", detail: "Your payment is held by Razorpay and only moves when you approve the work." },
+  { title: "Approve and release", detail: "Review the delivery. Request a revision or release funds from the order page." },
 ];
 
-function AnimatedStat({ value, label, showStar }: { value: string; label: string; showStar?: boolean }) {
-  const [visible, setVisible] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) setVisible(true); }, { threshold: 0.3 });
-    if (ref.current) obs.observe(ref.current);
-    return () => obs.disconnect();
-  }, []);
-  return (
-    <div ref={ref} className={`transition-all duration-700 ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"} flex flex-col items-center justify-center`}>
-      <div className="flex items-center gap-1.5 justify-center">
-        <p className="text-3xl md:text-4xl font-extrabold gradient-text">{value}</p>
-        {showStar && <Star className="w-6 h-6 text-amber-500 fill-current" />}
-      </div>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 font-medium">{label}</p>
-    </div>
-  );
-}
+const STUDENT_STEPS = [
+  { title: "Verify your student status", detail: "Upload a college ID. Verification keeps the marketplace credible for everyone." },
+  { title: "Publish gigs or send proposals", detail: "Set your own price and delivery window. No bidding wars, no race to the bottom." },
+  { title: "Deliver in the workspace", detail: "Files, messages and revisions stay attached to the order, not lost in email." },
+  { title: "Get paid on release", detail: "Payouts land in your bank account through Razorpay Route once the client approves." },
+];
+
+const FAQS = [
+  {
+    q: "How do I know a student is who they say they are?",
+    a: "Freelancers upload a college-issued student ID and, where possible, a college email address. Our team reviews the submission before a verified badge is issued. Clients can also require verification before hiring.",
+  },
+  {
+    q: "When does money actually leave the client's account?",
+    a: "At hiring, the client pays the full order value into an escrow account held by our payment partner. The freelancer sees that the order is funded and starts work. Funds are released only on client approval, automatic completion after the review window, or a support decision.",
+  },
+  {
+    q: "What happens if the work is not delivered?",
+    a: "Either party can open a support ticket from the order page. Support can extend the deadline, request a revision, release the escrow to the freelancer, or refund the client. Every decision is logged against the order.",
+  },
+  {
+    q: "What does CollegeGig charge?",
+    a: "A platform fee is applied to the order at checkout and shown before payment, alongside the GST treatment. Freelancers see their exact payout on the order before accepting.",
+  },
+];
 
 function ThemeToggle() {
   const { resolvedTheme, toggleTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
   return (
-    <button onClick={toggleTheme} className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-dark-surface-2 transition-colors" aria-label="Toggle dark mode">
-      {resolvedTheme === "dark" ? (
-        <svg className="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clipRule="evenodd" /></svg>
-      ) : (
-        <svg className="w-5 h-5 text-gray-600" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" /></svg>
-      )}
+    <button
+      onClick={toggleTheme}
+      className="p-2 rounded text-ink-500 hover:text-ink-900 hover:bg-ink-100 dark:hover:bg-dark-surface-2 dark:hover:text-white transition-colors"
+      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+    >
+      {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
     </button>
   );
 }
 
+function Wordmark({ compact = false }: { compact?: boolean }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <span className="h-8 w-8 rounded bg-ink-900 dark:bg-ink-50 text-ink-50 dark:text-ink-900 flex items-center justify-center font-display text-[15px] leading-none pt-0.5">
+        CG
+      </span>
+      {!compact && (
+        <span className="font-display text-[1.35rem] leading-none tracking-[-0.01em] text-ink-900 dark:text-white">
+          CollegeGig
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function LandingPage() {
-  const signInRef = useRef<HTMLElement>(null);
-  const howItWorksRef = useRef<HTMLElement>(null);
-  const categoriesRef = useRef<HTMLElement>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [currentTestimonial, setCurrentTestimonial] = useState(0);
-  const [isScrolled, setIsScrolled] = useState(false);
-
-  useEffect(() => {
-    const h = () => setIsScrolled(window.scrollY > 10);
-    window.addEventListener("scroll", h);
-    return () => window.removeEventListener("scroll", h);
-  }, []);
-
-  useEffect(() => {
-    const t = setInterval(() => setCurrentTestimonial(i => (i + 1) % TESTIMONIALS.length), 5000);
-    return () => clearInterval(t);
-  }, []);
-
-  const scrollTo = (ref: React.RefObject<HTMLElement | null>) => (e?: React.MouseEvent) => {
-    e?.preventDefault();
-    ref.current?.scrollIntoView({ behavior: "smooth" });
-  };
 
   return (
-    <div className="min-h-screen bg-white dark:bg-dark-bg transition-colors">
+    <div className="min-h-screen bg-[#F7F5EF] dark:bg-dark-bg text-ink-900 dark:text-ink-100">
       <Helmet>
-        <title>CollegeGig — Hire Verified Student Freelancers in India</title>
-        <meta name="description" content="Hire verified college students for web development, design, and more at affordable prices. India's #1 student freelance marketplace." />
+        <title>CollegeGig — Hire verified student freelancers in India</title>
+        <meta
+          name="description"
+          content="Verified Indian college students for development, design, writing, video and data work. Escrow-protected payments with milestone releases and a reviewed dispute process."
+        />
       </Helmet>
 
-      {/* Header */}
-      <header className={`sticky top-0 z-50 transition-all duration-300 ${isScrolled ? "bg-white/80 dark:bg-dark-bg/80 backdrop-blur-xl shadow-md border-b border-gray-200/50 dark:border-dark-border/50" : "bg-white dark:bg-dark-bg border-b border-transparent"}`}>
-        <div className="section-container">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 bg-gradient-to-br from-primary-500 to-primary-700 rounded-xl flex items-center justify-center shadow-sm">
-                <span className="text-white font-bold text-sm">CG</span>
-              </div>
-              <span className="text-xl font-bold text-gray-900 dark:text-white tracking-tight">CollegeGig</span>
-            </div>
-            <nav className="hidden md:flex items-center gap-1">
-              <a href="#categories" onClick={scrollTo(categoriesRef)} className="btn-ghost text-sm">Browse Services</a>
-              <a href="#how-it-works" onClick={scrollTo(howItWorksRef)} className="btn-ghost text-sm">How It Works</a>
-              <ThemeToggle />
-              <button onClick={scrollTo(signInRef)} className="btn-primary ml-2 text-sm !py-2.5 !px-6">Get Started</button>
-            </nav>
-            <div className="flex items-center gap-2 md:hidden">
-              <ThemeToggle />
-              <button className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-dark-surface-2 flex items-center justify-center" onClick={() => setMobileMenuOpen(o => !o)} aria-label="Open menu" aria-expanded={mobileMenuOpen}>
-                <Menu className="w-5 h-5 text-gray-700 dark:text-gray-300" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+      {/* ── Header ─────────────────────────────────────────── */}
+      <header className="sticky top-0 z-40 border-b border-ink-200/80 dark:border-dark-border bg-[#F7F5EF]/90 dark:bg-dark-bg/90 backdrop-blur-sm">
+        <div className="section-container flex h-16 items-center justify-between">
+          <a href="/" className="flex items-center" aria-label="CollegeGig home">
+            <Wordmark />
+          </a>
 
-      {/* Mobile Menu */}
-      {mobileMenuOpen && (
-        <div className="md:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm animate-fade-in" onClick={() => setMobileMenuOpen(false)}>
-          <div className="bg-white dark:bg-dark-surface w-72 h-full p-6 flex flex-col gap-4 shadow-2xl animate-slide-in-left" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2"><div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center"><span className="text-white font-bold text-xs">CG</span></div><span className="font-bold text-gray-900 dark:text-white">CollegeGig</span></div>
-              <button onClick={() => setMobileMenuOpen(false)} className="p-2 text-gray-500 hover:text-gray-900 dark:hover:text-white rounded-lg flex items-center justify-center" aria-label="Close menu">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <a href="#categories" onClick={e => { setMobileMenuOpen(false); scrollTo(categoriesRef)(e); }} className="text-gray-700 dark:text-gray-200 hover:text-primary-600 font-medium py-2">Browse Services</a>
-            <a href="#how-it-works" onClick={e => { setMobileMenuOpen(false); scrollTo(howItWorksRef)(e); }} className="text-gray-700 dark:text-gray-200 hover:text-primary-600 font-medium py-2">How It Works</a>
-            <button onClick={() => { setMobileMenuOpen(false); scrollTo(signInRef)(); }} className="btn-primary text-sm mt-2">Get Started</button>
-          </div>
-        </div>
-      )}
+          <nav className="hidden md:flex items-center gap-7 text-[0.875rem]">
+            <a href="#disciplines" className="text-ink-600 dark:text-ink-300 hover:text-ink-900 dark:hover:text-white transition-colors">
+              Disciplines
+            </a>
+            <a href="#process" className="text-ink-600 dark:text-ink-300 hover:text-ink-900 dark:hover:text-white transition-colors">
+              How it works
+            </a>
+            <a href="#escrow" className="text-ink-600 dark:text-ink-300 hover:text-ink-900 dark:hover:text-white transition-colors">
+              Payments
+            </a>
+            <a href="#faq" className="text-ink-600 dark:text-ink-300 hover:text-ink-900 dark:hover:text-white transition-colors">
+              FAQ
+            </a>
+            <a href="/contact" className="text-ink-600 dark:text-ink-300 hover:text-ink-900 dark:hover:text-white transition-colors">
+              Contact
+            </a>
+          </nav>
 
-      {/* Hero */}
-      <section className="relative overflow-hidden py-20 md:py-28">
-        <div className="absolute inset-0 bg-gradient-mesh dark:opacity-30" />
-        <div className="absolute top-20 left-10 w-72 h-72 bg-primary-400/10 rounded-full blur-3xl animate-float" />
-        <div className="absolute bottom-10 right-10 w-96 h-96 bg-accent/10 rounded-full blur-3xl animate-float" style={{ animationDelay: "3s" }} />
-        <div className="section-container relative z-10">
-          <div className="text-center max-w-4xl mx-auto">
-            <div className="badge-primary mb-6 animate-fade-in-down flex items-center gap-1.5 mx-auto w-fit">
-              <Sparkles className="w-4 h-4 text-primary-600 dark:text-primary-400 animate-pulse" />
-              <span>India's #1 Student Freelance Marketplace</span>
-            </div>
-            <h1 className="text-4xl md:text-display-lg font-extrabold text-gray-900 dark:text-white mb-6 animate-fade-in-up text-balance">
-              Hire Verified College Students.{" "}
-              <span className="gradient-text">Pay Only When Satisfied.</span>
-            </h1>
-            <p className="text-lg md:text-xl text-gray-600 dark:text-gray-300 mb-10 max-w-2xl mx-auto animate-fade-in-up" style={{ animationDelay: "200ms" }}>
-              Get web development, design, content & tutoring from talented students at startup-friendly prices. Secured with escrow.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center animate-fade-in-up" style={{ animationDelay: "400ms" }}>
-              <button onClick={scrollTo(signInRef)} className="btn-accent !text-base !py-4 !px-10 group flex items-center justify-center gap-2 mx-auto sm:mx-0">
-                <span>Hire a Student</span>
-                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-              </button>
-              <button onClick={scrollTo(signInRef)} className="btn-secondary !text-base !py-4 !px-10 dark:!bg-dark-surface dark:!text-white dark:!border-dark-border">
-                Start Freelancing
-              </button>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-6 mt-12 text-sm">
-              {[
-                { icon: <ShieldCheck className="w-5 h-5 text-green-600" />, text: "Verified students" },
-                { icon: <Lock className="w-5 h-5 text-blue-600" />, text: "Escrow payments" },
-                { icon: <CreditCard className="w-5 h-5 text-purple-600" />, text: "UPI · Cards · NetBanking" },
-                { icon: <Star className="w-5 h-5 text-amber-600" />, text: "Double-blind reviews" },
-              ].map(t => (
-                <div key={t.text} className="flex items-center gap-2 text-gray-500 dark:text-gray-400 font-medium">
-                  {t.icon}<span>{t.text}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Stats */}
-      <section className="py-12 bg-white dark:bg-dark-surface border-y border-gray-100 dark:border-dark-border">
-        <div className="section-container">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-            <AnimatedStat value="1,000+" label="Verified Students" />
-            <AnimatedStat value="500+" label="Projects Completed" />
-            <AnimatedStat value="₹50L+" label="Paid to Students" />
-            <AnimatedStat value="4.8" label="Average Rating" showStar />
-          </div>
-        </div>
-      </section>
-
-      {/* Features */}
-      <section className="py-20 bg-gray-50 dark:bg-dark-bg">
-        <div className="section-container">
-          <div className="text-center mb-16">
-            <h2 className="text-heading-lg font-bold text-gray-900 dark:text-white mb-4">Why Choose CollegeGig?</h2>
-            <p className="text-lg text-gray-600 dark:text-gray-400">Verified students, quality work, competitive prices</p>
-          </div>
-          <div className="grid md:grid-cols-3 gap-8">
-            {[
-              { icon: <GraduationCap className="w-6 h-6 text-white" />, title: "Verified Students Only", desc: "All freelancers are verified college students with valid .edu emails or student IDs", color: "from-blue-500 to-indigo-600" },
-              { icon: <IndianRupee className="w-6 h-6 text-white" />, title: "Competitive Rates", desc: "Get quality work at student-friendly prices while supporting their education", color: "from-emerald-500 to-teal-600" },
-              { icon: <Lock className="w-6 h-6 text-white" />, title: "Secure Payments", desc: "Protected escrow system ensures safe transactions for both parties", color: "from-purple-500 to-violet-600" },
-            ].map(f => (
-              <div key={f.title} className="card-hover p-8 text-center group">
-                <div className={`w-16 h-16 bg-gradient-to-br ${f.color} rounded-2xl flex items-center justify-center mx-auto mb-5 shadow-lg group-hover:scale-110 transition-transform duration-300`}>
-                  {f.icon}
-                </div>
-                <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-3">{f.title}</h3>
-                <p className="text-gray-600 dark:text-gray-400">{f.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Testimonials */}
-      <section className="py-20 bg-white dark:bg-dark-surface border-t border-gray-100 dark:border-dark-border">
-        <div className="section-container">
-          <div className="text-center mb-16">
-            <h2 className="text-heading-lg font-bold text-gray-900 dark:text-white mb-4">What Our Community Says</h2>
-            <p className="text-lg text-gray-600 dark:text-gray-400">Real success stories from student freelancers and startups</p>
-          </div>
-          <div className="max-w-3xl mx-auto">
-            <div className="bg-gray-50 dark:bg-dark-bg/60 border border-gray-100 dark:border-dark-border p-8 md:p-12 text-center relative overflow-hidden rounded-3xl shadow-sm">
-              <div className="absolute top-6 left-8 text-7xl text-primary-200/40 dark:text-primary-900/30 font-serif pointer-events-none">“</div>
-              <div className="relative z-10">
-                <p className="text-lg md:text-xl text-gray-700 dark:text-gray-300 italic mb-8 leading-relaxed font-medium">
-                  "{TESTIMONIALS[currentTestimonial].text}"
-                </p>
-                <div className="flex items-center justify-center gap-1 mb-4">
-                  {[...Array(TESTIMONIALS[currentTestimonial].rating)].map((_, i) => (
-                    <Star key={i} className="w-5 h-5 text-yellow-400 fill-current" />
-                  ))}
-                </div>
-                <div className="flex items-center justify-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary-400 to-indigo-600 flex items-center justify-center text-white font-bold shadow-sm">
-                    {TESTIMONIALS[currentTestimonial].name[0]}
-                  </div>
-                  <div className="text-left">
-                    <p className="font-bold text-gray-900 dark:text-white text-base leading-none mb-1">{TESTIMONIALS[currentTestimonial].name}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">{TESTIMONIALS[currentTestimonial].college} · {TESTIMONIALS[currentTestimonial].role}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="flex justify-center gap-2 mt-6">
-              {TESTIMONIALS.map((_, i) => (
-                <button key={i} onClick={() => setCurrentTestimonial(i)} className={`w-2.5 h-2.5 rounded-full transition-all duration-300 ${i === currentTestimonial ? "bg-primary-600 w-8" : "bg-gray-300 dark:bg-gray-700 hover:bg-gray-400"}`} aria-label={`Testimonial ${i + 1}`} />
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works */}
-      <section ref={howItWorksRef} className="py-20 bg-gray-50 dark:bg-dark-bg scroll-mt-16 border-t border-gray-100 dark:border-dark-border">
-        <div className="section-container">
-          <div className="text-center mb-16">
-            <h2 className="text-heading-lg font-bold text-gray-900 dark:text-white mb-4">How It Works</h2>
-            <p className="text-lg text-gray-600 dark:text-gray-400">A simple, secure process built for Indian universities</p>
-          </div>
-          <div className="grid md:grid-cols-2 gap-16">
-            {[
-              {
-                title: "For Clients", color: "primary", steps: [
-                  { t: "Post a Project", d: "Describe your project, budget, and required skills. Free and takes 2 minutes." },
-                  { t: "Receive Proposals", d: "Get proposals from talented, verified college students eager to work." },
-                  { t: "Hire & Collaborate", d: "Choose the best student. Use secure payments and easy collaboration." }
-                ]
-              },
-              {
-                title: "For Students", color: "success", steps: [
-                  { t: "Create Your Profile", d: "Showcase skills, experience, and portfolio to attract clients." },
-                  { t: "Find Projects", d: "Browse projects matching your skills. Send compelling proposals." },
-                  { t: "Earn & Build Experience", d: "Get paid, receive feedback, build your portfolio for future career." }
-                ]
-              }
-            ].map(col => (
-              <div key={col.title}>
-                <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-8 text-center">{col.title}</h3>
-                <div className="space-y-8">
-                  {col.steps.map((s, i) => (
-                    <div key={i} className="flex gap-4 items-start">
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0 ${col.color === "primary" ? "bg-primary-600" : "bg-emerald-600"}`}>{i + 1}</div>
-                      <div>
-                        <h4 className="font-bold text-gray-900 dark:text-white text-lg">{s.t}</h4>
-                        <p className="text-gray-600 dark:text-gray-400 mt-1">{s.d}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Categories */}
-      <section ref={categoriesRef} className="py-20 bg-white dark:bg-dark-surface scroll-mt-16 border-t border-gray-100 dark:border-dark-border">
-        <div className="section-container">
-          <div className="text-center mb-16">
-            <h2 className="text-heading-lg font-bold text-gray-900 dark:text-white mb-4">Popular Categories</h2>
-            <p className="text-lg text-gray-600 dark:text-gray-400">Discover talented students across various skills</p>
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-            {CATEGORIES.map(c => (
-              <div key={c.name} className="card-hover p-5 md:p-6 group cursor-pointer flex flex-col items-start" onClick={scrollTo(signInRef)}>
-                <c.icon className="w-8 h-8 text-primary-600 dark:text-primary-400 mb-3 group-hover:scale-110 transition-transform duration-300" />
-                <h3 className="font-bold text-gray-900 dark:text-white text-sm mb-1">{c.name}</h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400">{c.count} students</p>
-                <div className="mt-3 text-xs text-primary-600 dark:text-primary-400 font-semibold opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
-                  <span>Browse</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Trending Gigs Preview Section */}
-      <section className="py-20 bg-gray-50 dark:bg-dark-bg border-t border-gray-100 dark:border-dark-border">
-        <div className="section-container">
-          <div className="text-center mb-16">
-            <h2 className="text-heading-lg font-bold text-gray-900 dark:text-white mb-4">Trending Student Services</h2>
-            <p className="text-lg text-gray-600 dark:text-gray-400">Preview high-quality gigs completed by verified university students</p>
-          </div>
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {[
-              {
-                title: "Modern React & Next.js Web App Development",
-                description: "Build clean, pixel-perfect, responsive Next.js apps with custom components, Tailwind CSS styling, and serverless integration.",
-                freelancer: { name: "Aditya Verma", college: "IIT Bombay", avatar: "AV", isVerified: true },
-                price: 4999,
-                rating: 4.9,
-                deliveryTime: 5,
-                tags: ["Next.js", "React"]
-              },
-              {
-                title: "Premium Brand Identity & SaaS Product Design",
-                description: "Complete UI/UX design service including high-fidelity Figma prototypes, interactive wireframes, and design system creation.",
-                freelancer: { name: "Sneha Patel", college: "NID Ahmedabad", avatar: "SP", isVerified: true },
-                price: 3499,
-                rating: 5.0,
-                deliveryTime: 3,
-                tags: ["UI/UX", "Figma"]
-              },
-              {
-                title: "Engaging YouTube & Social Video Editing",
-                description: "Professional video editing, color grading, sound design, and custom text animations optimized for high-retention channels.",
-                freelancer: { name: "Rohan Sharma", college: "BITS Pilani", avatar: "RS", isVerified: true },
-                price: 1999,
-                rating: 4.8,
-                deliveryTime: 2,
-                tags: ["Premiere Pro", "Video"]
-              }
-            ].map((gig, idx) => (
-              <div key={idx} className="card bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border transition-all duration-300 hover:translate-y-[-4px] hover:shadow-lg rounded-2xl p-6 flex flex-col">
-                <div className="flex items-center gap-2.5 mb-4">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-500 to-indigo-600 flex items-center justify-center text-white text-sm font-bold flex-shrink-0 shadow-sm">
-                    {gig.freelancer.avatar}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-gray-900 dark:text-white truncate flex items-center gap-1.5">
-                      {gig.freelancer.name}
-                    </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate flex items-center gap-1">
-                      <GraduationCap className="w-3.5 h-3.5 text-gray-400" />
-                      {gig.freelancer.college}
-                    </p>
-                  </div>
-                  <span className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 text-xs px-2.5 py-0.5 rounded-full font-semibold border border-emerald-200/50 dark:border-emerald-800/30 flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Verified
-                  </span>
-                </div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-white line-clamp-2 leading-snug mb-2 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">{gig.title}</h3>
-                <p className="text-gray-500 dark:text-gray-400 text-sm leading-relaxed line-clamp-2 mb-4">{gig.description}</p>
-                <div className="flex flex-wrap gap-1.5 mb-4 mt-auto">
-                  {gig.tags.map(tag => (
-                    <span key={tag} className="bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400 text-xs px-2.5 py-1 rounded-full font-medium border border-primary-100/50 dark:border-primary-900/30">{tag}</span>
-                  ))}
-                </div>
-                <div className="flex items-center justify-between pt-4 border-t border-gray-100 dark:border-dark-border">
-                  <div>
-                    <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold">Starting at</p>
-                    <p className="text-lg font-black text-gray-900 dark:text-white">₹{gig.price.toLocaleString("en-IN")}</p>
-                  </div>
-                  <div className="text-right">
-                    <div className="flex items-center gap-1 justify-end">
-                      <Star className="w-4 h-4 text-yellow-400 fill-current" />
-                      <span className="text-sm font-bold text-gray-800 dark:text-gray-200">{gig.rating.toFixed(1)}</span>
-                    </div>
-                    <p className="text-xs text-gray-400 font-medium flex items-center gap-1 justify-end">
-                      <Clock className="w-3 h-3 text-gray-400" /> {gig.deliveryTime} days
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="text-center mt-12">
-            <button onClick={scrollTo(signInRef)} className="btn-primary !py-3.5 !px-8 text-sm font-semibold active:scale-[0.99] transition-transform shadow-sm">
-              Explore All Gigs & Projects
+          <div className="flex items-center gap-1.5">
+            <ThemeToggle />
+            <a href="#start" className="hidden sm:inline-flex btn-primary">
+              Get started
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+            <button
+              className="md:hidden h-10 w-10 inline-flex flex-col items-center justify-center gap-1.5 rounded text-ink-600 hover:bg-ink-100 dark:hover:bg-dark-surface-2"
+              onClick={() => setMobileMenuOpen((o) => !o)}
+              aria-label="Toggle menu"
+              aria-expanded={mobileMenuOpen}
+            >
+              <span className="block w-5 border-t border-current" />
+              <span className="mt-1.5 block w-5 border-t border-current" />
             </button>
           </div>
         </div>
-      </section>
 
-      {/* CTA + Sign In */}
-      <section ref={signInRef} className="py-20 relative overflow-hidden scroll-mt-16">
-        <div className="absolute inset-0 bg-gradient-to-br from-primary-600 via-primary-700 to-accent" />
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4wNSI+PGNpcmNsZSBjeD0iMzAiIGN5PSIzMCIgcj0iMiIvPjwvZz48L2c+PC9zdmc+')] opacity-50" />
-        <div className="section-container relative z-10 text-center">
-          <h2 className="text-3xl md:text-4xl font-extrabold text-white mb-4">Join 1,000+ Students & Clients</h2>
-          <p className="text-xl text-white/80 mb-8 max-w-xl mx-auto">Verified students earn ₹5,000–₹50,000/month. Clients get quality work at 60% less.</p>
-          <div className="flex flex-wrap justify-center gap-3 mb-10">
-            {[
-              { icon: <GraduationCap className="w-4 h-4 text-white" />, text: "Free for students" },
-              { icon: <Clock className="w-4 h-4 text-white" />, text: "Post in 2 mins" },
-              { icon: <Lock className="w-4 h-4 text-white" />, text: "Escrow protected" },
-            ].map(t => (
-              <div key={t.text} className="bg-white/10 backdrop-blur-sm text-white text-sm px-4 py-2 rounded-full border border-white/20 flex items-center gap-1.5 font-medium">
-                {t.icon}
-                <span>{t.text}</span>
-              </div>
-            ))}
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t border-ink-200 dark:border-dark-border bg-[#F7F5EF] dark:bg-dark-bg">
+            <div className="section-container flex flex-col py-3 text-sm">
+              {[
+                ["Disciplines", "#disciplines"],
+                ["How it works", "#process"],
+                ["Payments", "#escrow"],
+                ["FAQ", "#faq"],
+                ["Contact", "/contact"],
+              ].map(([label, href]) => (
+                <a
+                  key={href}
+                  href={href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="py-2.5 text-ink-700 dark:text-ink-200 border-b border-ink-100 dark:border-dark-border last:border-0"
+                >
+                  {label}
+                </a>
+              ))}
+            </div>
           </div>
-          <div className="max-w-md mx-auto">
-            <SignInForm />
+        )}
+      </header>
+
+      {/* ── Hero ───────────────────────────────────────────── */}
+      <section className="border-b border-ink-200 dark:border-dark-border">
+        <div className="section-container grid gap-14 py-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-20 lg:py-24">
+          <div className="max-w-xl">
+            <p className="eyebrow">Student talent · Verified · India</p>
+            <h1 className="mt-5 display-xl text-ink-900 dark:text-white">
+              Hire students who
+              <em className="italic text-accent"> ship</em>, not students who promise.
+            </h1>
+            <p className="mt-6 prose-lede max-w-lg">
+              CollegeGig is a curated marketplace of verified Indian college students.
+              You post the brief, compare real samples, and pay into escrow that only
+              releases when the work is accepted.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <a href="#start" className="btn-primary !px-6 !py-3">
+                Hire a student
+                <ArrowUpRight className="h-4 w-4" />
+              </a>
+              <a href="#process" className="btn-secondary !px-6 !py-3">
+                How it works
+              </a>
+            </div>
+
+            <ul className="mt-10 grid gap-x-6 gap-y-2.5 text-sm text-ink-600 dark:text-ink-300 sm:grid-cols-2">
+              {[
+                "Student ID verified before listing",
+                "Escrow held by Razorpay",
+                "Milestone-based releases",
+                "Disputes reviewed by a human",
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-accent" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Auth card */}
+          <div id="start" className="scroll-mt-24">
+            <div className="rounded-lg border border-ink-200 dark:border-dark-border bg-white dark:bg-dark-surface p-6 sm:p-7 shadow-card">
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 className="font-display text-2xl text-ink-900 dark:text-white">Create your account</h2>
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">
+                  Free
+                </span>
+              </div>
+              <p className="mt-1.5 text-sm text-ink-500 dark:text-ink-400">
+                One account for hiring and freelancing. Switch roles any time.
+              </p>
+              <div className="mt-5">
+                <SignInForm />
+              </div>
+            </div>
+
+            {/* A concrete example of the order ledger, so the escrow promise is
+                observable instead of abstract. */}
+            <div className="mt-8 rounded border border-ink-200 dark:border-dark-border bg-white dark:bg-dark-surface overflow-hidden">
+              <div className="flex items-center justify-between border-b border-ink-200 dark:border-dark-border px-4 py-2.5">
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">
+                  Order example
+                </span>
+                <span className="font-mono text-[10px] text-ink-500">CG-1042</span>
+              </div>
+              <div className="px-4 py-3 space-y-2 text-[13px]">
+                <div className="flex justify-between">
+                  <span className="text-ink-500 dark:text-ink-400">Landing page build</span>
+                  <span className="font-mono text-ink-800 dark:text-ink-100">₹12,000</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-ink-500 dark:text-ink-400">Held in escrow</span>
+                  <span className="font-mono text-ink-800 dark:text-ink-100">₹12,000</span>
+                </div>
+                <div className="flex justify-between border-t border-dashed border-ink-200 dark:border-dark-border pt-2">
+                  <span className="text-ink-500 dark:text-ink-400">Released on approval</span>
+                  <span className="font-mono text-accent">pending</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="bg-gray-900 dark:bg-dark-bg text-white py-12 border-t border-gray-800 dark:border-dark-border">
-        <div className="section-container">
-          <div className="grid md:grid-cols-4 gap-8">
-            <div>
-              <div className="flex items-center gap-2 mb-4"><div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center"><span className="text-white font-bold text-sm">CG</span></div><span className="text-xl font-bold">CollegeGig</span></div>
-              <p className="text-gray-400 text-sm">India's student freelancing marketplace. Empowering students, one gig at a time.</p>
+      {/* ── Platform facts (no vanity metrics) ─────────────── */}
+      <section className="border-b border-ink-200 dark:border-dark-border bg-white dark:bg-dark-surface">
+        <div className="section-container grid gap-6 py-8 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ["Escrow", "Funds held by Razorpay Route"],
+            ["Verification", "Student ID checked by our team"],
+            ["Releases", "Client-approved or auto-complete"],
+            ["Support", "Tickets tied to the order"],
+          ].map(([label, value]) => (
+            <div key={label} className="border-l border-ink-200 dark:border-dark-border pl-4">
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">{label}</p>
+              <p className="mt-1.5 text-sm text-ink-700 dark:text-ink-200">{value}</p>
             </div>
-            {[
-              { title: "For Clients", links: [{ t: "Browse Services", h: "#categories" }, { t: "Post a Project", h: "#" }, { t: "How It Works", h: "#how-it-works" }] },
-              { title: "For Students", links: [{ t: "Start Freelancing", h: "#" }, { t: "Success Stories", h: "#" }, { t: "Resources", h: "#" }] },
-              { title: "Platform", links: [{ t: "Help Center", h: "/contact" }, { t: "Contact Us", h: "/contact" }, { t: "Terms of Service", h: "/terms" }, { t: "Privacy Policy", h: "/privacy" }] },
-            ].map(col => (
-              <div key={col.title}>
-                <h3 className="font-semibold mb-4 text-sm uppercase tracking-wider text-gray-300">{col.title}</h3>
-                <ul className="space-y-2.5">
-                  {col.links.map(l => (
-                    <li key={l.t}>
-                      {l.h.startsWith("/") ? (
-                        <Link to={l.h} className="text-gray-400 hover:text-white transition-colors text-sm">
-                          {l.t}
-                        </Link>
-                      ) : (
-                        <a href={l.h} className="text-gray-400 hover:text-white transition-colors text-sm">
-                          {l.t}
-                        </a>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+          ))}
+        </div>
+      </section>
+
+      {/* ── Disciplines ────────────────────────────────────── */}
+      <section id="disciplines" className="scroll-mt-20 border-b border-ink-200 dark:border-dark-border">
+        <div className="section-container py-16 lg:py-20">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="eyebrow">What you can hire for</p>
+              <h2 className="mt-3 display-lg text-ink-900 dark:text-white">Six disciplines, one bar for quality.</h2>
+            </div>
+            <p className="max-w-sm text-sm text-ink-500 dark:text-ink-400">
+              Every freelancer is a current student. Scope is priced per deliverable, so
+              you always know what a completed piece of work costs.
+            </p>
+          </div>
+
+          <div className="mt-10 grid border-l border-t border-ink-200 dark:border-dark-border sm:grid-cols-2 lg:grid-cols-3">
+            {DISCIPLINES.map((d, i) => (
+              <div
+                key={d.name}
+                className="group border-b border-r border-ink-200 dark:border-dark-border px-5 py-6"
+              >
+                <div className="flex items-baseline justify-between">
+                  <h3 className="text-lg font-medium text-ink-900 dark:text-white">{d.name}</h3>
+                  <span className="font-mono text-[10px] text-ink-300">0{i + 1}</span>
+                </div>
+                <p className="mt-1.5 text-sm leading-relaxed text-ink-500 dark:text-ink-400">{d.detail}</p>
               </div>
             ))}
           </div>
-          <div className="border-t border-gray-800 mt-10 pt-8 flex flex-col sm:flex-row items-center justify-between gap-2">
-            <p className="text-gray-400 text-sm">&copy; {new Date().getFullYear()} CollegeGig. All rights reserved.</p>
-            <p className="text-gray-500 text-xs">Empowering students. One gig at a time.</p>
+        </div>
+      </section>
+
+      {/* ── Process ────────────────────────────────────────── */}
+      <section id="process" className="scroll-mt-20 border-b border-ink-200 dark:border-dark-border bg-white dark:bg-dark-surface">
+        <div className="section-container py-16 lg:py-20">
+          <p className="eyebrow">How it works</p>
+          <h2 className="mt-3 display-lg max-w-2xl text-ink-900 dark:text-white">
+            A short, observable process for both sides.
+          </h2>
+
+          <div className="mt-12 grid gap-12 lg:grid-cols-2 lg:gap-20">
+            <div>
+              <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-400 pb-3 border-b border-ink-200 dark:border-dark-border">
+                For clients
+              </h3>
+              <ol className="mt-2">
+                {CLIENT_STEPS.map((step, i) => (
+                  <li key={step.title} className="flex gap-5 py-5 border-b border-ink-100 dark:border-dark-border last:border-0">
+                    <span className="font-mono text-xs text-ink-400 pt-1">0{i + 1}</span>
+                    <div>
+                      <h4 className="text-[0.95rem] font-medium text-ink-900 dark:text-white">{step.title}</h4>
+                      <p className="mt-1 text-sm leading-relaxed text-ink-500 dark:text-ink-400">{step.detail}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div>
+              <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-400 pb-3 border-b border-ink-200 dark:border-dark-border">
+                For students
+              </h3>
+              <ol className="mt-2">
+                {STUDENT_STEPS.map((step, i) => (
+                  <li key={step.title} className="flex gap-5 py-5 border-b border-ink-100 dark:border-dark-border last:border-0">
+                    <span className="font-mono text-xs text-ink-400 pt-1">0{i + 1}</span>
+                    <div>
+                      <h4 className="text-[0.95rem] font-medium text-ink-900 dark:text-white">{step.title}</h4>
+                      <p className="mt-1 text-sm leading-relaxed text-ink-500 dark:text-ink-400">{step.detail}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Escrow ─────────────────────────────────────────── */}
+      <section id="escrow" className="scroll-mt-20 border-b border-ink-200 dark:border-dark-border">
+        <div className="section-container grid gap-12 py-16 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20 lg:py-20">
+          <div>
+            <p className="eyebrow">Payments</p>
+            <h2 className="mt-3 display-lg text-ink-900 dark:text-white">
+              The money moves once, and only when it should.
+            </h2>
+            <p className="mt-5 text-sm leading-relaxed text-ink-600 dark:text-ink-300 max-w-md">
+              Students should not chase invoices and clients should not pay for work they
+              have not seen. Escrow removes both risks from the first message.
+            </p>
+            <div className="mt-7 rounded border border-ink-200 dark:border-dark-border bg-white dark:bg-dark-surface p-4">
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">Settlement</p>
+              <p className="mt-1.5 text-sm text-ink-700 dark:text-ink-200">
+                Razorpay Route · UPI, cards and netbanking · platform fee and GST shown before payment.
+              </p>
+            </div>
+          </div>
+
+          <ol className="grid gap-px bg-ink-200 dark:bg-dark-border border border-ink-200 dark:border-dark-border rounded overflow-hidden sm:grid-cols-2">
+            {[
+              ["01", "Client funds the order", "Full order value is captured into escrow as soon as a proposal is accepted."],
+              ["02", "Student delivers", "Work is submitted in the order workspace with files and notes attached."],
+              ["03", "Client reviews", "Approve, request one of the included revisions, or extend the deadline."],
+              ["04", "Funds release", "Payout goes to the student's bank account. Refunds follow the same ledger."],
+            ].map(([n, title, detail]) => (
+              <li key={n} className="bg-[#F7F5EF] dark:bg-dark-surface p-6">
+                <span className="font-mono text-[11px] text-accent">{n}</span>
+                <h3 className="mt-3 text-[0.95rem] font-medium text-ink-900 dark:text-white">{title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-ink-500 dark:text-ink-400">{detail}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* ── FAQ ────────────────────────────────────────────── */}
+      <section id="faq" className="scroll-mt-20 border-b border-ink-200 dark:border-dark-border bg-white dark:bg-dark-surface">
+        <div className="section-container py-16 lg:py-20 grid gap-10 lg:grid-cols-[0.7fr_1.3fr]">
+          <div>
+            <p className="eyebrow">Questions</p>
+            <h2 className="mt-3 font-display text-3xl text-ink-900 dark:text-white">The things people ask before their first order.</h2>
+            <p className="mt-4 text-sm text-ink-500 dark:text-ink-400">
+              Still unsure?{" "}
+              <a href="/contact" className="underline underline-offset-2 text-ink-800 dark:text-ink-100">
+                Talk to us
+              </a>
+              . We answer within one working day.
+            </p>
+          </div>
+
+          <div className="divide-y divide-ink-200 dark:divide-dark-border border-y border-ink-200 dark:border-dark-border">
+            {FAQS.map((item) => (
+              <details key={item.q} className="group py-4">
+                <summary className="flex cursor-pointer list-none items-start justify-between gap-6 text-[0.95rem] font-medium text-ink-900 dark:text-white">
+                  {item.q}
+                  <span className="mt-1 font-mono text-ink-400 transition-transform group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-ink-500 dark:text-ink-400">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Closing CTA ────────────────────────────────────── */}
+      <section className="bg-ink-900 dark:bg-black text-[#F7F5EF]">
+        <div className="section-container grid gap-8 py-16 md:grid-cols-[1.4fr_0.6fr] md:items-end lg:py-20">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-400">Start today</p>
+            <h2 className="mt-4 display-lg max-w-2xl text-[#F7F5EF]">
+              A verified student can start on your brief this week.
+            </h2>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row md:flex-col md:items-stretch">
+            <a href="#start" className="inline-flex items-center justify-center gap-2 rounded bg-[#F7F5EF] px-6 py-3 text-sm font-medium text-ink-900 hover:bg-white transition-colors">
+              Create an account
+              <ArrowUpRight className="h-4 w-4" />
+            </a>
+            <a href="/contact" className="inline-flex items-center justify-center rounded border border-ink-600 px-6 py-3 text-sm font-medium text-[#F7F5EF] hover:border-ink-400 transition-colors">
+              Talk to the team
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Footer ─────────────────────────────────────────── */}
+      <footer className="bg-[#F7F5EF] dark:bg-dark-bg">
+        <div className="section-container grid gap-10 py-12 md:grid-cols-4">
+          <div>
+            <Wordmark />
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-500 dark:text-ink-400">
+              A student marketplace built around verification, escrow and a dispute
+              process with a human at the end of it.
+            </p>
+          </div>
+
+          {[
+            {
+              title: "Platform",
+              links: [
+                ["Disciplines", "#disciplines"],
+                ["How it works", "#process"],
+                ["Payments", "#escrow"],
+                ["FAQ", "#faq"],
+              ],
+            },
+            {
+              title: "Company",
+              links: [
+                ["Contact", "/contact"],
+                ["Terms of Service", "/terms"],
+                ["Privacy Policy", "/privacy"],
+                ["Refund Policy", "/refunds"],
+              ],
+            },
+            {
+              title: "For students",
+              links: [
+                ["Create an account", "#start"],
+                ["Verification", "#process"],
+                ["Payouts", "#escrow"],
+              ],
+            },
+          ].map((col) => (
+            <div key={col.title}>
+              <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">{col.title}</h3>
+              <ul className="mt-3 space-y-2 text-sm">
+                {col.links.map(([label, href]) => (
+                  <li key={label}>
+                    <a href={href} className="text-ink-600 dark:text-ink-300 hover:text-ink-900 dark:hover:text-white transition-colors">
+                      {label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        <div className="border-t border-ink-200 dark:border-dark-border">
+          <div className="section-container flex flex-col gap-2 py-5 text-xs text-ink-400 sm:flex-row sm:items-center sm:justify-between">
+            <p>© {new Date().getFullYear()} CollegeGig. All rights reserved.</p>
+            <p className="font-mono uppercase tracking-[0.14em]">Made in India</p>
           </div>
         </div>
       </footer>

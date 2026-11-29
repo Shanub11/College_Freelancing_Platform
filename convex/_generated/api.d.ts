@@ -8,23 +8,34 @@
  * @module
  */
 
+import type * as accounts from "../accounts.js";
 import type * as adminHelpers from "../adminHelpers.js";
+import type * as adminOps from "../adminOps.js";
 import type * as auth from "../auth.js";
 import type * as categories from "../categories.js";
 import type * as chat from "../chat.js";
 import type * as contact from "../contact.js";
+import type * as dataExport from "../dataExport.js";
 import type * as disputes from "../disputes.js";
 import type * as email from "../email.js";
 import type * as encryptionActions from "../encryptionActions.js";
 import type * as encryptionMessages from "../encryptionMessages.js";
 import type * as gigs from "../gigs.js";
 import type * as http from "../http.js";
+import type * as lib_adminBootstrap from "../lib/adminBootstrap.js";
+import type * as lib_brevo from "../lib/brevo.js";
+import type * as lib_emailVerification from "../lib/emailVerification.js";
 import type * as lib_encryption from "../lib/encryption.js";
+import type * as lib_fees from "../lib/fees.js";
 import type * as lib_functionRefs from "../lib/functionRefs.js";
+import type * as lib_passwordPolicy from "../lib/passwordPolicy.js";
+import type * as lib_rateWindow from "../lib/rateWindow.js";
 import type * as lib_sentry from "../lib/sentry.js";
 import type * as logs from "../logs.js";
 import type * as migrations from "../migrations.js";
 import type * as moderation from "../moderation.js";
+import type * as ops from "../ops.js";
+import type * as password from "../password.js";
 import type * as paymentActions from "../paymentActions.js";
 import type * as payments from "../payments.js";
 import type * as profiles from "../profiles.js";
@@ -47,23 +58,34 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accounts: typeof accounts;
   adminHelpers: typeof adminHelpers;
+  adminOps: typeof adminOps;
   auth: typeof auth;
   categories: typeof categories;
   chat: typeof chat;
   contact: typeof contact;
+  dataExport: typeof dataExport;
   disputes: typeof disputes;
   email: typeof email;
   encryptionActions: typeof encryptionActions;
   encryptionMessages: typeof encryptionMessages;
   gigs: typeof gigs;
   http: typeof http;
+  "lib/adminBootstrap": typeof lib_adminBootstrap;
+  "lib/brevo": typeof lib_brevo;
+  "lib/emailVerification": typeof lib_emailVerification;
   "lib/encryption": typeof lib_encryption;
+  "lib/fees": typeof lib_fees;
   "lib/functionRefs": typeof lib_functionRefs;
+  "lib/passwordPolicy": typeof lib_passwordPolicy;
+  "lib/rateWindow": typeof lib_rateWindow;
   "lib/sentry": typeof lib_sentry;
   logs: typeof logs;
   migrations: typeof migrations;
   moderation: typeof moderation;
+  ops: typeof ops;
+  password: typeof password;
   paymentActions: typeof paymentActions;
   payments: typeof payments;
   profiles: typeof profiles;

@@ -5,34 +5,48 @@ import "./index.css";
 import App from "./App";
 import { HelmetProvider } from 'react-helmet-async';
 import * as Sentry from "@sentry/react";
-import posthog from "posthog-js";
 import { ThemeProvider } from "./hooks/useTheme";
+import { initAnalyticsIfConsented } from "./lib/analytics";
+
+const sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
+
+if (!sentryDsn) {
+  console.warn(
+    "[CollegeGig] VITE_SENTRY_DSN is not set — production errors will not be reported."
+  );
+}
 
 Sentry.init({
-  dsn: import.meta.env.VITE_SENTRY_DSN,
+  dsn: sentryDsn,
   integrations: [
     Sentry.browserTracingIntegration(),
-    Sentry.replayIntegration(),
+    Sentry.replayIntegration({
+      // Never capture form bodies or request payloads: the app handles PAN,
+      // bank details and password fields.
+      maskAllInputs: true,
+      blockAllMedia: true,
+    }),
   ],
   tracesSampleRate: 0.1, // 10% of transactions — 100% will exhaust quota at production traffic
   replaysSessionSampleRate: 0.1, // Record 10% of standard user sessions
   replaysOnErrorSampleRate: 1.0, // Record 100% of sessions that end in an error
+  sendDefaultPii: false,
+  beforeSend(event) {
+    // Strip PII before events leave the browser.
+    if (event.user) {
+      event.user = { id: event.user.id };
+    }
+    if (event.request) {
+      delete event.request.data;
+      delete event.request.cookies;
+      delete event.request.headers;
+    }
+    return event;
+  },
 });
 
-// Only initialize PostHog if the key is configured.
-// Set VITE_POSTHOG_KEY in your .env.local file for local dev
-// and in your Vercel environment variables for production.
-if (import.meta.env.VITE_POSTHOG_KEY) {
-  posthog.init(import.meta.env.VITE_POSTHOG_KEY as string, {
-    api_host: 'https://us.i.posthog.com',
-    // Disable in development to avoid polluting analytics
-    loaded: (ph) => {
-      if (import.meta.env.DEV) {
-        ph.opt_out_capturing();
-      }
-    },
-  });
-}
+// Product analytics stay off until the visitor accepts; see ConsentBanner.
+initAnalyticsIfConsented();
 
 const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
 if (!convexUrl) {
