@@ -7,6 +7,7 @@ import { HelmetProvider } from 'react-helmet-async';
 import * as Sentry from "@sentry/react";
 import { ThemeProvider } from "./hooks/useTheme";
 import { initAnalyticsIfConsented } from "./lib/analytics";
+import { getConvexUrl } from "./lib/convexConfig";
 
 const sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
 
@@ -48,13 +49,8 @@ Sentry.init({
 // Product analytics stay off until the visitor accepts; see ConsentBanner.
 initAnalyticsIfConsented();
 
-const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
-if (!convexUrl) {
-  throw new Error(
-    "[CollegeGig] VITE_CONVEX_URL is not set. " +
-    "Add it to your .env.local file: VITE_CONVEX_URL=https://your-deployment.convex.cloud"
-  );
-}
+// Production builds resolve to the production deployment; dev uses .env.local.
+const convexUrl = getConvexUrl();
 
 const razorpayKeyId = import.meta.env.VITE_RAZORPAY_KEY_ID as string | undefined;
 if (!razorpayKeyId) {
