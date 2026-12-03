@@ -23,9 +23,9 @@ export default function UsersPage() {
   };
 
   return (
-    <div className="bg-white dark:bg-dark-surface shadow-sm rounded-lg p-6">
+    <div className="card p-5 sm:p-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white">Users</h3>
+        <h3 className="section-title">Users</h3>
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -35,57 +35,53 @@ export default function UsersPage() {
       </div>
 
       {users === undefined ? (
-        <p className="text-gray-500 dark:text-gray-400 text-sm">Loading users…</p>
+        <p className="text-[0.8125rem] text-ink-500 dark:text-ink-400">Loading users…</p>
       ) : users.length === 0 ? (
-        <p className="text-gray-500 dark:text-gray-400 text-sm">No users match that search.</p>
+        <p className="text-[0.8125rem] text-ink-500 dark:text-ink-400">No users match that search.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
+          <table className="data-table min-w-[46rem]">
             <thead>
-              <tr className="text-left text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-dark-border">
-                <th className="py-2 pr-3">Name</th>
-                <th className="py-2 pr-3">Email</th>
-                <th className="py-2 pr-3">Type</th>
-                <th className="py-2 pr-3">Status</th>
-                <th className="py-2 pr-3">Joined</th>
-                <th className="py-2">Action</th>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Joined</th>
+                <th>Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-dark-border">
+            <tbody>
               {users.map((user) => (
                 <tr key={user.profileId} className={user.isDeleted ? "opacity-50" : ""}>
-                  <td className="py-2.5 pr-3 font-medium text-gray-900 dark:text-white">
+                  <td className="font-medium text-ink-900 dark:text-ink-50">
                     {user.firstName} {user.lastName}
                   </td>
-                  <td className="py-2.5 pr-3 text-gray-600 dark:text-gray-300">{user.email || "—"}</td>
-                  <td className="py-2.5 pr-3 capitalize text-gray-600 dark:text-gray-300">
+                  <td>{user.email || "—"}</td>
+                  <td className="capitalize">
                     {user.userType}
-                    {user.isAdmin && <span className="ml-1 text-ink-500">(admin)</span>}
+                    {user.isAdmin && <span className="ml-1 text-ink-500 dark:text-ink-400">(admin)</span>}
                   </td>
-                  <td className="py-2.5 pr-3">
+                  <td>
                     {user.isSuspended ? (
-                      <span className="text-red-600 font-medium">Suspended</span>
+                      <span className="badge-danger">Suspended</span>
                     ) : user.isDeleted ? (
-                      <span className="text-gray-500 dark:text-gray-400">Deleted</span>
+                      <span className="badge-neutral">Deleted</span>
                     ) : user.isVerified ? (
-                      <span className="text-green-600">Verified</span>
+                      <span className="badge-success">Verified</span>
                     ) : (
-                      <span className="text-gray-500 dark:text-gray-400">Active</span>
+                      <span className="badge-neutral">Active</span>
                     )}
                   </td>
-                  <td className="py-2.5 pr-3 text-gray-500 dark:text-gray-400">
+                  <td className="whitespace-nowrap">
                     {new Date(user.joinedAt).toLocaleDateString()}
                   </td>
-                  <td className="py-2.5">
+                  <td>
                     {!user.isAdmin && !user.isDeleted && (
                       <button
                         disabled={busyId === user.userId}
                         onClick={() => toggle(user.userId, !user.isSuspended)}
-                        className={`text-xs font-medium px-3 py-1.5 rounded-lg ${
-                          user.isSuspended
-                            ? "bg-green-50 text-green-700 hover:bg-green-100"
-                            : "bg-red-50 text-red-600 hover:bg-red-100"
-                        } disabled:opacity-50`}
+                        className={`btn-secondary btn-sm ${user.isSuspended ? "" : "text-[var(--danger-fg)]"}`}
                       >
                         {busyId === user.userId
                           ? "…"

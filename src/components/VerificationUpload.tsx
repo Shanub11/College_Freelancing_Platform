@@ -3,6 +3,7 @@ import { useMutation, useQuery, useAction } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { Id } from "../../convex/_generated/dataModel";
 import { toast } from "sonner";
+import { CheckCircle2, Clock, FileText, Upload, XCircle } from "lucide-react";
 import { compressImage } from "@/lib/imageUtils";
 import { track } from "../lib/analytics";
 import type { AppProfile } from "@/lib/profileTypes";
@@ -114,15 +115,13 @@ export function VerificationUpload({ profile }: VerificationUploadProps) {
   // If already verified
   if (profile.isVerified) {
     return (
-      <div className="bg-green-50 border border-green-200 rounded-lg p-6">
-        <div className="flex items-center space-x-3">
-          <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
-            <span className="text-green-600 text-xl">✓</span>
-          </div>
-          <div>
-            <h3 className="font-semibold text-green-800">Verification Complete</h3>
-            <p className="text-green-700">Your student status has been verified. You can now create gigs and start freelancing!</p>
-          </div>
+      <div className="alert-success gap-3 p-5">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/5 dark:border-white/10">
+          <CheckCircle2 className="h-4 w-4" />
+        </div>
+        <div>
+          <h3 className="text-[0.9375rem] font-semibold">Verification complete</h3>
+          <p className="mt-0.5 text-[0.8125rem] opacity-90">Your student status has been verified. You can now create gigs and start freelancing.</p>
         </div>
       </div>
     );
@@ -131,18 +130,16 @@ export function VerificationUpload({ profile }: VerificationUploadProps) {
   // If verification is pending
   if (verificationStatus?.status === "pending") {
     return (
-      <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6">
-        <div className="flex items-center space-x-3">
-          <div className="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center">
-            <span className="text-yellow-600 text-xl">⏳</span>
-          </div>
-          <div>
-            <h3 className="font-semibold text-yellow-800">Verification Pending</h3>
-            <p className="text-yellow-700">Your verification request is being reviewed. This usually takes 1-2 business days.</p>
-            <p className="text-yellow-600 text-sm mt-1">
-              Submitted: {new Date(verificationStatus._creationTime).toLocaleDateString()}
-            </p>
-          </div>
+      <div className="alert-warning gap-3 p-5">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/5 dark:border-white/10">
+          <Clock className="h-4 w-4" />
+        </div>
+        <div>
+          <h3 className="text-[0.9375rem] font-semibold">Verification pending</h3>
+          <p className="mt-0.5 text-[0.8125rem] opacity-90">Your verification request is being reviewed. This usually takes 1-2 business days.</p>
+          <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] opacity-80">
+            Submitted {new Date(verificationStatus._creationTime).toLocaleDateString()}
+          </p>
         </div>
       </div>
     );
@@ -152,26 +149,24 @@ export function VerificationUpload({ profile }: VerificationUploadProps) {
   if (verificationStatus?.status === "rejected") {
     return (
       <div className="space-y-4">
-        <div className="bg-red-50 border border-red-200 rounded-lg p-6">
-          <div className="flex items-center space-x-3">
-            <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-              <span className="text-red-600 text-xl">✗</span>
-            </div>
-            <div>
-              <h3 className="font-semibold text-red-800">Verification Rejected</h3>
-              <p className="text-red-700">Your verification request was not approved.</p>
-              {verificationStatus.adminNotes && (
-                <p className="text-red-600 text-sm mt-1">
-                  Reason: {verificationStatus.adminNotes}
-                </p>
-              )}
-            </div>
+        <div className="alert-danger gap-3 p-5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/5 dark:border-white/10">
+            <XCircle className="h-4 w-4" />
+          </div>
+          <div>
+            <h3 className="text-[0.9375rem] font-semibold">Verification rejected</h3>
+            <p className="mt-0.5 text-[0.8125rem] opacity-90">Your verification request was not approved.</p>
+            {verificationStatus.adminNotes && (
+              <p className="mt-1 text-[0.8125rem] opacity-80">
+                Reason: {verificationStatus.adminNotes}
+              </p>
+            )}
           </div>
         </div>
         
         {/* Allow resubmission */}
-        <div className="bg-white rounded-lg shadow-sm p-6">
-          <h3 className="font-semibold text-gray-900 mb-4">Submit New Verification Request</h3>
+        <div className="card p-6">
+          <h3 className="section-title mb-4">Submit a new verification request</h3>
           <VerificationForm 
             formData={formData}
             setFormData={setFormData}
@@ -189,10 +184,10 @@ export function VerificationUpload({ profile }: VerificationUploadProps) {
 
   // Show verification form
   return (
-    <div className="bg-white rounded-lg shadow-sm p-6">
+    <div className="card p-6">
       <div className="mb-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-2">Student Verification Required</h3>
-        <p className="text-gray-600">
+        <h3 className="section-title mb-2">Student verification required</h3>
+        <p className="text-[0.875rem] leading-relaxed text-ink-500 dark:text-ink-300">
           To maintain trust and quality on our platform, we need to verify that you're currently enrolled as a college student.
         </p>
       </div>
@@ -258,16 +253,16 @@ function FileUploader({ id, label, description, file, onChange }: FileUploaderPr
 
   return (
     <div className="space-y-2">
-      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300">{label}</label>
+      <label className="field-label">{label}</label>
       <div
         onDragEnter={handleDrag}
         onDragOver={handleDrag}
         onDragLeave={handleDrag}
         onDrop={handleDrop}
-        className={`relative border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center text-center transition-all ${
+        className={`relative flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed p-6 text-center transition-colors ${
           dragActive
-            ? "border-primary-500 bg-primary-50/30 dark:bg-primary-950/10"
-            : "border-gray-300 dark:border-dark-border hover:border-gray-400 dark:hover:border-gray-600 bg-gray-50/50 dark:bg-dark-surface/40"
+            ? "border-accent bg-ink-50 dark:bg-dark-surface-2"
+            : "border-ink-300 bg-ink-50/60 hover:border-ink-400 dark:border-line-strong dark:bg-dark-surface-2/40"
         }`}
       >
         <input
@@ -284,27 +279,27 @@ function FileUploader({ id, label, description, file, onChange }: FileUploaderPr
         />
         {previewUrl ? (
           <div className="relative z-20 space-y-3">
-            <img src={previewUrl} alt="Preview" className="max-h-32 mx-auto rounded-lg object-contain shadow-sm border border-gray-200 dark:border-dark-border" />
-            <div className="text-sm font-semibold text-gray-900 dark:text-white truncate max-w-[280px]">{file?.name}</div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">
-              {((file?.size || 0) / 1024 / 1024).toFixed(2)} MB · <button type="button" onClick={() => onChange(null)} className="text-red-500 hover:text-red-700 underline font-semibold">Remove</button>
+            <img src={previewUrl} alt="Preview" className="mx-auto max-h-32 rounded border border-ink-200 object-contain dark:border-dark-border" />
+            <div className="max-w-[280px] truncate text-[0.8125rem] font-medium text-ink-900 dark:text-ink-100">{file?.name}</div>
+            <div className="text-[0.75rem] text-ink-500 dark:text-ink-400">
+              {((file?.size || 0) / 1024 / 1024).toFixed(2)} MB · <button type="button" onClick={() => onChange(null)} className="font-medium text-[var(--danger-fg)] underline underline-offset-2">Remove</button>
             </div>
           </div>
         ) : file ? (
           <div className="relative z-20 space-y-2">
-            <div className="text-4xl">📄</div>
-            <div className="text-sm font-semibold text-gray-900 dark:text-white truncate max-w-[280px]">{file.name}</div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">
-              {((file.size) / 1024 / 1024).toFixed(2)} MB · <button type="button" onClick={() => onChange(null)} className="text-red-500 hover:text-red-700 underline font-semibold">Remove</button>
+            <FileText className="h-7 w-7 text-ink-500 dark:text-ink-400" />
+            <div className="max-w-[280px] truncate text-[0.8125rem] font-medium text-ink-900 dark:text-ink-100">{file.name}</div>
+            <div className="text-[0.75rem] text-ink-500 dark:text-ink-400">
+              {((file.size) / 1024 / 1024).toFixed(2)} MB · <button type="button" onClick={() => onChange(null)} className="font-medium text-[var(--danger-fg)] underline underline-offset-2">Remove</button>
             </div>
           </div>
         ) : (
           <div className="space-y-2">
-            <div className="text-4xl text-gray-400">📤</div>
-            <div className="text-sm font-semibold text-gray-700 dark:text-gray-300">
-              <span className="text-primary-600 dark:text-primary-400">Click to upload</span> or drag and drop
+            <Upload className="h-6 w-6 text-ink-500 dark:text-ink-400" />
+            <div className="text-[0.8125rem] font-medium text-ink-700 dark:text-ink-200">
+              <span className="text-accent dark:text-[var(--color-accent)]">Click to upload</span> or drag and drop
             </div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">{description}</div>
+            <div className="max-w-sm text-[0.75rem] leading-relaxed text-ink-500 dark:text-ink-400">{description}</div>
           </div>
         )}
       </div>
@@ -385,7 +380,7 @@ function VerificationForm({
     return (
       <div className="space-y-6">
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="field-label mb-1.5">
             College Email *
           </label>
           <input
@@ -396,26 +391,22 @@ function VerificationForm({
             placeholder="your.name@college.edu"
             className="input-field"
           />
-          <p className="text-xs text-gray-500 mt-1.5">
+          <p className="hint mt-1.5">
             Must be your official college email address (e.g., .edu, .ac.in domains).
           </p>
         </div>
         <button
           onClick={handleSendOtp}
           disabled={isSending || !formData.collegeEmail}
-          className={`w-full py-3 rounded-xl font-semibold transition-all flex items-center justify-center gap-2.5 ${
-            isSending
-              ? "bg-primary-700 dark:bg-primary-800 text-white cursor-wait opacity-100"
-              : "btn-primary active:scale-[0.99] disabled:opacity-50"
-          }`}
+          className="btn-primary w-full"
         >
           {isSending ? (
             <>
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              <span>Sending OTP...</span>
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              <span>Sending OTP…</span>
             </>
           ) : (
-            "Send Verification OTP"
+            "Send verification OTP"
           )}
         </button>
       </div>
@@ -426,10 +417,10 @@ function VerificationForm({
     return (
       <div className="space-y-6">
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="field-label mb-1.5">
             Enter Verification Code (OTP) *
           </label>
-          <p className="text-sm text-gray-600 mb-2">Sent to {formData.collegeEmail}</p>
+          <p className="mb-2 text-[0.8125rem] text-ink-500 dark:text-ink-400">Sent to {formData.collegeEmail}</p>
           <input
             type="text"
             required
@@ -444,26 +435,22 @@ function VerificationForm({
           <button
             type="button"
             onClick={() => setStep("email")}
-            className="w-1/3 btn-secondary py-3"
+            className="btn-secondary w-1/3"
           >
             Back
           </button>
           <button
             onClick={handleVerifyOtp}
             disabled={isVerifying || otp.length < 6}
-            className={`w-2/3 py-3 rounded-xl font-semibold transition-all flex items-center justify-center gap-2.5 ${
-              isVerifying
-                ? "bg-primary-700 dark:bg-primary-800 text-white cursor-wait opacity-100"
-                : "btn-primary disabled:opacity-50"
-            }`}
+            className="btn-primary w-2/3"
           >
             {isVerifying ? (
               <>
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                <span>Verifying...</span>
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                <span>Verifying…</span>
               </>
             ) : (
-              "Verify Email"
+              "Verify email"
             )}
           </button>
         </div>
@@ -473,16 +460,16 @@ function VerificationForm({
 
   return (
     <form onSubmit={onSubmit} className="space-y-6">
-      <div className="bg-emerald-50 border border-emerald-200/60 text-emerald-800 p-4 rounded-xl flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <span className="text-xl">✓</span>
-          <p className="font-semibold">Email Verified: {formData.collegeEmail}</p>
+      <div className="alert-success justify-between">
+        <div className="flex items-center gap-2.5">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <p className="text-[0.8125rem] font-medium">Email verified: {formData.collegeEmail}</p>
         </div>
-        <button type="button" onClick={() => setStep("email")} className="text-sm text-emerald-700 font-bold hover:underline">Change</button>
+        <button type="button" onClick={() => setStep("email")} className="text-[0.75rem] font-semibold underline underline-offset-2">Change</button>
       </div>
 
       <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-2">
+        <label className="field-label mb-1.5">
           College Name *
         </label>
         <input
@@ -497,7 +484,7 @@ function VerificationForm({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="field-label mb-1.5">
             Current Course *
           </label>
           <input
@@ -510,7 +497,7 @@ function VerificationForm({
           />
         </div>
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="field-label mb-1.5">
             Department *
           </label>
           <input
@@ -525,7 +512,7 @@ function VerificationForm({
       </div>
 
       <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-2">
+        <label className="field-label mb-1.5">
           Expected Graduation Year *
         </label>
         <input
@@ -556,9 +543,9 @@ function VerificationForm({
         />
       </div>
 
-      <div className="bg-primary-50 dark:bg-primary-950/20 border border-primary-100 dark:border-primary-900/30 p-4 rounded-xl">
-        <h4 className="font-semibold text-primary-900 dark:text-primary-300 mb-2">What we verify:</h4>
-        <ul className="text-sm text-primary-700 dark:text-primary-400 space-y-1.5">
+      <div className="rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2">
+        <h4 className="mb-2 text-[0.8125rem] font-semibold text-ink-900 dark:text-ink-100">What we verify</h4>
+        <ul className="space-y-1.5 text-[0.8125rem] text-ink-600 dark:text-ink-300">
           <li>• Your college email matches your institution</li>
           <li>• Your student ID shows current enrollment</li>
           <li>• Your name matches across documents</li>
@@ -569,19 +556,15 @@ function VerificationForm({
       <button
         type="submit"
         disabled={isUploading}
-        className={`w-full py-3.5 rounded-xl font-semibold transition-all flex items-center justify-center gap-2.5 ${
-          isUploading
-            ? "bg-primary-700 dark:bg-primary-800 text-white cursor-wait opacity-100"
-            : "btn-primary active:scale-[0.99]"
-        }`}
+        className="btn-primary w-full"
       >
         {isUploading ? (
           <>
-            <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            <span>Uploading & Submitting...</span>
+            <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            <span>Uploading & submitting…</span>
           </>
         ) : (
-          "Submit Verification Request"
+          "Submit verification request"
         )}
       </button>
     </form>

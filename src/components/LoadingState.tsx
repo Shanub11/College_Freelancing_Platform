@@ -31,7 +31,7 @@ export default function LoadingState({
               <div className="h-6 skeleton w-16 rounded-full" />
               <div className="h-6 skeleton w-20 rounded-full" />
             </div>
-            <div className="h-10 skeleton rounded-xl w-full" />
+            <div className="h-10 skeleton rounded-md w-full" />
           </div>
         ))}
       </div>
@@ -72,13 +72,12 @@ export default function LoadingState({
   return (
     <div className="flex flex-col items-center justify-center py-16 gap-4">
       <div className="relative">
-        <div className={`${sizeClasses[size]} bg-primary-600 rounded-xl flex items-center justify-center animate-pulse-soft`}>
-          <span className={`text-white font-bold ${size === "sm" ? "text-xs" : size === "lg" ? "text-xl" : "text-sm"}`}>CG</span>
+        <div className={`${sizeClasses[size]} flex items-center justify-center rounded bg-ink-900 dark:bg-ink-50`}>
+          <span className={`font-display text-[#F7F5EF] dark:text-ink-900 ${size === "sm" ? "text-xs" : size === "lg" ? "text-xl" : "text-sm"}`}>CG</span>
         </div>
-        <div className={`absolute inset-0 ${sizeClasses[size]} rounded-xl border-2 border-primary-300 dark:border-primary-700 animate-ping opacity-20`} />
       </div>
       {message && (
-        <p className={`text-gray-400 dark:text-gray-500 dark:text-gray-500 dark:text-gray-400 dark:text-gray-500 ${textSize[size]} font-medium`}>{message}</p>
+        <p className={`${textSize[size]} text-ink-500 dark:text-ink-400`}>{message}</p>
       )}
     </div>
   );

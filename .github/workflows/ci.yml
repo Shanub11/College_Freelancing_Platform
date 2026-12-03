@@ -19,10 +19,28 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Typechecks both the Convex backend and the frontend.
-      # Deliberately does NOT run `convex dev`, which would deploy functions.
-      - name: Typecheck
-        run: npm run typecheck
+      # Regenerates convex/_generated and fails if the checked-in bindings are
+      # stale. Codegen needs a Convex deployment (it is not a pure local
+      # transform), so this step runs when the repository has a
+      # CONVEX_DEPLOY_KEY secret and otherwise reports a notice. The typechecks
+      # below still validate the generated types either way.
+      - name: Convex codegen
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: |
+          if [ -z "${CONVEX_DEPLOY_KEY:-}" ]; then
+            echo "::notice title=Convex codegen skipped::CONVEX_DEPLOY_KEY is not configured; generated API types are still typechecked below."
+            exit 0
+          fi
+          npx convex codegen
+          git diff --exit-code -- convex/_generated
+
+      # Both typechecks, exactly as run locally. Deliberately does NOT run
+      # `convex dev`, which would deploy functions.
+      - name: Typecheck (Convex backend + frontend)
+        run: |
+          npx tsc -p convex --noEmit
+          npx tsc -p . --noEmit
 
       - name: Unit tests
         run: npm run test

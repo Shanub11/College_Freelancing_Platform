@@ -15,7 +15,8 @@ import {
   modifyAccountCredentials,
   retrieveAccount,
 } from "@convex-dev/auth/server";
-import { api, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
+import { getResetTokenState } from "./lib/resetToken";
 import { validatePasswordStrength } from "./lib/passwordPolicy";
 import {
   APP_URL,
@@ -24,8 +25,8 @@ import {
   generateOtp,
   sendTransactionalEmail,
 } from "./lib/brevo";
-import { Id } from "./_generated/dataModel";
-import { enforceRateLimit } from "./rateLimiter";
+import { Doc, Id } from "./_generated/dataModel";
+import { enforceRateLimit, throttleKeyForEmail } from "./rateLimiter";
 import { isEmailVerified } from "./lib/emailVerification";
 
 /**
@@ -61,33 +62,142 @@ async function getProfileForUser(
 
 // ─── Reads ───────────────────────────────────────────────────────────────────
 
-/**
- * Start the "forgot password" flow on the server.
- *
- * The browser must not be able to tell whether an email is registered, and an
- * unknown email must not produce a rejected Convex call (the client library
- * logs every rejection to the browser console). So the reset sign-in — which
- * Convex Auth rejects with `InvalidAccountId` for unknown accounts — runs
- * inside this action and any failure is swallowed here. The caller always gets
- * the same successful result.
- */
-export const requestPasswordResetCode = action({
-  args: { email: v.string() },
-  returns: v.null(),
-  handler: async (ctx, { email }) => {
-    const value = email.trim();
-    if (!value) return null;
+// ─── Password reset tokens ───────────────────────────────────────────────────
 
-    try {
-      await ctx.runAction(api.auth.signIn, {
-        provider: "password",
-        params: { flow: "reset", email: value },
-      });
-    } catch {
-      // Unknown account (or a delivery failure): never surface it to the caller.
+/** Looks up an auth user by login email. Used only by the reset request action. */
+export const findUserByEmail = internalQuery({
+  args: { email: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      userId: v.id("users"),
+      email: v.string(),
+      name: v.union(v.null(), v.string()),
+    })
+  ),
+  handler: async (ctx, { email }) => {
+    // Emails are stored exactly as the person typed them at sign-up (Convex
+    // Auth does not normalise case), so try the address as entered and then its
+    // lowercase form before concluding the account does not exist.
+    const candidates = email === email.toLowerCase() ? [email] : [email, email.toLowerCase()];
+    for (const candidate of candidates) {
+      const user = await ctx.db
+        .query("users")
+        .withIndex("email", (q) => q.eq("email", candidate))
+        .first();
+      if (user?.email) {
+        return { userId: user._id, email: user.email, name: user.name ?? null };
+      }
+    }
+    return null;
+  },
+});
+
+/**
+ * Stores a fresh reset token. Only the hash is persisted; the raw token lives in
+ * the emailed link. Older links are deleted so only the latest one works, and
+ * repeated requests are throttled to keep a known address from being flooded.
+ */
+export const createPasswordResetToken = internalMutation({
+  args: {
+    userId: v.id("users"),
+    tokenHash: v.string(),
+    expiresAt: v.number(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const hourAgo = now - 60 * 60 * 1000;
+    const dayAgo = now - 24 * 60 * 60 * 1000;
+
+    const existing = await ctx.db
+      .query("passwordResetTokens")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .collect();
+
+    let recentRequests = 0;
+    const supersede: Id<"passwordResetTokens">[] = [];
+    for (const record of existing) {
+      if (record.expiresAt <= now || record.createdAt < dayAgo) {
+        await ctx.db.delete(record._id);
+        continue;
+      }
+      if (record.createdAt >= hourAgo) recentRequests += 1;
+      // Only the newest link may work: older, still-valid links are marked used
+      // (not deleted) so the row still counts toward the throttle.
+      if (record.usedAt === undefined) supersede.push(record._id);
     }
 
+    if (recentRequests >= 3) {
+      throw new Error("Too many password reset requests. Please try again in an hour.");
+    }
+
+    // Invalidate the previous links only once this request is allowed to send
+    // a new one, so a throttled request cannot quietly kill the live link.
+    for (const id of supersede) {
+      await ctx.db.patch(id, { usedAt: now });
+    }
+
+    await ctx.db.insert("passwordResetTokens", {
+      userId: args.userId,
+      tokenHash: args.tokenHash,
+      createdAt: now,
+      expiresAt: args.expiresAt,
+    });
     return null;
+  },
+});
+
+/**
+ * Marks every outstanding reset link for the user as used. Called after a
+ * password change, because a link emailed before the change must not be able
+ * to override the new credential.
+ */
+export const invalidatePasswordResetTokens = internalMutation({
+  args: { userId: v.id("users") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const tokens = await ctx.db
+      .query("passwordResetTokens")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .collect();
+    for (const token of tokens) {
+      if (token.usedAt === undefined) {
+        await ctx.db.patch(token._id, { usedAt: now });
+      }
+    }
+    return null;
+  },
+});
+
+/**
+ * Validates a reset token and marks it used in the same transaction, so two
+ * concurrent submissions of the same link cannot both change the password.
+ */
+export const consumePasswordResetToken = internalMutation({
+  args: { tokenHash: v.string() },
+  returns: v.object({ userId: v.id("users") }),
+  handler: async (ctx, { tokenHash }) => {
+    const record = await ctx.db
+      .query("passwordResetTokens")
+      .withIndex("by_tokenHash", (q) => q.eq("tokenHash", tokenHash))
+      .first();
+
+    if (!record) {
+      throw new Error("This reset link is invalid or has already been used. Request a new one.");
+    }
+
+    const state = getResetTokenState(record);
+    if (state === "used") {
+      throw new Error("This reset link has already been used. Request a new one.");
+    }
+    if (state === "expired") {
+      throw new Error("This reset link has expired. Request a new one.");
+    }
+
+    await ctx.db.patch(record._id, { usedAt: Date.now() });
+    return { userId: record.userId };
   },
 });
 
@@ -185,6 +295,15 @@ export const changePassword = action({
       account: { id: account.accountId, secret: args.newPassword },
     });
 
+    // Links emailed before this change must no longer be able to reset it.
+    await ctx.runMutation(internal.accounts.invalidatePasswordResetTokens, {
+      userId,
+    });
+    // A credential change also retires any outstanding verification link.
+    await ctx.runMutation(internal.emailVerification.invalidateEmailVerificationTokens, {
+      userId,
+    });
+
     // Sign out every other device; keep the current session alive.
     const currentSessionId = await getAuthSessionId(ctx);
     await invalidateSessions(ctx, {
@@ -197,6 +316,18 @@ export const changePassword = action({
       action: "Password Changed",
       details: "Password changed; all sessions invalidated.",
     });
+
+    // Security signal: tell the account owner even when they made the change,
+    // so a change made with a stolen session cannot go unnoticed.
+    const contact = await ctx.runQuery(internal.accounts.getUserContact, { userId });
+    if (contact) {
+      await ctx.scheduler.runAfter(0, internal.email.sendPasswordChangedEmail, {
+        toEmail: contact.email,
+        toName: contact.name ?? contact.email,
+        method: "change",
+        changedAt: Date.now(),
+      });
+    }
 
     return null;
   },
@@ -222,7 +353,11 @@ export const consumeOtpSend = internalMutation({
 });
 
 export const requestEmailChange = action({
-  args: { newEmail: v.string() },
+  args: {
+    newEmail: v.string(),
+    password: v.optional(v.string()),
+    confirmEmail: v.optional(v.string()),
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -235,6 +370,36 @@ export const requestEmailChange = action({
       userId,
     });
     if (!currentEmail) throw new Error("Your account has no email on file.");
+
+    // A live session is not enough to move the account's login address: a
+    // stolen session would otherwise be able to redirect the account and then
+    // use password reset. Password accounts re-enter their password; accounts
+    // with no password (Google-only) type their current email instead, the
+    // same factor account deletion uses. Neither path can be satisfied by the
+    // session alone.
+    const passwordAccount = await ctx.runQuery(
+      internal.accounts.getPasswordAccount,
+      { userId }
+    );
+    if (passwordAccount) {
+      if (!args.password) {
+        throw new Error("Enter your current password to change your email.");
+      }
+      try {
+        await retrieveAccount(ctx, {
+          provider: "password",
+          account: { id: passwordAccount.accountId, secret: args.password },
+        });
+      } catch {
+        throw new Error("Current password is incorrect.");
+      }
+    } else if (
+      (args.confirmEmail ?? "").trim().toLowerCase() !==
+      currentEmail.trim().toLowerCase()
+    ) {
+      throw new Error("Type your current account email to change it.");
+    }
+
     if (currentEmail.toLowerCase() === newEmail) {
       throw new Error("This is already your email address.");
     }
@@ -286,6 +451,20 @@ export const getUserEmail = internalQuery({
   handler: async (ctx, args) => {
     const user = await ctx.db.get(args.userId);
     return user?.email ?? null;
+  },
+});
+
+/** Email + display name for security notifications. */
+export const getUserContact = internalQuery({
+  args: { userId: v.id("users") },
+  returns: v.union(
+    v.null(),
+    v.object({ email: v.string(), name: v.union(v.null(), v.string()) })
+  ),
+  handler: async (ctx, args) => {
+    const user = await ctx.db.get(args.userId);
+    if (!user?.email) return null;
+    return { email: user.email, name: user.name ?? null };
   },
 });
 
@@ -379,7 +558,19 @@ export const confirmEmailChange = mutation({
       }
     }
 
-    await ctx.db.patch(userId, { email: newEmail });
+    // The OTP just proved control of the new inbox, so the address is verified
+    // and any signup verification link is stale.
+    await ctx.db.patch(userId, { email: newEmail, emailVerificationTime: Date.now() });
+
+    const staleVerificationTokens = await ctx.db
+      .query("emailVerificationTokens")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    for (const token of staleVerificationTokens) {
+      if (token.usedAt === undefined) {
+        await ctx.db.patch(token._id, { usedAt: Date.now() });
+      }
+    }
 
     const profile = await getProfileForUser(ctx, userId);
     if (profile) {
@@ -401,12 +592,18 @@ export const confirmEmailChange = mutation({
       timestamp: Date.now(),
     });
 
+    // Notify both addresses: the old one so a hijack is visible, and the new
+    // one so its owner knows it was attached to an account.
     if (previousEmail) {
       await ctx.scheduler.runAfter(0, internal.email.sendEmailChangedEmail, {
         toEmail: previousEmail,
         newEmail,
       });
     }
+    await ctx.scheduler.runAfter(0, internal.email.sendEmailAddedEmail, {
+      toEmail: newEmail,
+      previousEmail: previousEmail ?? undefined,
+    });
 
     return null;
   },
@@ -436,6 +633,15 @@ async function deleteAuthRecords(ctx: MutationCtx, userId: Id<"users">) {
     .withIndex("userIdAndProvider", (q) => q.eq("userId", userId))
     .collect();
   for (const account of accounts) {
+    // Verification codes reference the account id; delete them before the
+    // account so nothing is left pointing at a removed row.
+    const codes = await ctx.db
+      .query("authVerificationCodes")
+      .withIndex("accountId", (q) => q.eq("accountId", account._id))
+      .collect();
+    for (const code of codes) {
+      await ctx.db.delete(code._id);
+    }
     await ctx.db.delete(account._id);
   }
 }
@@ -444,16 +650,18 @@ export const performAccountDeletion = internalMutation({
   args: { userId: v.id("users") },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const profile = await getProfileForUser(ctx, args.userId);
+    const { userId } = args;
+    const profile = await getProfileForUser(ctx, userId);
+    const user = await ctx.db.get(userId);
 
     if (profile) {
       const clientOrders = await ctx.db
         .query("orders")
-        .withIndex("by_client", (q) => q.eq("clientId", args.userId))
+        .withIndex("by_client", (q) => q.eq("clientId", userId))
         .collect();
       const freelancerOrders = await ctx.db
         .query("orders")
-        .withIndex("by_freelancer", (q) => q.eq("freelancerId", args.userId))
+        .withIndex("by_freelancer", (q) => q.eq("freelancerId", userId))
         .collect();
 
       const active = [...clientOrders, ...freelancerOrders].filter((order) =>
@@ -464,6 +672,15 @@ export const performAccountDeletion = internalMutation({
         throw new Error(
           `You have ${active.length} order(s) in progress. Complete or cancel them before deleting your account.`
         );
+      }
+
+      // Files attached to the profile (photo, student ID, portfolio images)
+      // are personal data, so remove the blobs as well as the references.
+      const personalFiles: Id<"_storage">[] = [];
+      if (profile.profilePicture) personalFiles.push(profile.profilePicture);
+      if (profile.studentId) personalFiles.push(profile.studentId);
+      for (const item of profile.portfolioItems ?? []) {
+        if (item.image) personalFiles.push(item.image);
       }
 
       // Keep the financial history, but strip every piece of personal data.
@@ -497,28 +714,229 @@ export const performAccountDeletion = internalMutation({
         deletedAt: Date.now(),
       });
 
-      const notifications = await ctx.db
-        .query("notifications")
-        .withIndex("by_user", (q) => q.eq("userId", args.userId))
-        .collect();
-      for (const notification of notifications) {
-        await ctx.db.delete(notification._id);
+      for (const storageId of personalFiles) {
+        try {
+          await ctx.storage.delete(storageId);
+        } catch {
+          // Already removed in a previous attempt; nothing to do.
+        }
       }
     }
 
-    await deleteAuthRecords(ctx, args.userId);
+    // Preference and progression rows have no financial value and all index on
+    // the user, so they are removed rather than anonymized.
+    const notifications = await ctx.db
+      .query("notifications")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    for (const row of notifications) await ctx.db.delete(row._id);
+
+    const emailTokens = await ctx.db
+      .query("emailVerificationTokens")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    for (const row of emailTokens) await ctx.db.delete(row._id);
+
+    const xpEvents = await ctx.db
+      .query("xpEvents")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    for (const row of xpEvents) await ctx.db.delete(row._id);
+
+    const badges = await ctx.db
+      .query("badges")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    for (const row of badges) await ctx.db.delete(row._id);
+
+    const skillProfiles = await ctx.db
+      .query("skillProfiles")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    for (const row of skillProfiles) await ctx.db.delete(row._id);
+
+    const rateLimits = await ctx.db
+      .query("rateLimits")
+      .withIndex("by_user_and_action", (q) => q.eq("userId", userId))
+      .collect();
+    for (const row of rateLimits) await ctx.db.delete(row._id);
+
+    const resetTokens = await ctx.db
+      .query("passwordResetTokens")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    for (const row of resetTokens) await ctx.db.delete(row._id);
+
+    // Verification requests contain student/government ID scans.
+    const verificationRequests = await ctx.db
+      .query("verificationRequests")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    for (const request of verificationRequests) {
+      for (const storageId of [request.studentId, request.govtId]) {
+        if (!storageId) continue;
+        try {
+          await ctx.storage.delete(storageId);
+        } catch {
+          // Already removed.
+        }
+      }
+      await ctx.db.delete(request._id);
+    }
+
+    // ── Chat transcripts ─────────────────────────────────────────────────
+    // The deleted account's own messages and their attachments are erased.
+    // The other party's messages are kept: they are that person's data and may
+    // still be needed for an open order or dispute. The conversation's
+    // `lastMessage` column holds message text in plaintext, so it is cleared
+    // whenever the account was a participant.
+    const asClientConversations = await ctx.db
+      .query("conversations")
+      .withIndex("by_client", (q) => q.eq("clientId", userId))
+      .collect();
+    const asFreelancerConversations = await ctx.db
+      .query("conversations")
+      .withIndex("by_freelancer", (q) => q.eq("freelancerId", userId))
+      .collect();
+    const conversationById = new Map(
+      [...asClientConversations, ...asFreelancerConversations].map((conversation) => [
+        conversation._id,
+        conversation,
+      ])
+    );
+
+    for (const conversation of conversationById.values()) {
+      const messages = await ctx.db
+        .query("messages")
+        .withIndex("by_conversation", (q) =>
+          q.eq("conversationId", conversation._id)
+        )
+        .collect();
+
+      for (const message of messages) {
+        if (message.senderId !== userId) continue;
+        if (message.attachment) {
+          try {
+            await ctx.storage.delete(message.attachment);
+          } catch {
+            // Already removed.
+          }
+        }
+        await ctx.db.delete(message._id);
+      }
+
+      if (conversation.lastMessage !== undefined) {
+        await ctx.db.patch(conversation._id, { lastMessage: undefined });
+      }
+    }
+
+    // Proposal attachments belong to the person who sent them.
+    const ownProposals = await ctx.db
+      .query("proposals")
+      .withIndex("by_freelancer", (q) => q.eq("freelancerId", userId))
+      .collect();
+    for (const proposal of ownProposals) {
+      for (const storageId of proposal.attachments ?? []) {
+        try {
+          await ctx.storage.delete(storageId);
+        } catch {
+          // Already removed.
+        }
+      }
+      if (proposal.attachments && proposal.attachments.length > 0) {
+        await ctx.db.patch(proposal._id, { attachments: [] });
+      }
+    }
+
+    // OTP and support rows are keyed by email / message, not user id.
+    const email = user?.email;
+    if (email) {
+      const otps = await ctx.db
+        .query("emailVerifications")
+        .withIndex("by_email", (q) => q.eq("email", email))
+        .collect();
+      for (const row of otps) await ctx.db.delete(row._id);
+
+      // Abuse-throttle rows are keyed by a hash of this address.
+      const emailKey = throttleKeyForEmail(email);
+      for (const scope of ["contact_form_email", "password_reset_email"]) {
+        const rows = await ctx.db
+          .query("abuseThrottles")
+          .withIndex("by_scope_and_key", (q) =>
+            q.eq("scope", scope).eq("key", emailKey)
+          )
+          .collect();
+        for (const row of rows) await ctx.db.delete(row._id);
+      }
+    }
+
+    const contactMessages = await ctx.db
+      .query("contactMessages")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .collect();
+    for (const message of contactMessages) {
+      await ctx.db.patch(message._id, {
+        name: "Deleted User",
+        email: `deleted+${userId}@collegegig.in`,
+      });
+    }
+
+    // Take the user's marketplace listings out of circulation without deleting
+    // rows that orders, reviews and progression queries still point at.
+    const gigs = await ctx.db
+      .query("gigs")
+      .withIndex("by_freelancer", (q) => q.eq("freelancerId", userId))
+      .collect();
+    for (const gig of gigs) {
+      // Gig images are personal uploads, not part of the order record.
+      for (const storageId of gig.images ?? []) {
+        try {
+          await ctx.storage.delete(storageId);
+        } catch {
+          // Already removed.
+        }
+      }
+      await ctx.db.patch(gig._id, { isActive: false, images: [] });
+    }
+
+    const projects = await ctx.db
+      .query("projectRequests")
+      .withIndex("by_client", (q) => q.eq("clientId", userId))
+      .collect();
+    for (const project of projects) {
+      // Brief attachments can include unpaid work samples sent by the client.
+      for (const storageId of project.attachments ?? []) {
+        try {
+          await ctx.storage.delete(storageId);
+        } catch {
+          // Already removed.
+        }
+      }
+      const patch: Partial<Doc<"projectRequests">> = {};
+      if (project.attachments && project.attachments.length > 0) {
+        patch.attachments = [];
+      }
+      if (project.status === "open" || project.status === "in_progress") {
+        patch.status = "cancelled";
+      }
+      if (Object.keys(patch).length > 0) {
+        await ctx.db.patch(project._id, patch);
+      }
+    }
+
+    await deleteAuthRecords(ctx, userId);
 
     // Free the email address so the person can register again if they want.
-    await ctx.db.patch(args.userId, {
-      email: `deleted+${args.userId}@collegegig.in`,
+    await ctx.db.patch(userId, {
+      email: `deleted+${userId}@collegegig.in`,
       name: "Deleted User",
       image: undefined,
     });
 
     await ctx.db.insert("activityLogs", {
       action: "Account Deleted",
-      details: `Account ${args.userId} deleted and personal data anonymized.`,
-      userId: args.userId,
+      details: `Account ${userId} deleted: personal data anonymized, personal rows removed, sessions invalidated.`,
+      userId,
       timestamp: Date.now(),
     });
 
@@ -530,6 +948,7 @@ export const deleteAccount = action({
   args: {
     confirmation: v.string(),
     password: v.optional(v.string()),
+    confirmEmail: v.optional(v.string()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -555,6 +974,16 @@ export const deleteAccount = action({
         });
       } catch {
         throw new Error("Incorrect password.");
+      }
+    } else {
+      // Google-only accounts have no password, so prove identity by typing the
+      // account email as well as DELETE.
+      const email = await ctx.runQuery(internal.accounts.getUserEmail, { userId });
+      if (
+        !email ||
+        (args.confirmEmail ?? "").trim().toLowerCase() !== email.trim().toLowerCase()
+      ) {
+        throw new Error("Type your account email to confirm deletion.");
       }
     }
 

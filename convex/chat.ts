@@ -4,6 +4,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator } from "convex/server";
 import { enforceModeration } from "./moderation";
 import { enforceRateLimit } from "./rateLimiter";
+import { assertNotSuspended } from "./lib/accountStatus";
 import { Id } from "./_generated/dataModel";
 
 export const getOrCreateConversation = mutation({
@@ -23,6 +24,8 @@ export const getOrCreateConversation = mutation({
     if (userId !== args.clientId && userId !== args.freelancerId) {
       throw new Error("Unauthorized: you can only start conversations you are part of.");
     }
+
+    await assertNotSuspended(ctx, userId as Id<"users">);
 
     // RACE CONDITION FIX: Use deterministic participant IDs.
     // Sort both user IDs so the pair is always stored in the same order
@@ -109,6 +112,8 @@ export const sendMessage = mutation({
       throw new Error("Unauthorized: You are not part of this conversation");
     }
 
+    await assertNotSuspended(ctx, userId as Id<"users">);
+
     // Server-side message length validation
     if (args.text.trim().length === 0) {
       throw new Error("Message cannot be empty.");
@@ -160,14 +165,18 @@ export const sendMessage = mutation({
       userId === conversation.clientId
         ? conversation.freelancerId
         : conversation.clientId;
-    const lastNotice = await ctx.db
+    // Check recent rows rather than only the newest one: another notification
+    // type arriving between two messages must not defeat the throttle.
+    const recentNotices = await ctx.db
       .query("notifications")
       .withIndex("by_user", (q) => q.eq("userId", recipientId))
       .order("desc")
-      .first();
-    const alreadyNotifiedRecently =
-      lastNotice?.type === "new_message" &&
-      Date.now() - lastNotice._creationTime < 15 * 60 * 1000;
+      .take(10);
+    const alreadyNotifiedRecently = recentNotices.some(
+      (notice) =>
+        notice.type === "new_message" &&
+        Date.now() - notice._creationTime < 15 * 60 * 1000
+    );
 
     if (!alreadyNotifiedRecently) {
       await ctx.db.insert("notifications", {
@@ -175,6 +184,8 @@ export const sendMessage = mutation({
         type: "new_message",
         message: "You have a new message in your workspace.",
         isRead: false,
+        // Chat is a modal; this opens it from the notification bell.
+        link: "/dashboard?chat=1",
       });
     }
 

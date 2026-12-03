@@ -5,8 +5,11 @@ import { internal as internalApi } from "./_generated/api";
 import Razorpay from "razorpay";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import type * as adminHelpers from "./adminHelpers";
+import type * as email from "./email";
 import type * as payments from "./payments";
+import type * as profiles from "./profiles";
 import type { InternalReference } from "./lib/functionRefs";
+import { SUSPENDED_ACCOUNT_MESSAGE } from "./lib/accountStatus";
 
 declare const process: any;
 
@@ -14,7 +17,15 @@ const internal = internalApi as unknown as {
   adminHelpers: {
     checkIsAdminById: InternalReference<typeof adminHelpers.checkIsAdminById>;
   };
+  email: {
+    sendAdminAlert: InternalReference<typeof email.sendAdminAlert>;
+  };
+  profiles: {
+    getSuspensionState: InternalReference<typeof profiles.getSuspensionState>;
+  };
   payments: {
+    claimEscrowRefund: InternalReference<typeof payments.claimEscrowRefund>;
+    claimEscrowRelease: InternalReference<typeof payments.claimEscrowRelease>;
     createPaymentRecord: InternalReference<typeof payments.createPaymentRecord>;
     getFreelancerPayoutProfile: InternalReference<typeof payments.getFreelancerPayoutProfile>;
     getOrderAndFreelancer: InternalReference<typeof payments.getOrderAndFreelancer>;
@@ -22,10 +33,41 @@ const internal = internalApi as unknown as {
     getPaymentByOrderId: InternalReference<typeof payments.getPaymentByOrderId>;
     markAsRefunded: InternalReference<typeof payments.markAsRefunded>;
     markAsReleased: InternalReference<typeof payments.markAsReleased>;
+    revertEscrowClaim: InternalReference<typeof payments.revertEscrowClaim>;
     saveFreelancerAccountId: InternalReference<typeof payments.saveFreelancerAccountId>;
     saveFreelancerPayoutOnboarding: InternalReference<typeof payments.saveFreelancerPayoutOnboarding>;
+    setFreelancerPayoutStatus: InternalReference<typeof payments.setFreelancerPayoutStatus>;
   };
 };
+
+/**
+ * Emails every configured operator (ADMIN_EMAILS). Alert delivery must never
+ * break the payment flow that triggered it, so scheduling failures are logged
+ * rather than thrown.
+ */
+async function alertOps(
+  ctx: any,
+  subject: string,
+  summary: string,
+  details?: string
+): Promise<void> {
+  try {
+    await ctx.scheduler.runAfter(0, internal.email.sendAdminAlert, {
+      subject,
+      summary,
+      details,
+    });
+  } catch (error) {
+    console.error(`[ops alert] could not schedule "${subject}":`, error);
+  }
+}
+
+async function assertCallerNotSuspended(ctx: any, userId: any): Promise<void> {
+  const suspended = await ctx.runQuery(internal.profiles.getSuspensionState, {
+    userId,
+  });
+  if (suspended) throw new Error(SUSPENDED_ACCOUNT_MESSAGE);
+}
 
 const DEFAULT_ROUTE_BUSINESS_MODEL =
   "Freelance student services provided through the CollegeGig marketplace.";
@@ -47,15 +89,12 @@ function createRazorpayClient(): Razorpay {
  * Keep this function free of path-specific logic — route-specific audit
  * logging or transfer overrides must live in the caller, not here.
  */
-async function doReleaseEscrow(ctx: any, paymentId: string) {
+async function doReleaseEscrow(ctx: any, paymentId: any) {
   const payment = await ctx.runQuery(internal.payments.getPayment, {
     paymentId,
   });
 
   if (!payment) throw new Error("Payment not found");
-  if (payment.status !== "funded") {
-    throw new Error("Payment is not funded or has already been released");
-  }
 
   const { freelancerProfile, order } = await ctx.runQuery(internal.payments.getOrderAndFreelancer, {
     orderId: payment.orderId,
@@ -73,17 +112,71 @@ async function doReleaseEscrow(ctx: any, paymentId: string) {
     throw new Error("Freelancer payout is missing for this order");
   }
 
-  const razorpay = createRazorpayClient();
-
-  await razorpay.transfers.create({
-    account: freelancerProfile.razorpayAccountId,
-    amount: Math.round(order.freelancerPayout * 100),
-    currency: "INR",
-  });
-
-  await ctx.runMutation(internal.payments.markAsReleased, {
+  // Claim the release before touching Razorpay. Only one caller can move the
+  // payment out of `funded`, so a second completion path cannot pay twice.
+  const claim = await ctx.runMutation(internal.payments.claimEscrowRelease, {
     paymentId,
   });
+
+  if (!claim.claimed) {
+    if (claim.reason === "already_released") {
+      // The money already left; treat a duplicate completion as success.
+      return null;
+    }
+    if (claim.reason === "release_in_progress") {
+      await alertOps(
+        ctx,
+        "Escrow release already in progress",
+        `Payment ${paymentId} is already in the releasing state; a second release was blocked.`,
+        `Order ${order._id}. If the earlier Razorpay transfer completed but the payment row is still "releasing", reconcile it manually before retrying.`
+      );
+      throw new Error("This payout is already being processed. No second transfer was made.");
+    }
+    throw new Error(`Payment cannot be released (${claim.reason ?? "unknown reason"}).`);
+  }
+
+  const razorpay = createRazorpayClient();
+
+  let transferId: string | undefined;
+  try {
+    const transfer: any = await razorpay.transfers.create({
+      account: freelancerProfile.razorpayAccountId,
+      amount: Math.round(order.freelancerPayout * 100),
+      currency: "INR",
+    });
+    transferId = transfer?.id;
+  } catch (error: any) {
+    // Definite provider failure: no money moved, so the claim is released for
+    // a later retry and operators are told the payout failed.
+    await ctx.runMutation(internal.payments.revertEscrowClaim, {
+      paymentId,
+      from: "releasing",
+    });
+    await alertOps(
+      ctx,
+      "Escrow release failed",
+      `Razorpay transfer failed for order ${order._id} (payment ${paymentId}).`,
+      String(error?.error?.description ?? error?.message ?? error)
+    );
+    throw error;
+  }
+
+  try {
+    await ctx.runMutation(internal.payments.markAsReleased, {
+      paymentId,
+      razorpayTransferId: transferId,
+    });
+  } catch (error) {
+    // The transfer has already happened. Never revert the claim here: leaving
+    // the row in `releasing` blocks a second payout until a human reconciles.
+    await alertOps(
+      ctx,
+      "Escrow transferred but not recorded",
+      `Razorpay transfer ${transferId ?? "(no id returned)"} was created for payment ${paymentId} but the payment row could not be marked released.`,
+      String(error)
+    );
+    throw error;
+  }
 }
 
 export const createRazorpayOrder = action({
@@ -95,6 +188,8 @@ export const createRazorpayOrder = action({
     // arbitrary order IDs, causing orphaned payment records and Razorpay abuse.
     const callerId = await getAuthUserId(ctx);
     if (!callerId) throw new Error("Not authenticated");
+
+    await assertCallerNotSuspended(ctx, callerId);
 
     // 1. Get the order details to ensure correct price
     const { order, freelancerProfile } = await ctx.runQuery(internal.payments.getOrderAndFreelancer, {
@@ -172,6 +267,51 @@ export const releaseEscrow = action({
   },
 });
 
+/**
+ * Re-checks the freelancer's Razorpay Route account and stores the authoritative
+ * status, so a completed onboarding does not leave the UI stuck on "pending".
+ * The account is derived from the caller's own profile; there is no user id
+ * argument to spoof.
+ */
+export const refreshPayoutStatus = action({
+  args: {},
+  returns: v.object({ status: v.string(), isPayoutReady: v.boolean() }),
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Not authenticated");
+
+    await assertCallerNotSuspended(ctx, userId);
+
+    const { profile } = await ctx.runQuery(
+      internal.payments.getFreelancerPayoutProfile,
+      { userId }
+    );
+    if (!profile) throw new Error("Profile not found");
+    if (profile.userType !== "freelancer") {
+      throw new Error("Only freelancers have payout onboarding");
+    }
+    if (!profile.razorpayAccountId) {
+      throw new Error("Start payout onboarding before refreshing the status.");
+    }
+
+    const razorpay = createRazorpayClient();
+    const account: any = await razorpay.accounts.fetch(profile.razorpayAccountId);
+    const raw = String(account?.status ?? "").toLowerCase();
+    const status: "activated" | "failed" | "pending" = raw.includes("activat")
+      ? "activated"
+      : raw.includes("fail") || raw.includes("reject") || raw.includes("suspend")
+        ? "failed"
+        : "pending";
+
+    await ctx.runMutation(internal.payments.setFreelancerPayoutStatus, {
+      userId,
+      status,
+    });
+
+    return { status, isPayoutReady: status === "activated" };
+  },
+});
+
 export const saveBankDetailsAndStartRouteOnboarding = action({
   args: {
     accountHolderName: v.string(),
@@ -187,6 +327,8 @@ export const saveBankDetailsAndStartRouteOnboarding = action({
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Not authenticated");
+
+    await assertCallerNotSuspended(ctx, userId);
 
     const accountHolderName = args.accountHolderName.trim();
     const ifsc = args.ifsc.trim().toUpperCase();
@@ -354,6 +496,13 @@ export const saveBankDetailsAndStartRouteOnboarding = action({
         });
       }
 
+      await alertOps(
+        ctx,
+        "Payout onboarding failed",
+        `Razorpay Route onboarding failed for user ${userId}.`,
+        String(error?.error?.description ?? error?.message ?? error)
+      );
+
       console.error("Razorpay Route onboarding failed:", error);
       const description =
         error?.error?.description ||
@@ -412,25 +561,68 @@ export const refundPaymentForDispute = internalAction({
       orderId: args.orderId,
     });
     if (!payment) throw new Error("Payment not found for order");
-    if (payment.status !== "funded") {
-      throw new Error("Only funded payments can be refunded from a dispute");
-    }
     if (!payment.razorpayPaymentId) {
       throw new Error("Razorpay payment ID is missing; cannot issue refund");
     }
 
-    const razorpay = createRazorpayClient();
-    const refund: any = await razorpay.payments.refund(
-      payment.razorpayPaymentId,
-      {
-        amount: Math.round(payment.amount * 100),
-      } as any
-    );
-
-    await ctx.runMutation(internal.payments.markAsRefunded, {
+    // Same single-claim protocol as release: `funded -> refunding -> refunded`.
+    const claim = await ctx.runMutation(internal.payments.claimEscrowRefund, {
       paymentId: payment._id,
-      razorpayRefundId: refund?.id,
     });
+
+    if (!claim.claimed) {
+      if (claim.reason === "already_refunded") return null;
+      if (claim.reason === "refund_in_progress") {
+        await alertOps(
+          ctx,
+          "Refund already in progress",
+          `Payment ${payment._id} (order ${args.orderId}) is already being refunded; a duplicate refund was blocked.`
+        );
+        throw new Error("This refund is already being processed. No second refund was issued.");
+      }
+      throw new Error(`Payment cannot be refunded (${claim.reason ?? "unknown reason"}).`);
+    }
+
+    const razorpay = createRazorpayClient();
+
+    let refundId: string | undefined;
+    try {
+      const refund: any = await razorpay.payments.refund(
+        payment.razorpayPaymentId,
+        {
+          amount: Math.round(payment.amount * 100),
+        } as any
+      );
+      refundId = refund?.id;
+    } catch (error: any) {
+      await ctx.runMutation(internal.payments.revertEscrowClaim, {
+        paymentId: payment._id,
+        from: "refunding",
+      });
+      await alertOps(
+        ctx,
+        "Escrow refund failed",
+        `Razorpay refund failed for order ${args.orderId} (payment ${payment._id}).`,
+        String(error?.error?.description ?? error?.message ?? error)
+      );
+      throw error;
+    }
+
+    try {
+      await ctx.runMutation(internal.payments.markAsRefunded, {
+        paymentId: payment._id,
+        razorpayRefundId: refundId,
+      });
+    } catch (error) {
+      // Refund already issued: leave `refunding` in place so nothing retries it.
+      await alertOps(
+        ctx,
+        "Escrow refunded but not recorded",
+        `Razorpay refund ${refundId ?? "(no id returned)"} was created for payment ${payment._id} but the row could not be marked refunded.`,
+        String(error)
+      );
+      throw error;
+    }
 
     return null;
   },

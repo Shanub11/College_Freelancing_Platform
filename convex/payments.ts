@@ -314,6 +314,52 @@ export const saveFreelancerPayoutOnboarding = internalMutation({
   },
 });
 
+/**
+ * Authoritative status update used by the refresh action. Only server-fetched
+ * Razorpay status reaches this mutation; no client-supplied flag is accepted.
+ */
+export const setFreelancerPayoutStatus = internalMutation({
+  args: {
+    userId: v.id("users"),
+    status: v.union(
+      v.literal("not_started"),
+      v.literal("pending"),
+      v.literal("activated"),
+      v.literal("failed")
+    ),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const profile = await ctx.db
+      .query("profiles")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .unique();
+    if (!profile || profile.userType !== "freelancer") return null;
+
+    const isPayoutReady = args.status === "activated";
+    if (
+      profile.payoutOnboardingStatus === args.status &&
+      profile.isPayoutReady === isPayoutReady
+    ) {
+      return null;
+    }
+
+    await ctx.db.patch(profile._id, {
+      isPayoutReady,
+      payoutOnboardingStatus: args.status,
+    });
+
+    await ctx.db.insert("activityLogs", {
+      action: "Payout Status Refreshed",
+      details: `Razorpay payout status re-checked: ${args.status}`,
+      userId: args.userId,
+      timestamp: Date.now(),
+      relatedId: profile._id,
+    });
+    return null;
+  },
+});
+
 export const markFreelancerPayoutReady = internalMutation({
   args: { razorpayAccountId: v.string() },
   returns: v.null(),
@@ -366,11 +412,134 @@ export const getPaymentByOrderId = internalQuery({
   },
 });
 
-export const markAsReleased = internalMutation({
+/**
+ * ESCROW RELEASE: single-claim state machine.
+ *
+ * `funded -> releasing -> released`. The claim is one mutation, so two
+ * concurrent completion paths (client click + auto-complete timer, or two
+ * admins resolving the same order) cannot both run a Razorpay transfer: the
+ * loser sees `releasing` and does not call Razorpay. A failed transfer calls
+ * `revertEscrowClaim` so the release can be retried; a crash after the
+ * transfer leaves the row in `releasing`, which *blocks* a second payout and
+ * needs a human to reconcile — the safe direction for money.
+ *
+ * The refund path uses the same protocol with `refunding`.
+ */
+export const claimEscrowRelease = internalMutation({
   args: { paymentId: v.id("payments") },
+  returns: v.object({ claimed: v.boolean(), reason: v.optional(v.string()) }),
+  handler: async (ctx, args) => {
+    const payment = await ctx.db.get(args.paymentId);
+    if (!payment) return { claimed: false, reason: "not_found" };
+    if (payment.status === "released") {
+      return { claimed: false, reason: "already_released" };
+    }
+    if (payment.status === "releasing") {
+      return { claimed: false, reason: "release_in_progress" };
+    }
+    if (payment.status !== "funded") {
+      return { claimed: false, reason: `not_funded:${payment.status}` };
+    }
+
+    await ctx.db.patch(args.paymentId, { status: "releasing" });
+    return { claimed: true };
+  },
+});
+
+export const claimEscrowRefund = internalMutation({
+  args: { paymentId: v.id("payments") },
+  returns: v.object({ claimed: v.boolean(), reason: v.optional(v.string()) }),
+  handler: async (ctx, args) => {
+    const payment = await ctx.db.get(args.paymentId);
+    if (!payment) return { claimed: false, reason: "not_found" };
+    if (payment.status === "refunded") {
+      return { claimed: false, reason: "already_refunded" };
+    }
+    if (payment.status === "refunding") {
+      return { claimed: false, reason: "refund_in_progress" };
+    }
+    if (payment.status !== "funded") {
+      return { claimed: false, reason: `not_funded:${payment.status}` };
+    }
+
+    await ctx.db.patch(args.paymentId, { status: "refunding" });
+    return { claimed: true };
+  },
+});
+
+/**
+ * Releases a claim after a definite provider failure (so a retry is possible).
+ * Only the matching in-flight state is reverted, so a successful settle is
+ * never undone by a late error handler.
+ */
+export const revertEscrowClaim = internalMutation({
+  args: {
+    paymentId: v.id("payments"),
+    from: v.union(v.literal("releasing"), v.literal("refunding")),
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
-    await ctx.db.patch(args.paymentId, { status: "released" });
+    const payment = await ctx.db.get(args.paymentId);
+    if (payment && payment.status === args.from) {
+      await ctx.db.patch(args.paymentId, { status: "funded" });
+    }
+    return null;
+  },
+});
+
+export const markAsReleased = internalMutation({
+  args: {
+    paymentId: v.id("payments"),
+    razorpayTransferId: v.optional(v.string()),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const payment = await ctx.db.get(args.paymentId);
+    if (!payment) throw new Error("Payment not found");
+    // Idempotent: a duplicate settle must not rewrite a refunded payment.
+    if (payment.status === "released") return null;
+    if (payment.status !== "releasing" && payment.status !== "funded") {
+      throw new Error(
+        `Cannot mark payment as released from status "${payment.status}".`
+      );
+    }
+    await ctx.db.patch(args.paymentId, {
+      status: "released",
+      razorpayTransferId: args.razorpayTransferId ?? payment.razorpayTransferId,
+    });
+
+    // Payment-state notification lives here, not in each caller, so every path
+    // (client release button, normal completion, auto-complete, dispute and
+    // admin resolution) produces exactly one row for the freelancer and none
+    // for the client who triggered it. The idempotent early return above stops
+    // a duplicate settle from adding a second row.
+    const order = await ctx.db.get(payment.orderId);
+    if (order) {
+      await ctx.db.insert("notifications", {
+        userId: order.freelancerId,
+        type: "funds_released",
+        message: `Payment for "${order.title}" has been released to your payout account.`,
+        isRead: false,
+        link: "/dashboard?tab=earnings",
+      });
+
+      const freelancer = await ctx.db.get(order.freelancerId);
+      if (freelancer?.email) {
+        const freelancerProfile = await ctx.db
+          .query("profiles")
+          .withIndex("by_user", (q) => q.eq("userId", order.freelancerId))
+          .unique();
+        await ctx.scheduler.runAfter(0, internal.email.sendPaymentReleasedEmail, {
+          toEmail: freelancer.email,
+          toName: freelancerProfile
+            ? `${freelancerProfile.firstName} ${freelancerProfile.lastName}`
+            : freelancer.email,
+          orderTitle: order.title,
+          amount: payment.amount,
+        });
+      }
+    }
+
     return null;
   },
 });
@@ -382,10 +551,35 @@ export const markAsRefunded = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
+    const payment = await ctx.db.get(args.paymentId);
+    if (!payment) throw new Error("Payment not found");
+    if (payment.status === "refunded") return null;
+    if (payment.status !== "refunding" && payment.status !== "funded") {
+      throw new Error(
+        `Cannot mark payment as refunded from status "${payment.status}".`
+      );
+    }
     await ctx.db.patch(args.paymentId, {
       status: "refunded",
       razorpayRefundId: args.razorpayRefundId,
     });
+
+    // The refund recipient (the client) is the only person told about the
+    // money movement. Only the amount and order title are included — never
+    // bank details, PAN or other KYC data.
+    const order = await ctx.db.get(payment.orderId);
+    if (order) {
+      await ctx.db.insert("notifications", {
+        userId: order.clientId,
+        type: "refund_processed",
+        message: `₹${payment.amount.toLocaleString(
+          "en-IN"
+        )} for "${order.title}" has been refunded to your original payment method.`,
+        isRead: false,
+        link: "/dashboard?tab=orders",
+      });
+    }
+
     return null;
   },
 });

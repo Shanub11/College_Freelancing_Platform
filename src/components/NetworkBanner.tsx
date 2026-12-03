@@ -51,7 +51,7 @@ export function NetworkBanner() {
   if (showReconnected) {
     return (
       <div
-        className="fixed top-0 left-0 right-0 z-[200] flex items-center justify-center gap-2 bg-green-600 text-white text-sm font-medium py-2 px-4 shadow-lg"
+        className="fixed inset-x-0 top-0 z-[200] flex items-center justify-center gap-2 bg-ink-900 px-4 py-1.5 text-[0.8125rem] font-medium text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900"
         role="status"
         aria-live="polite"
       >
@@ -66,7 +66,7 @@ export function NetworkBanner() {
   // Show offline banner
   return (
     <div
-      className="fixed top-0 left-0 right-0 z-[200] flex items-center justify-center gap-2 bg-red-600 text-white text-sm font-medium py-2 px-4 shadow-lg"
+      className="fixed inset-x-0 top-0 z-[200] flex items-center justify-center gap-2 bg-[var(--danger-bg)] px-4 py-1.5 text-[0.8125rem] font-medium text-[var(--danger-fg)]"
       role="alert"
       aria-live="assertive"
     >

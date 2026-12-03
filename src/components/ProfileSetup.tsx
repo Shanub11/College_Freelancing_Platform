@@ -81,14 +81,14 @@ export function ProfileSetup() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-dark-bg md:flex transition-colors">
+    <div className="min-h-screen bg-[#F7F5EF] dark:bg-dark-bg md:flex transition-colors">
       <div className="hidden md:flex md:w-1/2 min-h-screen bg-ink-900 flex-col items-center justify-center p-12 relative overflow-hidden">
         <div className="absolute inset-0 grain opacity-40" />
         <div className="relative z-10 text-center">
-          <div className="w-16 h-16 bg-white/10 backdrop-blur-md rounded-xl border border-white/20 flex items-center justify-center mx-auto mb-6 shadow-lg">
-            <span className="text-white font-bold text-2xl">CG</span>
+          <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-md border border-white/15 bg-white/5">
+            <span className="font-display text-lg text-white">CG</span>
           </div>
-          <h2 className="text-3xl font-bold text-white mb-4">India's Student Freelancing Platform</h2>
+          <h2 className="mb-4 font-display text-[2rem] leading-tight text-white">India's student freelancing platform</h2>
           <div className="mt-8 space-y-4 text-left">
             {[
               "Get verified as a college student",
@@ -104,41 +104,41 @@ export function ProfileSetup() {
             ))}
           </div>
         </div>
-        <p className="absolute bottom-12 text-sm text-primary-100 font-medium z-10">Escrow-protected payments · Verified college students</p>
+        <p className="absolute bottom-12 z-10 text-[0.75rem] text-ink-400">Escrow-protected payments · Verified college students</p>
       </div>
 
-      <div className="w-full md:w-1/2 min-h-screen bg-gray-50 dark:bg-dark-bg flex items-center justify-center p-4 md:p-8">
+      <div className="w-full md:w-1/2 min-h-screen bg-[#F7F5EF] dark:bg-dark-bg flex items-center justify-center p-4 md:p-8">
         <div className="w-full max-w-md">
           <div className="card p-6 md:p-8 relative">
             <div className="flex items-center gap-3 mb-8 justify-center">
               <div className="flex items-center gap-2">
-                <div className={`w-8 h-8 rounded-full text-sm font-bold flex items-center justify-center shadow-md transition-colors ${step >= 1 ? "bg-primary-600 text-white" : "bg-gray-100 dark:bg-dark-surface-2 text-gray-400 dark:text-gray-500"}`}>1</div>
-                <div className={`h-1 w-12 rounded-full transition-colors ${step >= 2 ? "bg-primary-600" : "bg-gray-200 dark:bg-dark-surface-2"}`}></div>
-                <div className={`w-8 h-8 rounded-full text-sm font-bold flex items-center justify-center shadow-sm transition-colors ${step === 2 ? "bg-primary-600 text-white" : "bg-gray-100 dark:bg-dark-surface-2 text-gray-400 dark:text-gray-500"}`}>2</div>
+                <div className={`flex h-7 w-7 items-center justify-center rounded-full text-[0.75rem] font-semibold transition-colors ${step >= 1 ? "bg-ink-900 text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900" : "border border-ink-200 bg-ink-100 text-ink-400 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-400"}`}>1</div>
+                <div className={`h-0.5 w-10 rounded-full transition-colors ${step >= 2 ? "bg-ink-900 dark:bg-ink-100" : "bg-ink-200 dark:bg-dark-border"}`}></div>
+                <div className={`flex h-7 w-7 items-center justify-center rounded-full text-[0.75rem] font-semibold transition-colors ${step === 2 ? "bg-ink-900 text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900" : "border border-ink-200 bg-ink-100 text-ink-400 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-400"}`}>2</div>
               </div>
             </div>
 
             <div className="text-center mb-8">
-              <div className="md:hidden w-16 h-16 bg-primary-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
-                <span className="text-white font-bold text-2xl">CG</span>
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-md bg-ink-900 md:hidden dark:bg-ink-50">
+                <span className="font-display text-lg text-white">CG</span>
               </div>
               
-              <h1 className="font-display text-[2.25rem] leading-[1.08] text-gray-900 dark:text-white">Welcome to CollegeGig</h1>
-              <p className="text-gray-500 dark:text-gray-400 mt-2 font-medium">Let's set up your profile</p>
+              <h1 className="font-display text-[2rem] leading-[1.08] text-ink-900 dark:text-ink-50">Welcome to CollegeGig</h1>
+              <p className="page-subtitle mt-2">Let's set up your profile</p>
             </div>
 
             {step === 1 && (
               <div className="space-y-6 animate-fade-in">
-                <h2 className="text-lg font-bold text-center text-gray-800 dark:text-gray-200">Select your account type</h2>
+                <h2 className="section-title text-center">Select your account type</h2>
                 
                 <div className="space-y-4">
                   <button
                     type="button"
                     onClick={() => setUserType("freelancer")}
-                    className={`w-full p-5 border-2 rounded-2xl text-left group transition-all duration-300 relative overflow-hidden ${
+                    className={`group relative w-full overflow-hidden rounded-md border p-4 text-left transition-colors ${
                       userType === "freelancer"
-                        ? "border-primary-500 bg-primary-50/50 dark:bg-primary-950/10 shadow-sm"
-                        : "border-gray-200 dark:border-dark-border hover:border-gray-300 dark:hover:border-gray-700 hover:bg-gray-50/50 dark:hover:bg-dark-surface/40"
+                        ? "border-ink-900 bg-ink-50 dark:border-ink-100 dark:bg-dark-surface-2"
+                        : "border-ink-200 hover:border-ink-300 hover:bg-ink-50/60 dark:border-dark-border dark:hover:border-line-strong dark:hover:bg-dark-surface-2/60"
                     }`}
                   >
                     <div className="flex items-start space-x-4">
@@ -149,14 +149,14 @@ export function ProfileSetup() {
                         </svg>
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h3 className="font-bold text-gray-900 dark:text-white text-base">Offer My Services</h3>
-                        <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">I am a college student looking to find gig work and build my portfolio.</p>
-                        <span className="inline-flex items-center gap-1 text-[11px] text-green-700 dark:text-green-400 font-bold mt-3 bg-green-50 dark:bg-green-950/30 border border-green-100 dark:border-green-900/30 px-2.5 py-0.5 rounded-full">
-                          ✓ Most Popular
+                        <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">Offer my services</h3>
+                        <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-500 dark:text-ink-400">I am a college student looking to find gig work and build my portfolio.</p>
+                        <span className="chip chip-success mt-3">
+                          ✓ Most popular
                         </span>
                       </div>
                       {userType === "freelancer" && (
-                        <div className="w-5 h-5 bg-primary-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow-sm">✓</div>
+                        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-ink-900 text-[0.625rem] font-bold text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900">✓</div>
                       )}
                     </div>
                   </button>
@@ -164,10 +164,10 @@ export function ProfileSetup() {
                   <button
                     type="button"
                     onClick={() => setUserType("client")}
-                    className={`w-full p-5 border-2 rounded-2xl text-left group transition-all duration-300 relative overflow-hidden ${
+                    className={`group relative w-full overflow-hidden rounded-md border p-4 text-left transition-colors ${
                       userType === "client"
-                        ? "border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/10 shadow-sm"
-                        : "border-gray-200 dark:border-dark-border hover:border-gray-300 dark:hover:border-gray-700 hover:bg-gray-50/50 dark:hover:bg-dark-surface/40"
+                        ? "border-ink-900 bg-ink-50 dark:border-ink-100 dark:bg-dark-surface-2"
+                        : "border-ink-200 hover:border-ink-300 hover:bg-ink-50/60 dark:border-dark-border dark:hover:border-line-strong dark:hover:bg-dark-surface-2/60"
                     }`}
                   >
                     <div className="flex items-start space-x-4">
@@ -182,11 +182,11 @@ export function ProfileSetup() {
                         </svg>
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h3 className="font-bold text-gray-900 dark:text-white text-base">Hire Students</h3>
-                        <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">I want to hire talented, verified university students for freelance tasks.</p>
+                        <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">Hire students</h3>
+                        <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-500 dark:text-ink-400">I want to hire talented, verified university students for freelance tasks.</p>
                       </div>
                       {userType === "client" && (
-                        <div className="w-5 h-5 bg-emerald-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow-sm">✓</div>
+                        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-ink-900 text-[0.625rem] font-bold text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900">✓</div>
                       )}
                     </div>
                   </button>
@@ -196,7 +196,7 @@ export function ProfileSetup() {
                   type="button"
                   disabled={!userType}
                   onClick={() => setStep(2)}
-                  className="w-full btn-primary !py-3.5 mt-6 font-semibold active:scale-[0.99] transition-transform disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                  className="btn-primary mt-6 w-full"
                 >
                   Continue to Details
                 </button>
@@ -210,22 +210,22 @@ export function ProfileSetup() {
                     <button
                       type="button"
                       onClick={() => setStep(1)}
-                      className="p-2 -ml-2 text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-2 flex items-center justify-center"
+                      className="btn-icon btn-icon-sm -ml-1.5"
                       aria-label="Go back"
                     >
                       <ArrowLeft className="w-5 h-5" />
                     </button>
-                    <h2 className="text-xl font-bold flex-1 text-center text-gray-900 dark:text-white mr-6">
+                    <h2 className="section-title mr-6 flex-1 text-center">
                       {userType === "freelancer" ? "Student Profile" : "Client Profile"}
                     </h2>
                   </div>
 
                   {userType === "freelancer" ? (
-                    <div className="inline-flex items-center gap-2 badge-primary !px-4 !py-2 mb-6 font-medium">
+                    <div className="chip mb-6">
                       <GraduationCap className="w-4 h-4" /> Setting up as Student Freelancer
                     </div>
                   ) : (
-                    <div className="inline-flex items-center gap-2 badge !bg-emerald-50 dark:!bg-emerald-900/30 !text-emerald-700 dark:!text-emerald-400 !border-emerald-200 dark:!border-emerald-800 !px-4 !py-2 mb-6 font-medium">
+                    <div className="chip mb-6">
                       <Briefcase className="w-4 h-4" /> Setting up as Client
                     </div>
                   )}
@@ -233,7 +233,7 @@ export function ProfileSetup() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="field-label mb-1.5">
                       First Name *
                     </label>
                     <input
@@ -245,7 +245,7 @@ export function ProfileSetup() {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="field-label mb-1.5">
                       Last Name *
                     </label>
                     <input
@@ -259,7 +259,7 @@ export function ProfileSetup() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="field-label mb-1.5">
                     Bio
                   </label>
                   <textarea
@@ -274,7 +274,7 @@ export function ProfileSetup() {
                 {userType === "client" && (
                   <>
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                      <label className="field-label mb-1.5">
                         I am a... (Identity) *
                       </label>
                       <select
@@ -294,8 +294,8 @@ export function ProfileSetup() {
                     </div>
                     
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                        Company / Brand Name <span className="text-gray-500 font-normal">(Optional)</span>
+                      <label className="field-label mb-1.5">
+                        Company / Brand Name <span className="font-normal text-ink-500 dark:text-ink-400">(Optional)</span>
                       </label>
                       <input
                         type="text"
@@ -311,16 +311,12 @@ export function ProfileSetup() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className={`w-full py-3.5 mt-8 flex items-center justify-center gap-2.5 rounded-xl font-semibold transition-all ${
-                    isSubmitting
-                      ? "bg-primary-700 dark:bg-primary-800 text-white cursor-wait opacity-100"
-                      : "btn-primary active:scale-[0.99]"
-                  }`}
+                  className="btn-primary mt-8 w-full"
                 >
                   {isSubmitting ? (
                     <>
-                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Creating Profile...</span>
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                      <span>Creating profile…</span>
                     </>
                   ) : (
                     <>
@@ -334,7 +330,7 @@ export function ProfileSetup() {
             )}
           </div>
 
-          <p className="text-center text-sm text-gray-500 mt-4">
+          <p className="mt-4 text-center text-[0.8125rem] text-ink-500 dark:text-ink-400">
             Wrong account?
             <span className="inline-block ml-1">
               <SignOutButton />

@@ -134,7 +134,7 @@ which triggers the OTP path) and check Brevo → **Transactional → Logs** for 
 
 | Area | Where |
 | --- | --- |
-| Auth (password, Google, reset) | `convex/auth.ts`, `convex/password.ts`, `src/SignInForm.tsx`, `src/components/ForgotPassword.tsx` |
+| Auth (password, Google, reset link) | `convex/auth.ts`, `convex/password.ts`, `convex/lib/resetToken*.ts`, `src/SignInForm.tsx`, `src/components/ForgotPassword.tsx`, `src/components/ResetPassword.tsx` |
 | Account settings (email, password, delete, data export) | `convex/accounts.ts`, `convex/dataExport.ts`, `src/components/AccountSettings.tsx` |
 | Profiles, verification, payouts | `convex/profiles.ts`, `convex/verification.ts`, `src/components/ConnectRazorpay.tsx` |
 | Gigs / projects / proposals / orders | `convex/gigs.ts`, `convex/projectRequests.ts`, `convex/projects.ts`, `convex/proposals.ts` |

@@ -18,6 +18,8 @@ const TermsOfServicePage = lazy(() => import("./components/TermsOfService").then
 const PrivacyPolicyPage = lazy(() => import("./components/PrivacyPolicy").then(m => ({ default: m.PrivacyPolicy })));
 const PublicProfilePage = lazy(() => import("./components/PublicProfilePage").then(m => ({ default: m.PublicProfilePage })));
 const ForgotPasswordPage = lazy(() => import("./components/ForgotPassword").then(m => ({ default: m.ForgotPassword })));
+const ResetPasswordPage = lazy(() => import("./components/ResetPassword").then(m => ({ default: m.ResetPassword })));
+const VerifyEmailPage = lazy(() => import("./components/VerifyEmail").then(m => ({ default: m.VerifyEmail })));
 const RefundPolicyPage = lazy(() => import("./components/RefundPolicy").then(m => ({ default: m.RefundPolicy })));
 const NotFoundPage = lazy(() => import("./components/NotFound").then(m => ({ default: m.NotFound })));
 
@@ -27,7 +29,7 @@ function BrandedLoader() {
       <div className="w-10 h-10 bg-ink-900 dark:bg-ink-50 rounded flex items-center justify-center animate-pulse-soft">
         <span className="text-[#F7F5EF] dark:text-ink-900 font-display text-base pt-0.5">CG</span>
       </div>
-      <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-400">Loading</p>
+      <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-500 dark:text-ink-400">Loading</p>
     </div>
   );
 }
@@ -54,7 +56,7 @@ function PublicContactPage() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-[#F7F5EF] dark:bg-dark-bg py-5 border-t border-ink-200 dark:border-dark-border text-center text-xs text-ink-400">
+      <footer className="bg-[#F7F5EF] dark:bg-dark-bg py-5 border-t border-ink-200 dark:border-dark-border text-center text-xs text-ink-500 dark:text-ink-400">
         &copy; {new Date().getFullYear()} CollegeGig. All rights reserved.
       </footer>
     </div>
@@ -72,7 +74,7 @@ function AuthenticatedApp({ initialTab }: { initialTab?: string }) {
   }
 
   if (isAdmin) {
-    return <AdminDashboard />;
+    return <AdminDashboard profile={profile} />;
   }
 
   if (!profile) {
@@ -102,6 +104,8 @@ export default function App() {
                 <Route path="/privacy" element={<PrivacyPolicyPage />} />
                 <Route path="/help" element={<Navigate to="/contact" replace />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
+                <Route path="/verify-email" element={<VerifyEmailPage />} />
                 <Route path="/refunds" element={<RefundPolicyPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
@@ -120,6 +124,8 @@ export default function App() {
                 <Route path="/privacy" element={<PrivacyPolicyPage />} />
                 <Route path="/refunds" element={<RefundPolicyPage />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
+                <Route path="/verify-email" element={<VerifyEmailPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>

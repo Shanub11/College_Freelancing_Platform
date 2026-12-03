@@ -37,9 +37,9 @@ export default function OrdersPage() {
   };
 
   return (
-    <div className="bg-white dark:bg-dark-surface shadow-sm rounded-lg p-6">
+    <div className="card p-5 sm:p-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white">Orders &amp; escrow</h3>
+        <h3 className="section-title">Orders &amp; escrow</h3>
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value as any)}
@@ -60,9 +60,9 @@ export default function OrdersPage() {
       </div>
 
       {orders === undefined ? (
-        <p className="text-gray-500 dark:text-gray-400 text-sm">Loading orders…</p>
+        <p className="text-[0.8125rem] text-ink-500 dark:text-ink-400">Loading orders…</p>
       ) : orders.length === 0 ? (
-        <p className="text-gray-500 dark:text-gray-400 text-sm">No orders for this filter.</p>
+        <p className="text-[0.8125rem] text-ink-500 dark:text-ink-400">No orders for this filter.</p>
       ) : (
         <div className="space-y-3">
           {orders.map((order) => {
@@ -74,44 +74,44 @@ export default function OrdersPage() {
             return (
               <div
                 key={order._id}
-                className="border border-gray-200 dark:border-dark-border rounded-lg p-4"
+                className="rounded-md border border-ink-200 p-4 dark:border-dark-border"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-semibold text-gray-900 dark:text-white">{order.title}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                    <p className="text-[0.875rem] font-semibold text-ink-900 dark:text-ink-50">{order.title}</p>
+                    <p className="mt-0.5 text-[0.75rem] text-ink-500 dark:text-ink-400">
                       ₹{order.price.toLocaleString("en-IN")} · fee ₹
                       {(order.platformFee ?? 0).toLocaleString("en-IN")} · payout ₹
                       {(order.freelancerPayout ?? 0).toLocaleString("en-IN")}
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    <p className="mt-1 text-[0.75rem] text-ink-500 dark:text-ink-400">
                       Client: {order.clientEmail || "—"} · Freelancer:{" "}
                       {order.freelancerEmail || "—"}
                     </p>
                   </div>
                   <div className="text-right">
-                    <span className="inline-block text-xs font-semibold px-2.5 py-1 rounded-full bg-gray-100 dark:bg-dark-surface-2 text-gray-700 dark:text-gray-300">
+                    <span className="badge-neutral">
                       {order.status}
                     </span>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    <p className="mt-1 text-[0.75rem] text-ink-500 dark:text-ink-400">
                       Escrow: {order.paymentStatus || "no payment"}
                     </p>
                   </div>
                 </div>
 
                 {settleable && (
-                  <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-gray-100 dark:border-dark-border">
+                  <div className="mt-3 flex flex-wrap gap-2 border-t border-ink-200/70 pt-3 dark:border-dark-border/70">
                     <button
                       disabled={busy === order._id}
                       onClick={() => settle(order._id, "refund")}
-                      className="text-xs font-medium px-3 py-1.5 rounded-lg bg-yellow-50 text-yellow-800 hover:bg-yellow-100 disabled:opacity-50"
+                      className="btn-secondary btn-sm text-[var(--warning-fg)]"
                     >
                       Refund client
                     </button>
                     <button
                       disabled={busy === order._id}
                       onClick={() => settle(order._id, "release")}
-                      className="text-xs font-medium px-3 py-1.5 rounded-lg bg-green-50 text-green-700 hover:bg-green-100 disabled:opacity-50"
+                      className="btn-secondary btn-sm text-[var(--success-fg)]"
                     >
                       Release to freelancer
                     </button>

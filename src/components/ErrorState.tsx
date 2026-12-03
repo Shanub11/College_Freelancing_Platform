@@ -13,17 +13,14 @@ export default function ErrorState({
 }: ErrorStateProps) {
   return (
     <div className="py-16 text-center flex flex-col items-center justify-center animate-fade-in">
-      <div className="w-16 h-16 bg-red-50 dark:bg-red-900/20 rounded-2xl flex items-center justify-center mb-4">
-        <AlertTriangle className="w-8 h-8 text-red-500" />
+      <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--danger-bg)] text-[var(--danger-fg)]">
+        <AlertTriangle className="h-5 w-5" strokeWidth={1.75} />
       </div>
-      <h3 className="text-lg font-bold text-gray-900 dark:text-white">{title}</h3>
-      <p className="text-gray-500 dark:text-gray-400 mt-2 text-sm max-w-xs">{message}</p>
+      <h3 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">{title}</h3>
+      <p className="mt-1.5 max-w-xs text-[0.875rem] text-ink-500 dark:text-ink-400">{message}</p>
       {onRetry && (
-        <button
-          onClick={onRetry}
-          className="btn-primary !bg-red-600 hover:!bg-red-700 mt-6 text-sm"
-        >
-          Try Again
+        <button onClick={onRetry} className="btn-secondary mt-6">
+          Try again
         </button>
       )}
     </div>

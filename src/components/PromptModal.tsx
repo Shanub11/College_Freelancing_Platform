@@ -44,40 +44,36 @@ export default function PromptModal({
 
   return (
     <div className="modal-overlay" onClick={onCancel} role="dialog" aria-modal="true" aria-labelledby="prompt-modal-title">
-      <div className="modal-content w-full max-w-md p-6 relative" onClick={(e) => e.stopPropagation()}>
-        <h2 id="prompt-modal-title" className="text-lg font-bold text-gray-900 dark:text-white">{title}</h2>
-        <p className="text-gray-600 dark:text-gray-400 mt-2 text-sm">{message}</p>
-        
-        <div className="mt-4">
-          <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{inputLabel}</label>
-          <textarea
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            placeholder={inputPlaceholder}
-            required={required}
-            className="input-field min-h-[100px] resize-y mt-2"
-            rows={3}
-          />
+      <div className="modal-content max-w-md" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-body">
+          <h2 id="prompt-modal-title" className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">{title}</h2>
+          <p className="mt-1.5 text-[0.875rem] leading-relaxed text-ink-600 dark:text-ink-300">{message}</p>
+
+          <div className="mt-4">
+            <label className="field-label" htmlFor="prompt-modal-input">{inputLabel}</label>
+            <textarea
+              id="prompt-modal-input"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              placeholder={inputPlaceholder}
+              required={required}
+              className="input-field min-h-[100px] resize-y"
+              rows={3}
+            />
+          </div>
         </div>
 
-        <div className="mt-6 flex gap-3">
-          <button 
-            onClick={onCancel} 
-            disabled={isLoading} 
-            className="btn-secondary flex-1 !py-2.5 text-sm disabled:opacity-50"
-          >
+        <div className="modal-footer">
+          <button onClick={onCancel} disabled={isLoading} className="btn-secondary">
             {cancelLabel}
           </button>
-          <button 
-            onClick={handleConfirm} 
-            disabled={isLoading || (required && !inputValue.trim())} 
-            className="btn-primary flex-1 !py-2.5 text-sm flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50"
+          <button
+            onClick={handleConfirm}
+            disabled={isLoading || (required && !inputValue.trim())}
+            className="btn-primary gap-2"
           >
             {isLoading && (
-              <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
             )}
             {confirmLabel}
           </button>

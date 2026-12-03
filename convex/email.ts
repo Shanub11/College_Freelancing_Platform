@@ -113,6 +113,56 @@ function baseTemplate(title: string, bodyHtml: string, ctaUrl?: string, ctaLabel
 
 // ─── Exported Email Actions ────────────────────────────────────────────────
 
+/**
+ * Operational alert to the founder/ops inboxes listed in ADMIN_EMAILS.
+ *
+ * Admin queues are pull-only: a dispute, a failed payout or an escrow that is
+ * stuck mid-transfer is invisible until someone logs in. This pushes the same
+ * event by email. Falls back to the support inbox when ADMIN_EMAILS is unset so
+ * a misconfigured deployment still gets the alert.
+ */
+export const sendAdminAlert = internalAction({
+  args: {
+    subject: v.string(),
+    summary: v.string(),
+    details: v.optional(v.string()),
+  },
+  returns: v.null(),
+  handler: async (_ctx, args) => {
+    const recipients = (process.env.ADMIN_EMAILS || "support@collegegig.in")
+      .split(",")
+      .map((entry: string) => entry.trim())
+      .filter(Boolean);
+
+    const body = `
+      <p>${escapeHtml(args.summary)}</p>
+      ${
+        args.details
+          ? `<pre style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px;white-space:pre-wrap;font-size:13px;color:#374151;">${escapeHtml(
+              args.details
+            )}</pre>`
+          : ""
+      }
+      <p style="font-size:13px;color:#6b7280;">Sent automatically by CollegeGig operations monitoring.</p>
+    `;
+
+    for (const toEmail of recipients) {
+      try {
+        await sendBrevoEmail(
+          toEmail,
+          "CollegeGig Ops",
+          `[CollegeGig Ops] ${args.subject}`,
+          baseTemplate("Operations alert", body, `${APP_URL}/admin`, "Open Admin")
+        );
+      } catch (error) {
+        console.error(`[Brevo] Failed to send ops alert to ${toEmail}:`, error);
+      }
+    }
+
+    return null;
+  },
+});
+
 export const sendNewProposalEmail = internalAction({
   args: {
     toEmail: v.string(),
@@ -559,6 +609,116 @@ export const sendVerificationDecisionEmail = internalAction({
   },
 });
 
+export const sendEmailVerificationEmail = internalAction({
+  args: {
+    toEmail: v.string(),
+    toName: v.string(),
+    verifyUrl: v.string(),
+    expiresInHours: v.number(),
+  },
+  returns: v.null(),
+  handler: async (_ctx, args) => {
+    await sendBrevoEmail(
+      args.toEmail,
+      args.toName,
+      "Verify your CollegeGig email",
+      baseTemplate(
+        "Verify your email",
+        `<p>Hi ${escapeHtml(args.toName)},</p>
+         <p>Confirm this address for your CollegeGig account so we can send you
+            order updates and keep your account secure.</p>
+         <p>Click the button below to verify your email. This link expires in
+            ${args.expiresInHours} hours and can be used only once.</p>
+         <p style="font-size:13px;color:#6b7280;word-break:break-all;">
+           If the button does not work, copy this address into your browser:<br>
+           ${escapeHtml(args.verifyUrl)}
+         </p>
+         <p style="font-size:13px;color:#6b7280;">
+           If you did not create a CollegeGig account, you can ignore this email.
+         </p>`,
+        args.verifyUrl,
+        "Verify email address"
+      )
+    );
+    return null;
+  },
+});
+
+export const sendPasswordResetEmail = internalAction({
+  args: {
+    toEmail: v.string(),
+    toName: v.string(),
+    resetUrl: v.string(),
+    expiresInMinutes: v.number(),
+  },
+  returns: v.null(),
+  handler: async (_ctx, args) => {
+    await sendBrevoEmail(
+      args.toEmail,
+      args.toName,
+      "Reset your CollegeGig password",
+      baseTemplate(
+        "Reset your password",
+        `<p>Hi ${escapeHtml(args.toName)},</p>
+         <p>We received a request to reset the password for your CollegeGig account.</p>
+         <p>Click the button below to choose a new password. This link
+            expires in ${args.expiresInMinutes} minutes and can be used only once.</p>
+         <p style="font-size:13px;color:#6b7280;word-break:break-all;">
+           If the button does not work, copy this address into your browser:<br>
+           ${escapeHtml(args.resetUrl)}
+         </p>
+         <p style="font-size:13px;color:#6b7280;">
+           If you did not request a reset, you can safely ignore this email — your password will not change.
+         </p>`,
+        args.resetUrl,
+        "Choose a new password"
+      )
+    );
+    return null;
+  },
+});
+
+export const sendPasswordChangedEmail = internalAction({
+  args: {
+    toEmail: v.string(),
+    toName: v.string(),
+    method: v.union(v.literal("reset"), v.literal("change")),
+    changedAt: v.number(),
+  },
+  returns: v.null(),
+  handler: async (_ctx, args) => {
+    const when = new Date(args.changedAt).toUTCString();
+    const how =
+      args.method === "reset"
+        ? "reset using an emailed reset link"
+        : "changed from your account settings";
+
+    await sendBrevoEmail(
+      args.toEmail,
+      args.toName,
+      "Your CollegeGig password was changed",
+      baseTemplate(
+        "Your password was changed",
+        `<p>Hi ${escapeHtml(args.toName)},</p>
+         <p>The password for your CollegeGig account was <strong>${how}</strong>
+            on ${escapeHtml(when)}. All other signed-in devices were signed out.</p>
+         <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:16px;margin:16px 0;">
+           <p style="margin:0;color:#7f1d1d;font-weight:600;">If this wasn't you</p>
+           <p style="margin:8px 0 0 0;color:#991b1b;font-size:14px;">
+             Contact us immediately at
+             <a href="mailto:support@collegegig.in" style="color:#991b1b;">support@collegegig.in</a>
+             so we can secure your account and review recent activity.
+           </p>
+         </div>
+         <p>If you made this change, you can ignore this email.</p>`,
+        `${APP_URL}/forgot-password`,
+        "Reset your password"
+      )
+    );
+    return null;
+  },
+});
+
 export const sendEmailChangedEmail = internalAction({
   args: { toEmail: v.string(), newEmail: v.string() },
   returns: v.null(),
@@ -573,6 +733,28 @@ export const sendEmailChangedEmail = internalAction({
             <strong>${escapeHtml(args.newEmail)}</strong>.</p>
          <p>If you did not make this change, reply to this email immediately or contact
             support@collegegig.in so we can secure your account.</p>`,
+        `${APP_URL}/dashboard?tab=settings`,
+        "Review account settings"
+      )
+    );
+    return null;
+  },
+});
+
+export const sendEmailAddedEmail = internalAction({
+  args: { toEmail: v.string(), previousEmail: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (_ctx, args) => {
+    await sendBrevoEmail(
+      args.toEmail,
+      "CollegeGig user",
+      "This email is now on a CollegeGig account",
+      baseTemplate(
+        "Email added to a CollegeGig account",
+        `<p>This address (<strong>${escapeHtml(args.toEmail)}</strong>) was just added
+            as the login email for a CollegeGig account${args.previousEmail ? `, replacing ${escapeHtml(args.previousEmail)}` : ""}.</p>
+         <p>If you did not make this change, reply to this email immediately or contact
+            support@collegegig.in so we can secure the account.</p>`,
         `${APP_URL}/dashboard?tab=settings`,
         "Review account settings"
       )

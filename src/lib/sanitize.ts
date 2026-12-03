@@ -17,19 +17,18 @@ export function sanitizeHTML(html: string | null | undefined): string {
 }
 
 /**
- * Sanitizes plain text content by escaping HTML entities.
- * Use this for fields that should not contain any HTML (e.g., project descriptions, simple text fields).
- * @param text - The text content to sanitize
- * @returns Sanitized text string
+ * Normalizes plain text content for fields that should not contain any HTML
+ * (e.g. project descriptions, chat messages, simple text fields).
+ *
+ * The result is always rendered as a React text child, which escapes markup on
+ * its own, so the text is returned verbatim — escaping entities here made
+ * apostrophes and quotes show up as `&#39;` / `&quot;` in the UI.
+ * @param text - The text content to normalize
+ * @returns The text, safe to render as a React child
  */
 export function sanitizeText(text: string | null | undefined): string {
   if (!text) return '';
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  return text.replace(/\u0000/g, '');
 }
 
 /**

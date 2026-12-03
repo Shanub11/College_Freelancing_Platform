@@ -4,6 +4,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { enforceRateLimit } from "./rateLimiter";
+import { assertNotSuspended } from "./lib/accountStatus";
 
 export const submitReview = mutation({
   args: {
@@ -16,6 +17,8 @@ export const submitReview = mutation({
     const authUserId = await getAuthUserId(ctx);
     if (!authUserId) throw new Error("Unauthorized");
     const userId = authUserId as Id<"users">;
+
+    await assertNotSuspended(ctx, userId);
 
     await enforceRateLimit(
       ctx,
@@ -119,14 +122,29 @@ export const submitReview = mutation({
       });
     }
 
-    // Notify the person being reviewed. Sent only once both sides have reviewed,
-    // so the double-blind rule (each side writes before seeing the other) holds.
+    // Reveal notifications only once both sides have reviewed, so the
+    // double-blind rule (each side writes before seeing the other) holds.
+    // Each party learns about the review they received; nobody is notified
+    // about their own submission. The earlier reviewer is `otherReview`'s
+    // author, and the current submitter receives that earlier review now.
     if (otherReview) {
       await ctx.db.insert("notifications", {
         userId: revieweeId,
         type: "review_received",
         message: `You received a ${args.rating}/5 review from the ${
           isClient ? "client" : "freelancer"
+        } on "${order.title}".`,
+        isRead: false,
+        link: "/dashboard?tab=profile",
+      });
+
+      // The submitter just received the earlier review as well.
+      const otherReviewerIsClient = otherReview.reviewerId === order.clientId;
+      await ctx.db.insert("notifications", {
+        userId: userId,
+        type: "review_received",
+        message: `You received a ${otherReview.rating}/5 review from the ${
+          otherReviewerIsClient ? "client" : "freelancer"
         } on "${order.title}".`,
         isRead: false,
         link: "/dashboard?tab=profile",

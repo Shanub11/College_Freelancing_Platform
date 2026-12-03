@@ -70,7 +70,7 @@ function ThemeToggle() {
   return (
     <button
       onClick={toggleTheme}
-      className="p-2 rounded text-ink-500 hover:text-ink-900 hover:bg-ink-100 dark:hover:bg-dark-surface-2 dark:hover:text-white transition-colors"
+      className="btn-icon"
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
     >
       {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -138,7 +138,7 @@ export function LandingPage() {
               <ArrowUpRight className="h-3.5 w-3.5" />
             </a>
             <button
-              className="md:hidden h-10 w-10 inline-flex flex-col items-center justify-center gap-1.5 rounded text-ink-600 hover:bg-ink-100 dark:hover:bg-dark-surface-2"
+              className="btn-icon md:hidden"
               onClick={() => setMobileMenuOpen((o) => !o)}
               aria-label="Toggle menu"
               aria-expanded={mobileMenuOpen}
@@ -189,11 +189,11 @@ export function LandingPage() {
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <a href="#start" className="btn-primary !px-6 !py-3">
+              <a href="#start" className="btn-primary btn-lg px-5">
                 Hire a student
-                <ArrowUpRight className="h-4 w-4" />
+                <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} />
               </a>
-              <a href="#process" className="btn-secondary !px-6 !py-3">
+              <a href="#process" className="btn-secondary btn-lg px-5">
                 How it works
               </a>
             </div>
@@ -218,7 +218,7 @@ export function LandingPage() {
             <div className="rounded-lg border border-ink-200 dark:border-dark-border bg-white dark:bg-dark-surface p-6 sm:p-7 shadow-card">
               <div className="flex items-baseline justify-between gap-4">
                 <h2 className="font-display text-2xl text-ink-900 dark:text-white">Create your account</h2>
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400">
                   Free
                 </span>
               </div>
@@ -234,10 +234,10 @@ export function LandingPage() {
                 observable instead of abstract. */}
             <div className="mt-8 rounded border border-ink-200 dark:border-dark-border bg-white dark:bg-dark-surface overflow-hidden">
               <div className="flex items-center justify-between border-b border-ink-200 dark:border-dark-border px-4 py-2.5">
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400">
                   Order example
                 </span>
-                <span className="font-mono text-[10px] text-ink-500">CG-1042</span>
+                <span className="font-mono text-[10px] text-ink-500 dark:text-ink-400">CG-1042</span>
               </div>
               <div className="px-4 py-3 space-y-2 text-[13px]">
                 <div className="flex justify-between">
@@ -250,7 +250,7 @@ export function LandingPage() {
                 </div>
                 <div className="flex justify-between border-t border-dashed border-ink-200 dark:border-dark-border pt-2">
                   <span className="text-ink-500 dark:text-ink-400">Released on approval</span>
-                  <span className="font-mono text-accent">pending</span>
+                  <span className="font-mono text-accent dark:text-[var(--color-accent)]">pending</span>
                 </div>
               </div>
             </div>
@@ -268,7 +268,7 @@ export function LandingPage() {
             ["Support", "Tickets tied to the order"],
           ].map(([label, value]) => (
             <div key={label} className="border-l border-ink-200 dark:border-dark-border pl-4">
-              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">{label}</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400">{label}</p>
               <p className="mt-1.5 text-sm text-ink-700 dark:text-ink-200">{value}</p>
             </div>
           ))}
@@ -316,13 +316,13 @@ export function LandingPage() {
 
           <div className="mt-12 grid gap-12 lg:grid-cols-2 lg:gap-20">
             <div>
-              <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-400 pb-3 border-b border-ink-200 dark:border-dark-border">
+              <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400 pb-3 border-b border-ink-200 dark:border-dark-border">
                 For clients
               </h3>
               <ol className="mt-2">
                 {CLIENT_STEPS.map((step, i) => (
                   <li key={step.title} className="flex gap-5 py-5 border-b border-ink-100 dark:border-dark-border last:border-0">
-                    <span className="font-mono text-xs text-ink-400 pt-1">0{i + 1}</span>
+                    <span className="font-mono text-xs text-ink-500 dark:text-ink-400 pt-1">0{i + 1}</span>
                     <div>
                       <h4 className="text-[0.95rem] font-medium text-ink-900 dark:text-white">{step.title}</h4>
                       <p className="mt-1 text-sm leading-relaxed text-ink-500 dark:text-ink-400">{step.detail}</p>
@@ -333,13 +333,13 @@ export function LandingPage() {
             </div>
 
             <div>
-              <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-400 pb-3 border-b border-ink-200 dark:border-dark-border">
+              <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400 pb-3 border-b border-ink-200 dark:border-dark-border">
                 For students
               </h3>
               <ol className="mt-2">
                 {STUDENT_STEPS.map((step, i) => (
                   <li key={step.title} className="flex gap-5 py-5 border-b border-ink-100 dark:border-dark-border last:border-0">
-                    <span className="font-mono text-xs text-ink-400 pt-1">0{i + 1}</span>
+                    <span className="font-mono text-xs text-ink-500 dark:text-ink-400 pt-1">0{i + 1}</span>
                     <div>
                       <h4 className="text-[0.95rem] font-medium text-ink-900 dark:text-white">{step.title}</h4>
                       <p className="mt-1 text-sm leading-relaxed text-ink-500 dark:text-ink-400">{step.detail}</p>
@@ -365,7 +365,7 @@ export function LandingPage() {
               have not seen. Escrow removes both risks from the first message.
             </p>
             <div className="mt-7 rounded border border-ink-200 dark:border-dark-border bg-white dark:bg-dark-surface p-4">
-              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">Settlement</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400">Settlement</p>
               <p className="mt-1.5 text-sm text-ink-700 dark:text-ink-200">
                 Razorpay Route · UPI, cards and netbanking · platform fee and GST shown before payment.
               </p>
@@ -380,7 +380,7 @@ export function LandingPage() {
               ["04", "Funds release", "Payout goes to the student's bank account. Refunds follow the same ledger."],
             ].map(([n, title, detail]) => (
               <li key={n} className="bg-[#F7F5EF] dark:bg-dark-surface p-6">
-                <span className="font-mono text-[11px] text-accent">{n}</span>
+                <span className="font-mono text-[11px] text-accent dark:text-[var(--color-accent)]">{n}</span>
                 <h3 className="mt-3 text-[0.95rem] font-medium text-ink-900 dark:text-white">{title}</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-ink-500 dark:text-ink-400">{detail}</p>
               </li>
@@ -409,7 +409,7 @@ export function LandingPage() {
               <details key={item.q} className="group py-4">
                 <summary className="flex cursor-pointer list-none items-start justify-between gap-6 text-[0.95rem] font-medium text-ink-900 dark:text-white">
                   {item.q}
-                  <span className="mt-1 font-mono text-ink-400 transition-transform group-open:rotate-45">+</span>
+                  <span className="mt-1 font-mono text-ink-500 dark:text-ink-400 transition-transform group-open:rotate-45">+</span>
                 </summary>
                 <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-ink-500 dark:text-ink-400">{item.a}</p>
               </details>
@@ -422,7 +422,7 @@ export function LandingPage() {
       <section className="bg-ink-900 dark:bg-black text-[#F7F5EF]">
         <div className="section-container grid gap-8 py-16 md:grid-cols-[1.4fr_0.6fr] md:items-end lg:py-20">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-400">Start today</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#F7F5EF]/70 dark:text-ink-400">Start today</p>
             <h2 className="mt-4 display-lg max-w-2xl text-[#F7F5EF]">
               A verified student can start on your brief this week.
             </h2>
@@ -479,7 +479,7 @@ export function LandingPage() {
             },
           ].map((col) => (
             <div key={col.title}>
-              <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">{col.title}</h3>
+              <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400">{col.title}</h3>
               <ul className="mt-3 space-y-2 text-sm">
                 {col.links.map(([label, href]) => (
                   <li key={label}>
@@ -494,7 +494,7 @@ export function LandingPage() {
         </div>
 
         <div className="border-t border-ink-200 dark:border-dark-border">
-          <div className="section-container flex flex-col gap-2 py-5 text-xs text-ink-400 sm:flex-row sm:items-center sm:justify-between">
+          <div className="section-container flex flex-col gap-2 py-5 text-xs text-ink-500 dark:text-ink-400 sm:flex-row sm:items-center sm:justify-between">
             <p>© {new Date().getFullYear()} CollegeGig. All rights reserved.</p>
             <p className="font-mono uppercase tracking-[0.14em]">Made in India</p>
           </div>

@@ -29,10 +29,26 @@ export function DirectHireModal({ gig, onClose }: DirectHireModalProps) {
     deliveryTime: gig.deliveryTime,
   });
   const [isLoading, setIsLoading] = useState(false);
+  const [errors, setErrors] = useState<{
+    title?: string;
+    description?: string;
+    price?: string;
+    deliveryTime?: string;
+  }>({});
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (formData.price < 5) return toast.error("Minimum order price is Rs 5");
+
+    const nextErrors: typeof errors = {};
+    if (!formData.title.trim()) nextErrors.title = "Give this order a title.";
+    if (!formData.description.trim())
+      nextErrors.description = "Describe what you need from the freelancer.";
+    if (!Number.isFinite(formData.price) || formData.price < 5)
+      nextErrors.price = "Enter an amount of at least Rs 5.";
+    if (!Number.isFinite(formData.deliveryTime) || formData.deliveryTime < 1)
+      nextErrors.deliveryTime = "Delivery must be at least 1 day.";
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
 
     setIsLoading(true);
     try {
@@ -84,37 +100,115 @@ export function DirectHireModal({ gig, onClose }: DirectHireModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-dark-surface border border-transparent rounded-lg shadow-xl w-full max-w-lg p-6 relative max-h-[90vh] overflow-y-auto">
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-500 dark:text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:text-gray-300">x</button>
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">Hire for: {gig.title}</h2>
-        <form onSubmit={handleSubmit} className="space-y-4">
+    <div className="modal-overlay">
+      <div className="modal-content max-w-lg p-6">
+        <button onClick={onClose} aria-label="Close" className="btn-icon btn-icon-sm absolute right-4 top-4">×</button>
+        <h2 className="mb-4 pr-10 text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">Hire for: {gig.title}</h2>
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Order Title</label>
-            <input required type="text" value={formData.title} onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent transition-colors" />
+            <label className="field-label mb-1" htmlFor="direct-hire-title">
+              Order Title
+            </label>
+            <input
+              id="direct-hire-title"
+              required
+              type="text"
+              value={formData.title}
+              aria-invalid={Boolean(errors.title)}
+              aria-describedby={errors.title ? "direct-hire-title-error" : undefined}
+              onChange={(e) => {
+                setFormData((prev) => ({ ...prev, title: e.target.value }));
+                if (errors.title) setErrors((prev) => ({ ...prev, title: undefined }));
+              }}
+              className="input-field"
+            />
+            {errors.title && (
+              <p id="direct-hire-title-error" role="alert" className="hint mt-1 text-[var(--danger-fg)]">
+                {errors.title}
+              </p>
+            )}
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Requirements & Instructions</label>
-            <textarea required rows={4} value={formData.description} onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent transition-colors" />
+            <label className="field-label mb-1" htmlFor="direct-hire-description">
+              Requirements &amp; Instructions
+            </label>
+            <textarea
+              id="direct-hire-description"
+              required
+              rows={4}
+              value={formData.description}
+              aria-invalid={Boolean(errors.description)}
+              aria-describedby={errors.description ? "direct-hire-description-error" : undefined}
+              onChange={(e) => {
+                setFormData((prev) => ({ ...prev, description: e.target.value }));
+                if (errors.description) setErrors((prev) => ({ ...prev, description: undefined }));
+              }}
+              className="input-field"
+            />
+            {errors.description && (
+              <p id="direct-hire-description-error" role="alert" className="hint mt-1 text-[var(--danger-fg)]">
+                {errors.description}
+              </p>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Price (Rs)</label>
-              <input required type="number" min="5" value={formData.price} onChange={(e) => setFormData(prev => ({ ...prev, price: parseInt(e.target.value) || 0 }))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent transition-colors" />
+              <label className="field-label mb-1" htmlFor="direct-hire-price">
+                Price (Rs)
+              </label>
+              <input
+                id="direct-hire-price"
+                required
+                type="number"
+                min="5"
+                value={formData.price}
+                aria-invalid={Boolean(errors.price)}
+                aria-describedby={errors.price ? "direct-hire-price-error" : undefined}
+                onChange={(e) => {
+                  setFormData((prev) => ({ ...prev, price: parseInt(e.target.value) || 0 }));
+                  if (errors.price) setErrors((prev) => ({ ...prev, price: undefined }));
+                }}
+                className="input-field"
+              />
+              {errors.price && (
+                <p id="direct-hire-price-error" role="alert" className="hint mt-1 text-[var(--danger-fg)]">
+                  {errors.price}
+                </p>
+              )}
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Delivery (Days)</label>
-              <input required type="number" min="1" value={formData.deliveryTime} onChange={(e) => setFormData(prev => ({ ...prev, deliveryTime: parseInt(e.target.value) || 1 }))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent transition-colors" />
+              <label className="field-label mb-1" htmlFor="direct-hire-delivery">
+                Delivery (Days)
+              </label>
+              <input
+                id="direct-hire-delivery"
+                required
+                type="number"
+                min="1"
+                value={formData.deliveryTime}
+                aria-invalid={Boolean(errors.deliveryTime)}
+                aria-describedby={errors.deliveryTime ? "direct-hire-delivery-error" : undefined}
+                onChange={(e) => {
+                  setFormData((prev) => ({ ...prev, deliveryTime: parseInt(e.target.value) || 0 }));
+                  if (errors.deliveryTime) setErrors((prev) => ({ ...prev, deliveryTime: undefined }));
+                }}
+                className="input-field"
+              />
+              {errors.deliveryTime && (
+                <p id="direct-hire-delivery-error" role="alert" className="hint mt-1 text-[var(--danger-fg)]">
+                  {errors.deliveryTime}
+                </p>
+              )}
             </div>
           </div>
-          <div className="bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-900/30 p-4 rounded-lg text-sm flex gap-3">
-            <span className="text-xl" aria-hidden="true">[lock]</span>
+          <div className="alert-neutral gap-3 p-4 text-[0.8125rem]">
+            <span className="text-base leading-none" aria-hidden="true">🔒</span>
             <div>
-              <p className="font-semibold text-ink-500 mb-1">Secure Escrow Payment</p>
-              <p className="text-ink-500">Your Rs {formData.price} payment will be held securely in escrow and released to the freelancer only after you approve the delivered work.</p>
+              <p className="mb-1 font-semibold">Secure escrow payment</p>
+              <p className="opacity-90">Your Rs {formData.price} payment will be held securely in escrow and released to the freelancer only after you approve the delivered work.</p>
             </div>
           </div>
-          <button type="submit" disabled={isLoading} className="w-full bg-green-600 text-white font-bold py-3 rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors shadow-sm">
+          <button type="submit" disabled={isLoading} className="btn-primary w-full">
             {isLoading ? "Processing..." : `Pay Rs ${formData.price.toLocaleString("en-IN")} & Start Order`}
           </button>
           <PaymentMethodBadges />

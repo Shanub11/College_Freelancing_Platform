@@ -4,6 +4,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator } from "convex/server";
 import { enforceModeration, enforceModerationOnFields } from "./moderation";
 import { enforceRateLimit } from "./rateLimiter";
+import { assertNotSuspended } from "./lib/accountStatus";
 import { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 
@@ -121,6 +122,8 @@ export const createProposal = mutation({
     if (!freelancerId) {
       throw new ConvexError("You must be logged in to submit a proposal.");
     }
+
+    await assertNotSuspended(ctx, freelancerId as Id<"users">);
 
     const freelancerProfile = await ctx.db
       .query("profiles")

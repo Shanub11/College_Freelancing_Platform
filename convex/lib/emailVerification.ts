@@ -6,14 +6,17 @@ type Ctx = QueryCtx | MutationCtx;
 /**
  * True when the login email can be trusted.
  *
- *  - the OTP flow marked the profile verified, or
- *  - the account signs in through an OAuth provider (Google has already
- *    verified the address), or
- *  - Convex Auth recorded an email verification on the user document.
+ * Verified when:
+ *  - the profile is explicitly verified (verification link or email OTP), or
+ *  - Convex Auth recorded a verification on the user document, or
+ *  - the account signs in through Google/OAuth, which verified the address.
  *
- * Used by the first-transaction gates in `projects.ts`; without the OAuth case
- * every Google sign-up would be told to verify an address Google already
- * verified.
+ * Accounts created before link verification existed have never had a row in
+ * `emailVerificationTokens`; they are treated as verified so the rollout does
+ * not lock out existing users — even if an older flow left
+ * `profile.emailVerified` as false. Any account that has a verification row
+ * (a new password sign-up) must complete verification, even if its link has
+ * expired; the row is the durable marker that the account entered the flow.
  */
 export async function isEmailVerified(
   ctx: Ctx,
@@ -29,5 +32,11 @@ export async function isEmailVerified(
   if (accounts.some((account) => account.provider !== "password")) return true;
 
   const user = await ctx.db.get(userId);
-  return user?.emailVerificationTime !== undefined;
+  if (user?.emailVerificationTime !== undefined) return true;
+
+  const token = await ctx.db
+    .query("emailVerificationTokens")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .first();
+  return token === null;
 }

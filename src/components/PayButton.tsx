@@ -76,7 +76,7 @@ export function PayButton({
             { duration: 6000 }
           );
         },
-        theme: { color: "#4F46E5" },
+        theme: { color: "#B4441C" },
       };
       const rzp = new window.Razorpay(options);
       rzp.on("payment.failed", function () {
@@ -97,8 +97,8 @@ export function PayButton({
   return (
     <div className="flex flex-col items-start gap-2">
       {/* Security banner */}
-      <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 bg-green-50 dark:bg-green-900/20 border border-green-100 dark:border-green-800 rounded-lg px-3 py-2 w-full">
-        <svg className="w-4 h-4 text-green-600 dark:text-green-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <div className="flex w-full items-center gap-2 rounded-md border border-ink-200 bg-ink-50 px-3 py-2 text-[0.75rem] leading-snug text-ink-600 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-300">
+        <svg className="h-4 w-4 flex-shrink-0 text-[var(--success-fg)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
         </svg>
         <span>Secured with <strong>escrow protection</strong> — funds released only when you approve</span>
@@ -107,10 +107,7 @@ export function PayButton({
       <button
         onClick={handlePay}
         disabled={isDisabled}
-        className="bg-ink-900 text-[#F7F5EF] px-6 py-3 rounded text-sm font-medium hover:bg-ink-800
-                   hover:from-emerald-700 hover:to-green-700 shadow-md hover:shadow-lg
-                   transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed 
-                   w-full active:scale-[0.98] flex items-center justify-center gap-2"
+        className="btn-primary btn-lg w-full gap-2"
         id="pay-button"
         aria-label={`Pay ${amount} rupees`}
       >

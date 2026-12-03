@@ -334,15 +334,19 @@ export const verifyClientEmail = mutation({
     // Consume the OTP record immediately — single-use.
     await ctx.db.delete(record._id);
 
-    // Mark the profile as email-verified.
+    // Mark the account as email-verified. Admins (and anyone who has not
+    // created a marketplace profile yet) have no profile row, so record the
+    // verification on the user document instead of failing the action.
     const profile = await ctx.db
       .query("profiles")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .unique();
 
-    if (!profile) throw new Error("Profile not found.");
-
-    await ctx.db.patch(profile._id, { emailVerified: true });
+    if (profile) {
+      await ctx.db.patch(profile._id, { emailVerified: true });
+    } else {
+      await ctx.db.patch(userId, { emailVerificationTime: Date.now() });
+    }
     return true;
   },
 });

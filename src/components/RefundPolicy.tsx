@@ -17,18 +17,18 @@ export function RefundPolicy() {
         <link rel="canonical" href="https://www.collegegig.in/refunds" />
       </Helmet>
 
-      <div className="max-w-3xl mx-auto bg-white dark:bg-dark-surface rounded-2xl shadow-sm border border-gray-100 dark:border-dark-border p-8">
-        <Link to="/" className="text-sm text-primary-600 hover:underline">← Back to CollegeGig</Link>
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mt-4">
+      <div className="card mx-auto max-w-3xl p-7 md:p-10">
+        <Link to="/" className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 transition-colors hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100">← Back to CollegeGig</Link>
+        <h1 className="page-title mt-3">
           Refund &amp; Cancellation Policy
         </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
+        <p className="page-subtitle mt-2">
           Last updated: 25 November 2026
         </p>
 
-        <div className="mt-8 space-y-7 text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+        <div className="mt-8 space-y-7 text-[0.875rem] leading-relaxed text-ink-600 dark:text-ink-300">
           <section>
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-2">1. Escrow model</h2>
+            <h2 className="section-title mb-2">1. Escrow model</h2>
             <p>
               When a client accepts a proposal or hires a freelancer, the payment is collected
               upfront and held in escrow through our payment partner (Razorpay). The freelancer
@@ -38,7 +38,7 @@ export function RefundPolicy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-2">2. Refunds</h2>
+            <h2 className="section-title mb-2">2. Refunds</h2>
             <ul className="list-disc pl-5 space-y-1.5">
               <li>
                 <strong>Before work starts:</strong> if an order is cancelled while escrow is
@@ -62,7 +62,7 @@ export function RefundPolicy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-2">3. Refund timelines</h2>
+            <h2 className="section-title mb-2">3. Refund timelines</h2>
             <p>
               Approved refunds are initiated within 1–2 business days and are credited to the
               original payment method. Banks and card networks typically take 5–7 working days
@@ -72,7 +72,7 @@ export function RefundPolicy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-2">4. Non-refundable cases</h2>
+            <h2 className="section-title mb-2">4. Non-refundable cases</h2>
             <ul className="list-disc pl-5 space-y-1.5">
               <li>Work already approved and released from escrow.</li>
               <li>
@@ -83,7 +83,7 @@ export function RefundPolicy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-2">5. Cancellations</h2>
+            <h2 className="section-title mb-2">5. Cancellations</h2>
             <p>
               Either party may ask support to cancel an order before work is delivered. Clients
               can self-cancel explicitly late orders. Cancelling an order under dispute requires
@@ -92,10 +92,10 @@ export function RefundPolicy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-2">6. Contact</h2>
+            <h2 className="section-title mb-2">6. Contact</h2>
             <p>
               For any refund question, email{" "}
-              <a href="mailto:support@collegegig.in" className="text-primary-600 hover:underline">
+              <a href="mailto:support@collegegig.in" className="text-primary-600 hover:underline dark:text-primary-400">
                 support@collegegig.in
               </a>{" "}
               with your order ID, or open a support ticket from your dashboard. We reply within
@@ -105,10 +105,10 @@ export function RefundPolicy() {
         </div>
 
         <div className="border-t border-gray-200 dark:border-dark-border pt-6 mt-8 flex flex-col sm:flex-row gap-4">
-          <Link to="/terms" className="text-primary-600 hover:underline text-sm font-medium">
+          <Link to="/terms" className="text-primary-600 hover:underline text-sm font-medium dark:text-primary-400">
             Terms of Service →
           </Link>
-          <Link to="/privacy" className="text-primary-600 hover:underline text-sm font-medium">
+          <Link to="/privacy" className="text-primary-600 hover:underline text-sm font-medium dark:text-primary-400">
             Privacy Policy →
           </Link>
         </div>

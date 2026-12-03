@@ -73,14 +73,14 @@ export function ConnectRazorpay({ userId: _userId, onSuccess }: ConnectRazorpayP
             required
             className="w-full px-3 py-2 border border-gray-300 dark:border-dark-border rounded-lg text-sm bg-white dark:bg-dark-surface text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
           />
-          {hint && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{hint}</p>}
+          {hint && <p className="mt-1 text-xs text-gray-500 dark:text-ink-400">{hint}</p>}
         </div>
       ))}
 
       <button
         type="submit"
         disabled={isLoading}
-        className="w-full bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-medium px-4 py-2.5 rounded-lg transition-colors"
+        className="btn-primary w-full"
       >
         {isLoading ? "Submitting…" : "Connect Payout Account"}
       </button>

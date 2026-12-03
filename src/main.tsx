@@ -69,7 +69,7 @@ createRoot(document.getElementById("root")!).render(
         <Sentry.ErrorBoundary fallback={
           <div className="min-h-screen flex flex-col items-center justify-center text-center p-4 bg-white dark:bg-dark-bg">
             <h2 className="text-2xl font-bold text-red-600 mb-2">Oops! Something went wrong.</h2>
-            <p className="text-gray-600 dark:text-gray-400">Our engineering team has been notified and is looking into it.</p>
+            <p className="text-gray-600 dark:text-ink-400">Our engineering team has been notified and is looking into it.</p>
           </div>
         }>
           <App />

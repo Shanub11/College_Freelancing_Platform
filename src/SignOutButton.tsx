@@ -1,8 +1,14 @@
 "use client";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useConvexAuth } from "convex/react";
+import { LogOut } from "lucide-react";
 
-export function SignOutButton() {
+type SignOutButtonProps = {
+  /** "menu" sits inside the account dropdown; "button" is for a page header. */
+  variant?: "menu" | "button";
+};
+
+export function SignOutButton({ variant = "menu" }: SignOutButtonProps) {
   const { isAuthenticated } = useConvexAuth();
   const { signOut } = useAuthActions();
 
@@ -12,9 +18,11 @@ export function SignOutButton() {
 
   return (
     <button
-      className="bg-ink-700 text-white px-6 py-2 rounded-lg font-semibold hover:bg-ink-900 transition-colors"
+      type="button"
       onClick={() => void signOut()}
+      className={variant === "button" ? "btn-secondary btn-sm" : "menu-item-danger"}
     >
+      <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
       Sign out
     </button>
   );

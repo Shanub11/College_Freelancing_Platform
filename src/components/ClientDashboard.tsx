@@ -153,16 +153,16 @@ export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport 
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">
-            {activeTab === "projects" && "My Projects"}
-            {activeTab === "orders" && "My Orders"}
-            {activeTab === "post-project" && "Post a Project"}
-            {activeTab === "browse-services" && "Browse Services"}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="page-title">
+            {activeTab === "projects" && "My projects"}
+            {activeTab === "orders" && "My orders"}
+            {activeTab === "post-project" && "Post a project"}
+            {activeTab === "browse-services" && "Browse services"}
             {activeTab !== "projects" && activeTab !== "post-project" && activeTab !== "orders" && activeTab !== "browse-services" && "Dashboard"}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500">
+          <p className="page-subtitle">
             {activeTab === "projects" && "Manage your posted project requests"}
             {activeTab === "orders" && "Track your ongoing and completed projects"}
             {activeTab === "post-project" && "Describe your project and receive proposals from talented students"}
@@ -176,19 +176,19 @@ export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport 
           <div className="relative">
             
             {showNotifications && (
-              <div className="absolute right-0 top-12 w-80 bg-white dark:bg-dark-surface rounded-lg shadow-xl border border-gray-200 dark:border-dark-border z-50 overflow-hidden">
-                <div className="p-3 border-b border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-surface-2 flex justify-between items-center">
-                  <h3 className="font-bold text-gray-800 dark:text-gray-200">Notifications</h3>
-                  <button onClick={() => setShowNotifications(false)} className="text-gray-500 dark:text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:text-gray-300">✕</button>
+              <div className="menu-panel w-80">
+                <div className="menu-header flex items-center justify-between">
+                  <h3 className="text-[0.8125rem] font-semibold text-ink-900 dark:text-ink-50">Notifications</h3>
+                  <button onClick={() => setShowNotifications(false)} className="btn-icon btn-icon-sm -mr-1.5" aria-label="Close notifications">✕</button>
                 </div>
                 <div className="max-h-96 overflow-y-auto">
                   {notifications.length === 0 ? (
-                    <div className="p-4 text-center text-gray-500 dark:text-gray-400 dark:text-gray-500">No notifications</div>
+                    <div className="px-4 py-8 text-center text-[0.8125rem] text-ink-500 dark:text-ink-400">No notifications</div>
                   ) : (
                     notifications.map((n: any) => (
-                      <div key={n._id} className={`p-4 border-b border-gray-100 dark:border-dark-border hover:bg-gray-50 dark:bg-dark-surface-2 cursor-pointer transition-colors ${!n.isRead ? 'bg-ink-100 dark:bg-dark-surface-2' : ''}`} onClick={() => { if (!n.isRead) markAsRead({ notificationId: n._id }); }}>
-                        <p className="text-sm text-gray-800 dark:text-gray-200">{n.message}</p>
-                        <span className="text-xs text-gray-500 dark:text-gray-400 dark:text-gray-500 mt-1 block">{new Date(n._creationTime).toLocaleDateString()}</span>
+                      <div key={n._id} className={`cursor-pointer border-b border-ink-200/70 px-4 py-3 transition-colors last:border-b-0 hover:bg-ink-50 dark:border-dark-border dark:hover:bg-dark-surface-2 ${!n.isRead ? 'bg-ink-50 dark:bg-dark-surface-2' : ''}`} onClick={() => { if (!n.isRead) markAsRead({ notificationId: n._id }); }}>
+                        <p className="text-[0.8125rem] leading-snug text-ink-700 dark:text-ink-200">{n.message}</p>
+                        <span className="mt-1 block font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">{new Date(n._creationTime).toLocaleDateString()}</span>
                       </div>
                     ))
                   )}
@@ -217,8 +217,7 @@ export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport 
               <div className="flex justify-center mt-6">
                 <button
                   onClick={() => loadMoreOrders(20)}
-                  className="bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-700 dark:text-gray-300 px-6 py-2 
-                             rounded-lg font-medium hover:bg-gray-50 dark:bg-dark-surface-2 transition-colors"
+                  className="btn-secondary"
                 >
                   Load More Orders
                 </button>
@@ -252,38 +251,43 @@ export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport 
 
       {/* Profile Photo Modal */}
       {showProfilePhotoModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center p-4" onClick={() => setShowProfilePhotoModal(false)}>
-          <div className="bg-white dark:bg-dark-surface rounded-lg shadow-xl p-6 max-w-sm w-full text-center relative" onClick={e => e.stopPropagation()}>
-            <button 
-              onClick={() => setShowProfilePhotoModal(false)}
-              className="absolute top-2 right-2 text-gray-500 dark:text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:text-gray-300"
-            >
-              ✕
-            </button>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Profile Photo</h3>
-            <div className="mb-6 flex justify-center">
-              <img 
-                src={getProfilePictureUrl(profile.profilePictureUrl, profile.profilePicture)} 
-                alt="Profile" 
-                className="w-48 h-48 rounded-full object-cover border-4 border-gray-100 dark:border-dark-border shadow-sm"
-                onError={(e) => { e.currentTarget.src = '/default-avatar.png'; }}
-              />
+                <div className="modal-overlay" onClick={() => setShowProfilePhotoModal(false)}>
+          <div className="modal-content max-w-sm" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Profile photo">
+            <div className="modal-header items-center">
+              <h3 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">Profile photo</h3>
+              <button
+                onClick={() => setShowProfilePhotoModal(false)}
+                className="btn-icon btn-icon-sm -mr-1.5"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" strokeWidth={1.75} />
+              </button>
             </div>
-            <div className="flex gap-3 justify-center">
+            <div className="modal-body text-center">
+              <div className="mb-1 flex justify-center">
+                <img 
+                  src={getProfilePictureUrl(profile.profilePictureUrl, profile.profilePicture)} 
+                  alt="Profile"
+                  className="h-44 w-44 rounded-full border border-ink-200 object-cover dark:border-dark-border"
+                  onError={(e) => { e.currentTarget.src = '/default-avatar.png'; }}
+                />
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button
+                onClick={() => setShowProfilePhotoModal(false)}
+                className="btn-secondary"
+              >
+                Close
+              </button>
               <button
                 onClick={() => {
                   fileInputRef.current?.click();
                   setShowProfilePhotoModal(false);
                 }}
-                className="bg-primary-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-primary-700 transition-colors"
+                className="btn-primary"
               >
-                Change Photo
-              </button>
-              <button
-                onClick={() => setShowProfilePhotoModal(false)}
-                className="bg-white dark:bg-dark-surface text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-dark-border px-4 py-2 rounded-lg font-medium hover:bg-gray-50 dark:bg-dark-surface-2 transition-colors"
-              >
-                Close
+                Change photo
               </button>
             </div>
           </div>
@@ -307,11 +311,11 @@ export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport 
 
 function OrderFreelancerAvatar({ freelancer }: { freelancer: any }) {
   return (
-    <div className="flex items-center space-x-2 text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500">
+    <div className="flex items-center gap-2 text-[0.8125rem] text-ink-500 dark:text-ink-400">
       <img 
         src={getProfilePictureUrl(freelancer.profilePictureUrl, freelancer.profilePicture)} 
         alt="Freelancer" 
-        className="w-6 h-6 rounded-full object-cover" 
+        className="h-6 w-6 rounded-full border border-ink-200 object-cover dark:border-dark-border" 
         onError={(e) => { e.currentTarget.src = '/default-avatar.png'; }}
       />
       <span>{freelancer.firstName} {freelancer.lastName}</span>
@@ -335,10 +339,12 @@ function OrderList({ orders, onOpenSupport }: { orders: any[], onOpenSupport?: (
 
   if (orders.length === 0) {
     return (
-      <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-8 text-center">
-        <Package className="w-12 h-12 text-gray-400 dark:text-gray-500 mx-auto mb-4" />
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">No orders yet</h3>
-        <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500">When you accept a proposal, your project will appear here.</p>
+      <div className="empty-state">
+        <div className="empty-state-icon">
+          <Package className="h-5 w-5" strokeWidth={1.75} />
+        </div>
+        <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">No orders yet</h3>
+        <p className="section-note mt-1">When you accept a proposal, your project will appear here.</p>
       </div>
     );
   }
@@ -348,37 +354,37 @@ function OrderList({ orders, onOpenSupport }: { orders: any[], onOpenSupport?: (
       case 'in_progress':
       case 'active':
         return (
-          <span className="bg-primary-100 dark:bg-primary-900/20 text-ink-800 dark:text-ink-100 border-transparent px-2 py-0.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] font-medium flex items-center gap-1.5 w-fit">
-            <Clock className="w-3 h-3 text-ink-600 dark:text-ink-300" /> In Progress
+          <span className="badge-warning w-fit">
+            <Clock className="h-3 w-3" /> In progress
           </span>
         );
       case 'completed':
         return (
-          <span className="bg-green-100 text-green-800 border-transparent px-2 py-0.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] font-medium flex items-center gap-1.5 w-fit">
-            <CheckCircle2 className="w-3 h-3" /> Completed
+          <span className="badge-success w-fit">
+            <CheckCircle2 className="h-3 w-3" /> Completed
           </span>
         );
       case 'delivered':
         return (
-          <span className="bg-yellow-100 text-yellow-800 border-transparent px-2 py-0.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] font-medium flex items-center gap-1.5 w-fit">
-            <Eye className="w-3 h-3" /> Awaiting Approval
+          <span className="badge-warning w-fit">
+            <Eye className="h-3 w-3" /> Awaiting approval
           </span>
         );
       case 'cancelled':
         return (
-          <span className="bg-red-100 text-red-800 border-transparent px-2 py-0.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] font-medium flex items-center gap-1.5 w-fit">
-            <XCircle className="w-3 h-3" /> Cancelled
+          <span className="badge-danger w-fit">
+            <XCircle className="h-3 w-3" /> Cancelled
           </span>
         );
       case 'disputed':
         return (
-          <span className="bg-red-100 text-red-800 border-transparent px-2 py-0.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] font-medium flex items-center gap-1.5 w-fit">
-            <AlertTriangle className="w-3 h-3" /> Disputed
+          <span className="badge-danger w-fit">
+            <AlertTriangle className="h-3 w-3" /> Disputed
           </span>
         );
       default:
         return (
-          <span className="bg-gray-100 dark:bg-dark-surface-2 text-gray-800 dark:text-gray-200 border-transparent px-2 py-0.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] font-medium capitalize w-fit">
+          <span className="badge-neutral w-fit capitalize">
             {status.replace('_', ' ')}
           </span>
         );
@@ -388,23 +394,23 @@ function OrderList({ orders, onOpenSupport }: { orders: any[], onOpenSupport?: (
   return (
     <div className="space-y-4">
       {orders.map((order) => (
-        <div key={order._id} className="bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-lg shadow-sm p-6 group hover:shadow-md transition-colors">
-          <div className="flex justify-between items-start gap-3 mb-4">
+        <div key={order._id} className="card p-5 sm:p-6">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2 break-words">{order.title}</h3>
+              <h3 className="mb-1 break-words text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">{order.title}</h3>
               {order.freelancer && (
                 <OrderFreelancerAvatar freelancer={order.freelancer} />
               )}
             </div>
-            <div className="shrink-0 text-right">
+            <div className="flex shrink-0 flex-col items-end gap-2 text-right">
               {getStatusChip(order.status)}
-              <p className="text-sm text-gray-500 dark:text-gray-400 dark:text-gray-500 mt-1 font-medium">Price: ₹{order.price}</p>
+              <p className="text-[0.8125rem] font-medium text-ink-500 dark:text-ink-400">Price ₹{order.price}</p>
             </div>
           </div>
-          <div className="mt-4 pt-1">
+          <div className="pt-1">
             <OrderActionButtons order={order} role="client" />
           </div>
-          <div className="mt-4 pt-4 border-t border-gray-100 dark:border-dark-border flex justify-end gap-3">
+          <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-ink-200 pt-4 dark:border-dark-border">
             {order.status === 'pending_payment' && (
               <div className="mr-auto">
                 <PayButton orderId={order._id} amount={order.price} />
@@ -412,28 +418,28 @@ function OrderList({ orders, onOpenSupport }: { orders: any[], onOpenSupport?: (
             )}
             <button 
               onClick={() => setViewOrder(order)}
-              className="btn-secondary !px-4 !py-2 !text-sm"
+              className="btn-secondary btn-sm"
             >
-              View Details
+              View details
             </button>
             {order.status !== 'completed' && order.status !== 'cancelled' && order.status !== 'disputed' && order.status !== 'open' && order.status !== 'pending_payment' && (
               <button 
                 onClick={() => handleDispute(order._id, order.projectId)}
-                className="bg-red-50 text-red-700 border-transparent px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-100 transition-colors"
+                className="btn-ghost btn-sm"
               >
-                Generate Ticket
+                Contact support
               </button>
             )}
             {order.status === 'completed' && !order.hasReviewed && order.orderId && (
               <button 
                 onClick={() => setReviewOrderId(order.orderId as Id<"orders">)}
-                className="bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary-700 shadow-sm transition-colors"
+                className="btn-primary btn-sm"
               >
-                Leave Review
+                Leave review
               </button>
             )}
             {order.status === 'completed' && order.hasReviewed && (
-              <span className="text-green-800 text-sm font-medium flex items-center gap-1.5 bg-green-100 border-transparent px-4 py-2 rounded-lg">
+              <span className="flex items-center gap-1.5 rounded bg-[var(--success-bg)] px-3 py-1.5 text-[0.8125rem] font-medium text-[var(--success-fg)]">
                 <CheckCircle2 className="w-4 h-4 text-green-600" />
                 Review Submitted
               </span>
@@ -445,32 +451,34 @@ function OrderList({ orders, onOpenSupport }: { orders: any[], onOpenSupport?: (
         <ReviewModal orderId={reviewOrderId} onClose={() => setReviewOrderId(null)} />
       )}
       {viewOrder && (
-        <div className="fixed inset-0 bg-ink-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setViewOrder(null)}>
-          <div role="dialog" aria-modal="true" aria-label="Order details" onClick={(e) => e.stopPropagation()} className="bg-white dark:bg-dark-surface rounded-lg shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 relative">
-            <button onClick={() => setViewOrder(null)} aria-label="Close order details" className="absolute top-4 right-4 p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors">
-              <X className="w-5 h-5" />
-            </button>
-            <h2 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white mb-4">Order Details</h2>
-            <div className="space-y-4">
+        <div className="modal-overlay" onClick={() => setViewOrder(null)}>
+          <div role="dialog" aria-modal="true" aria-label="Order details" onClick={(e) => e.stopPropagation()} className="modal-content max-w-lg">
+            <div className="modal-header items-center">
+              <h2 className="font-display text-[1.6rem] leading-tight text-ink-900 dark:text-ink-50">Order details</h2>
+              <button onClick={() => setViewOrder(null)} aria-label="Close order details" className="btn-icon btn-icon-sm -mr-1.5">
+                <X className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            </div>
+            <div className="modal-body space-y-4">
               <div>
-                <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">Title</h3>
+                <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Title</h3>
                 <p className="text-gray-900 dark:text-white font-semibold">{viewOrder.title}</p>
               </div>
               <div>
-                <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">Description</h3>
+                <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Description</h3>
                 <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{viewOrder.description}</p>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">Price</h3>
+                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Price</h3>
                   <p className="text-gray-900 dark:text-white font-semibold">₹{viewOrder.price}</p>
                 </div>
                 <div>
-                  <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">Delivery Time</h3>
+                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Delivery Time</h3>
                   <p className="text-gray-900 dark:text-white font-semibold">{viewOrder.deliveryTime} days</p>
                 </div>
                 <div>
-                  <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">Status</h3>
+                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Status</h3>
                   <div className="mt-1">{getStatusChip(viewOrder.status)}</div>
                 </div>
               </div>
@@ -503,33 +511,40 @@ function ReviewModal({ orderId, onClose }: { orderId: Id<"orders">, onClose: () 
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-dark-surface rounded-lg shadow-xl w-full max-w-md p-6 relative">
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors">
-          <X className="w-5 h-5" />
-        </button>
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">Leave a Review</h2>
-        <div className="bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-900/30 text-ink-700 dark:text-ink-200 p-3 rounded-lg text-sm mb-6">
-          <strong>Double-Blind Review:</strong> Your review will remain hidden until both you and the other party have submitted feedback. This ensures honest ratings!
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-content max-w-md" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Leave a review">
+        <div className="modal-header items-center">
+          <h2 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">Leave a review</h2>
+          <button onClick={onClose} className="btn-icon btn-icon-sm -mr-1.5" aria-label="Close">
+            <X className="h-4 w-4" strokeWidth={1.75} />
+          </button>
         </div>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Rating</label>
-            <div className="flex gap-2">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button type="button" key={star} onClick={() => setRating(star)} className="focus:outline-none transition-transform hover:scale-110">
-                  <Star className={`w-8 h-8 ${rating >= star ? 'text-yellow-400 fill-current' : 'text-gray-300 dark:text-gray-600'}`} />
-                </button>
-              ))}
+        <form onSubmit={handleSubmit}>
+          <div className="modal-body space-y-4">
+            <div className="alert-neutral text-[0.75rem]">
+              <p><strong className="font-semibold">Double-blind review.</strong> Your review stays hidden until both you and the other party have submitted feedback.</p>
+            </div>
+            <div>
+              <label className="field-label">Rating</label>
+              <div className="flex gap-1.5">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button type="button" key={star} onClick={() => setRating(star)} className="rounded p-0.5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
+                    <Star className={`h-7 w-7 ${rating >= star ? 'text-yellow-400 fill-current' : 'text-ink-200 dark:text-dark-border'}`} />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="field-label">Feedback</label>
+              <textarea required value={comment} onChange={(e) => setComment(e.target.value)} className="input-field h-auto py-2" rows={4} placeholder="Share your experience…" />
             </div>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Feedback</label>
-            <textarea required value={comment} onChange={(e) => setComment(e.target.value)} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-ink-500 focus:border-ink-500" rows={4} placeholder="Share your experience..." />
+          <div className="modal-footer">
+            <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
+            <button type="submit" disabled={isSubmitting} className="btn-primary">
+              {isSubmitting ? "Submitting…" : "Submit review"}
+            </button>
           </div>
-          <button type="submit" disabled={isSubmitting} className="w-full bg-primary-600 text-white font-medium py-3 rounded-lg hover:bg-primary-700 shadow-sm disabled:opacity-50 transition-colors">
-            {isSubmitting ? "Submitting..." : "Submit Review"}
-          </button>
         </form>
       </div>
     </div>
@@ -540,10 +555,12 @@ function ReviewModal({ orderId, onClose }: { orderId: Id<"orders">, onClose: () 
 function ProjectList({ projects, onSelectProject, onReleaseFunds }: { projects: any[], onSelectProject: (id: Id<"projectRequests">) => void, onReleaseFunds: (orderId: Id<"orders">) => void }) {
   if (projects.length === 0) {
     return (
-      <div className="bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-lg shadow-sm p-8 text-center">
-        <ClipboardList className="w-12 h-12 text-gray-400 dark:text-gray-500 mx-auto mb-4" />
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">No projects yet</h3>
-        <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500">Post your first project to start receiving proposals</p>
+      <div className="empty-state">
+        <div className="empty-state-icon">
+          <ClipboardList className="h-5 w-5" strokeWidth={1.75} />
+        </div>
+        <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">No projects yet</h3>
+        <p className="section-note mt-1">Post your first project to start receiving proposals.</p>
       </div>
     );
   }
@@ -551,42 +568,39 @@ function ProjectList({ projects, onSelectProject, onReleaseFunds }: { projects: 
   return (
     <div className="space-y-4">
       {projects.map((project) => (
-        <div key={project._id} className="bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-lg shadow-sm p-6 group hover:shadow-md transition-colors">
-          <div className="flex justify-between items-start gap-3 mb-4">
+        <div key={project._id} className="card p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2 break-words">{project.title}</h3>
-              <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500 mb-3">{project.description}</p>
-              <div className="flex flex-wrap gap-2 mb-3">
+              <h3 className="mb-1 break-words text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">{project.title}</h3>
+              <p className="mb-3 text-[0.8125rem] leading-relaxed text-ink-500 dark:text-ink-400">{project.description}</p>
+              <div className="mb-1 flex flex-wrap gap-1.5">
                 {project.skills.map((skill: string) => (
-                  <span
-                    key={skill}
-                    className="bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-900/30 text-primary-700 dark:text-primary-400 px-2 py-1 rounded-full text-xs"
-                  >
+                  <span key={skill} className="chip">
                     {skill}
                   </span>
                 ))}
               </div>
             </div>
-            <div className="flex flex-col items-end gap-3">
-              <p className="font-medium text-gray-600 dark:text-gray-400 dark:text-gray-500">{project.proposalCount} proposals</p>
+            <div className="flex flex-col items-end gap-2">
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">{project.proposalCount} proposals</p>
               {project.status === 'in_progress' && project.orderId && project.orderStatus !== 'completed' ? (
                 <button
                   onClick={() => onReleaseFunds(project.orderId)}
-                  className="bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-primary-700 shadow-sm transition-colors whitespace-nowrap flex items-center gap-1.5"
+                  className="btn-primary btn-sm whitespace-nowrap"
                 >
-                  <CheckCircle2 className="w-4 h-4" /> Release Funds
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Release funds
                 </button>
               ) : project.status === 'completed' ? (
-                <span className="bg-green-100 text-green-800 border-transparent px-2 py-0.5 rounded-[3px] font-mono text-[10px] uppercase tracking-[0.06em] font-medium whitespace-nowrap flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3 h-3" /> Completed
+                <span className="badge-success whitespace-nowrap">
+                  <CheckCircle2 className="h-3 w-3" /> Completed
                 </span>
               ) : (
                 <button
                   onClick={() => onSelectProject(project._id)}
                   disabled={project.status !== 'open'}
-                  className="bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary-700 shadow-sm transition-colors disabled:bg-gray-200 disabled:text-gray-500 dark:text-gray-400 dark:text-gray-500 disabled:shadow-none disabled:cursor-not-allowed whitespace-nowrap"
+                  className="btn-primary btn-sm whitespace-nowrap"
                 >
-                  {project.status === 'open' ? 'View Proposals' : `Project ${project.status.replace('_', ' ')}`}
+                  {project.status === 'open' ? 'View proposals' : `Project ${project.status.replace('_', ' ')}`}
                 </button>
               )}
             </div>
@@ -617,43 +631,41 @@ function ProjectProposals({
 
   return (
     <div className="space-y-6">
-      <button onClick={onBack} className="flex items-center text-gray-600 dark:text-gray-400 dark:text-gray-500 hover:text-primary-600 dark:text-primary-400 transition-colors font-medium">
-        <ArrowLeft className="w-4 h-4 mr-2" />
-        Back to Projects
-      </button>
       <div>
-        <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">Proposals for {project?.title}</h1>
-        <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500">Review proposals from freelancers for your project.</p>
+        <button onClick={onBack} className="btn-ghost btn-sm -ml-3 mb-3">
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+          Back to projects
+        </button>
+        <h1 className="page-title">Proposals for {project?.title}</h1>
+        <p className="page-subtitle">Review proposals from freelancers for your project.</p>
       </div>
       {proposals.length === 0 ? (
-        <div className="bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-lg shadow-sm p-8 text-center">
-          <Inbox className="w-12 h-12 text-gray-400 dark:text-gray-500 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">No proposals yet</h3>
-          <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500">You will be notified when freelancers submit proposals for this project.</p>
+        <div className="empty-state">
+          <div className="empty-state-icon">
+            <Inbox className="h-5 w-5" strokeWidth={1.75} />
+          </div>
+          <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">No proposals yet</h3>
+          <p className="section-note mt-1">You will be notified when freelancers submit proposals for this project.</p>
         </div>
       ) : (
         <div className="space-y-4">
           {proposals.map((p) => (
-            <div key={p._id} className="bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-lg shadow-sm p-6 group hover:shadow-md transition-colors">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="font-semibold text-lg text-gray-900 dark:text-white">{p.freelancerName}</p>
-                  <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500">Proposed Price: <span className="font-medium text-primary-600 dark:text-primary-400">₹{p.proposedPrice}</span></p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className={`text-sm font-semibold px-2 py-1 border rounded-full ${
-                    p.status === 'accepted' ? 'bg-green-100 text-green-800 border-transparent' : 
-                    p.status === 'payment_pending' ? 'bg-yellow-100 text-yellow-800 border-transparent' :
-                    'bg-gray-100 dark:bg-dark-surface-2 text-gray-800 dark:text-gray-200 border-transparent'
-                  }`}>
-                    {p.status === 'payment_pending' ? 'Payment Pending' : p.status}
+            <div key={p._id} className="card p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">{p.freelancerName}</p>
+                  <p className="mt-0.5 text-[0.8125rem] text-ink-500 dark:text-ink-400">
+                    Proposed price <span className="font-medium text-ink-900 dark:text-ink-100">₹{p.proposedPrice}</span>
                   </p>
                 </div>
+                <span className={`shrink-0 ${p.status === 'accepted' ? 'badge-success' : p.status === 'payment_pending' ? 'badge-warning' : 'badge-neutral'}`}>
+                  {p.status === 'payment_pending' ? 'Payment pending' : p.status}
+                </span>
               </div>
-              <div className="mt-4 border-t border-gray-100 dark:border-dark-border pt-4">
-                <p className="text-sm text-gray-700 dark:text-gray-300 mb-2">{p.coverLetter}</p>
+              <div className="mt-4 border-t border-ink-200 pt-4 dark:border-dark-border">
+                <p className="text-[0.875rem] leading-relaxed text-ink-600 dark:text-ink-300">{p.coverLetter}</p>
               </div>
-              <div className="mt-4 border-t border-gray-100 dark:border-dark-border pt-4">
+              <div className="mt-4 border-t border-ink-200 pt-4 dark:border-dark-border">
                 {project?.status === 'open' && p.status !== 'accepted' && p.status !== 'rejected' && (
                   <div className="mb-4">
                     <ProposalActions 
@@ -669,11 +681,11 @@ function ProjectProposals({
                   </div>
                 )}
                 <div className="flex items-center space-x-3">
-                  <button onClick={() => onChat(p.freelancerId)} className="bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-900/30 text-primary-700 dark:text-primary-400 px-5 py-2.5 rounded-lg text-sm font-bold hover:bg-primary-100 dark:bg-primary-900/20 transition-colors flex items-center gap-2">
-                    <MessageSquare className="w-4 h-4" /> Chat
+                  <button onClick={() => onChat(p.freelancerId)} className="btn-secondary btn-sm">
+                    <MessageSquare className="h-4 w-4" strokeWidth={1.75} /> Chat
                   </button>
-                  <button onClick={() => onViewProfile(p.freelancerId)} className="bg-gray-50 dark:bg-dark-surface-2 border border-gray-200 dark:border-dark-border text-gray-700 dark:text-gray-300 px-5 py-2.5 rounded-lg text-sm font-bold hover:bg-gray-100 dark:bg-dark-surface-2 transition-colors">
-                    View Profile
+                  <button onClick={() => onViewProfile(p.freelancerId)} className="btn-ghost btn-sm">
+                    View profile
                   </button>
                 </div>
               </div>
@@ -684,17 +696,15 @@ function ProjectProposals({
 
       {/* AI Recommendations Section */}
       {project?.status === 'open' && (
-        <div className="mt-12 border-t border-gray-200 dark:border-dark-border pt-8">
-          <div className="flex items-center gap-2 mb-6">
-            <div>
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white">Recommended Freelancers</h2>
-              <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500 text-sm">Top matches based on skills, rating, and college.</p>
-            </div>
+        <div className="mt-10 border-t border-ink-200 pt-7 dark:border-dark-border">
+          <div className="mb-5">
+            <h2 className="section-title">Recommended freelancers</h2>
+            <p className="section-note mt-1">Top matches based on skills, rating and college.</p>
           </div>
           
-          <div className="grid md:grid-cols-2 gap-6">
+          <div className="grid gap-4 md:grid-cols-2">
             {recommendations.map((freelancer) => (
-              <div key={freelancer._id} className="bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-lg p-6 shadow-sm hover:shadow-md transition-colors">
+              <div key={freelancer._id} className="card p-5">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
                     <img 
@@ -703,24 +713,24 @@ function ProjectProposals({
                       onError={(e) => { e.currentTarget.src = '/default-avatar.png'; }}
                     />
                     <div>
-                      <h3 className="font-semibold text-gray-900 dark:text-white">{freelancer.firstName} {freelancer.lastName}</h3>
-                      <p className="text-xs text-primary-600 dark:text-primary-400 font-medium">{Math.round(freelancer.score)}% Match Score</p>
+                      <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">{freelancer.firstName} {freelancer.lastName}</h3>
+                      <p className="text-[0.75rem] font-medium text-accent dark:text-[var(--color-accent)]">{Math.round(freelancer.score)}% match</p>
                     </div>
                   </div>
-                  <button onClick={() => onViewProfile(freelancer.userId)} className="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500 hover:text-primary-600 dark:text-primary-400 transition-colors">View Profile</button>
+                  <button onClick={() => onViewProfile(freelancer.userId)} className="btn-ghost btn-sm -mr-2">View profile</button>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-1">
+                <div className="mt-3 flex flex-wrap gap-1.5">
                   {freelancer.skills?.slice(0, 3).map((s: string) => (
-                    <span key={s} className="text-xs bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-900/30 text-primary-700 dark:text-primary-400 px-2 py-0.5 rounded-md">{s}</span>
+                    <span key={s} className="chip">{s}</span>
                   ))}
                 </div>
-                <button onClick={() => onChat(freelancer.userId)} className="w-full mt-4 bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-900/30 text-primary-700 dark:text-primary-400 py-2 rounded-lg text-sm font-medium hover:bg-primary-100 dark:bg-primary-900/20 transition-colors">
-                  Message Freelancer
+                <button onClick={() => onChat(freelancer.userId)} className="btn-secondary btn-sm mt-4 w-full">
+                  Message freelancer
                 </button>
               </div>
             ))}
             {recommendations.length === 0 && (
-              <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 italic col-span-2">No specific recommendations found for this project yet.</p>
+              <p className="section-note col-span-2">No specific recommendations found for this project yet.</p>
             )}
           </div>
         </div>
@@ -771,12 +781,14 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
         <meta name="description" content={`Hire ${profile.firstName} ${profile.lastName}, a verified student freelancer from ${profile.collegeName || 'India'}. ${profile.bio?.substring(0, 150) || 'Check out my portfolio and hire me for your next project.'}`} />
         <meta name="keywords" content={`hire ${profile.firstName}, college students freelancing India, student web developer India`} />
       </Helmet>
-      <button onClick={onBack} className="flex items-center text-gray-600 dark:text-gray-400 dark:text-gray-500 hover:text-primary-600 dark:text-primary-400 transition-colors font-medium mb-4">
-        <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
-        Back
-      </button>
+      <div>
+        <button onClick={onBack} className="btn-ghost btn-sm -ml-3">
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+          Back
+        </button>
+      </div>
       
-      <div className="bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-lg shadow-sm p-8">
+      <div className="card p-6 sm:p-8">
         <div className="flex flex-col md:flex-row gap-8">
           {/* Left Column: Basic Info & Avatar */}
           <div className="md:w-1/3 flex flex-col items-center text-center">
@@ -785,12 +797,12 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
               <img 
                 src={getProfilePictureUrl(undefined, profile.profilePicture)} 
                 alt={`${profile.firstName} ${profile.lastName}`}
-                className="w-36 h-36 rounded-2xl object-cover border-4 border-white shadow-lg" 
+                className="h-32 w-32 rounded-lg border border-ink-200 object-cover dark:border-dark-border" 
                 onError={(e) => { e.currentTarget.src = '/default-avatar.png'; }}
               />
               {profile.isVerified && (
                 <div
-                  className="absolute -bottom-2 -right-2 bg-green-500 text-white rounded-full w-8 h-8 flex items-center justify-center shadow-md border-2 border-white"
+                  className="absolute -bottom-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#F7F5EF] bg-ink-900 text-[#F7F5EF] dark:border-dark-bg dark:bg-ink-50 dark:text-ink-900"
                   title="Verified Student"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -800,10 +812,10 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
               )}
             </div>
 
-            <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white mb-0.5">
+            <h1 className="mb-0.5 font-display text-[1.75rem] leading-tight text-ink-900 dark:text-ink-50">
               {profile.firstName} {profile.lastName}
             </h1>
-            <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 font-medium mb-3">
+            <p className="mb-3 text-[0.875rem] text-ink-500 dark:text-ink-400">
               {profile.tagline || "Student Freelancer"}
             </p>
             
@@ -818,7 +830,7 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
                 <span className="text-sm font-semibold text-gray-700 dark:text-gray-300 ml-1">
                   {profile.averageRating.toFixed(1)}
                 </span>
-                <span className="text-xs text-gray-400 dark:text-gray-500">
+                <span className="text-xs text-ink-500 dark:text-ink-400">
                   ({profile.totalReviews} reviews)
                 </span>
               </div>
@@ -826,35 +838,25 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
             
             {/* College info */}
             {profile.collegeName && (
-              <div className="flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500 mb-1">
-                <svg className="w-4 h-4 text-gray-400 dark:text-gray-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="flex items-center gap-1.5 text-sm text-gray-600 dark:text-ink-400 mb-1">
+                <svg className="w-4 h-4 text-ink-500 dark:text-ink-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/>
                 </svg>
                 <span className="truncate">{profile.collegeName}</span>
               </div>
             )}
             {profile.graduationYear && (
-              <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">Class of {profile.graduationYear}</p>
+              <p className="text-xs text-ink-500 dark:text-ink-400 mb-4">Class of {profile.graduationYear}</p>
             )}
 
             {/* Tier badge */}
-            <div className={`w-full px-4 py-3 rounded-xl text-center mb-3 ${
-              level === "Top Talent" 
-                ? "bg-warning-50 border border-warning-500/30" 
-                : level === "Rising Star" 
-                ? "bg-ink-50 border border-ink-200"
-                : "bg-gray-50 dark:bg-dark-surface-2 border border-gray-200 dark:border-dark-border"
-            }`}>
-              <p className="text-xs text-gray-500 dark:text-gray-400 dark:text-gray-500 font-medium uppercase tracking-wider mb-0.5">
-                Freelancer Tier
+            <div className="mb-3 w-full rounded-md border border-ink-200 bg-ink-50 px-4 py-3 text-center dark:border-dark-border dark:bg-dark-surface-2">
+              <p className="mb-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">
+                Freelancer tier
               </p>
-              <p className={`text-lg font-bold ${
-                level === "Top Talent" ? "text-amber-600" 
-                : level === "Rising Star" ? "text-primary-600 dark:text-primary-400" 
-                : "text-gray-600 dark:text-gray-400 dark:text-gray-500"
-              }`}>
-                {level === "Top Talent" && <Trophy className="w-5 h-5 inline-block mr-1.5 text-amber-500" />}
-                {level === "Rising Star" && <Star className="w-5 h-5 inline-block mr-1.5 text-yellow-500 fill-current" />}
+              <p className="flex items-center justify-center gap-1.5 text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-100">
+                {level === "Top Talent" && <Trophy className="h-4 w-4 text-amber-500" strokeWidth={1.75} />}
+                {level === "Rising Star" && <Star className="h-4 w-4 fill-current text-yellow-500" />}
                 {level}
               </p>
             </div>
@@ -863,91 +865,92 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
           {/* Right Column: Stats & LeetCode Style Progress */}
           <div className="md:w-2/3 space-y-6">
             {/* Gamification & Progress */}
-            <div className="bg-gray-50 dark:bg-dark-surface-2 p-4 rounded-lg border border-gray-200 dark:border-dark-border">
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">Profile Completeness</span>
-                <span className="text-sm font-bold text-primary-600 dark:text-primary-400">{completeness}%</span>
+            <div className="rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2">
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <span className="text-[0.8125rem] font-medium text-ink-700 dark:text-ink-200">Profile completeness</span>
+                <span className="font-mono text-[11px] text-ink-500 dark:text-ink-400">{completeness}%</span>
               </div>
-              <div className="w-full bg-gray-200 border border-transparent rounded-full h-2.5 overflow-hidden">
-                <div className="bg-primary-600 h-2.5 rounded-full" style={{ width: `${completeness}%` }}></div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-200 dark:bg-dark-border">
+                <div className="h-1.5 rounded-full bg-ink-900 dark:bg-ink-100" style={{ width: `${completeness}%` }}></div>
               </div>
               {completeness < 100 && (
-                <p className="text-xs text-gray-500 dark:text-gray-400 dark:text-gray-500 mt-2">Add more details like a bio or profile picture to reach 100%.</p>
+                <p className="hint mt-2">Add more details like a bio or profile picture to reach 100%.</p>
               )}
             </div>
 
             {/* Core Metrics */}
             <div className="grid grid-cols-3 gap-3">
-              <div className="bg-gray-50 dark:bg-dark-surface-2 border border-gray-100 dark:border-dark-border rounded-xl p-4 flex flex-col justify-between items-center">
-                <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 text-xs font-semibold uppercase tracking-wider mb-1">Rating</p>
+              <div className="flex flex-col items-center justify-between rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2">
+                <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Rating</p>
                 <div className="flex items-center justify-center gap-1">
-                  <span className="text-xl font-bold text-gray-900 dark:text-white">{profile.averageRating ? profile.averageRating.toFixed(1) : "New"}</span>
-                  <Star className="w-4 h-4 text-yellow-400 fill-current" />
+                  <span className="text-[1.125rem] font-semibold text-ink-900 dark:text-ink-50">{profile.averageRating ? profile.averageRating.toFixed(1) : "New"}</span>
+                  <Star className="h-3.5 w-3.5 fill-current text-yellow-500" />
                 </div>
               </div>
-              <div className="bg-gray-50 dark:bg-dark-surface-2 border border-gray-100 dark:border-dark-border rounded-xl p-4 flex flex-col justify-between items-center">
-                <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 text-xs font-semibold uppercase tracking-wider mb-1">Completed</p>
+              <div className="flex flex-col items-center justify-between rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2">
+                <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Completed</p>
                 <div className="flex items-center justify-center gap-1">
-                  <span className="text-xl font-bold text-gray-900 dark:text-white">{completedProjects.length}</span>
-                  <Briefcase className="w-4 h-4 text-gray-400 dark:text-gray-500" />
+                  <span className="text-[1.125rem] font-semibold text-ink-900 dark:text-ink-50">{completedProjects.length}</span>
+                  <Briefcase className="h-3.5 w-3.5 text-ink-500 dark:text-ink-400" strokeWidth={1.75} />
                 </div>
               </div>
-              <div className="bg-gray-50 dark:bg-dark-surface-2 border border-gray-100 dark:border-dark-border rounded-xl p-4 flex flex-col justify-between items-center">
-                <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 text-xs font-semibold uppercase tracking-wider mb-1">Success</p>
+              <div className="flex flex-col items-center justify-between rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2">
+                <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Success</p>
                 <div className="flex items-center justify-center gap-1">
-                  <span className="text-xl font-bold text-gray-900 dark:text-white">{typeof profileData?.onTimeRate === 'number' ? profileData.onTimeRate + '%' : 'N/A'}</span>
-                  <TrendingUp className="w-4 h-4 text-green-500" />
+                  <span className="text-[1.125rem] font-semibold text-ink-900 dark:text-ink-50">{typeof profileData?.onTimeRate === 'number' ? profileData.onTimeRate + '%' : 'N/A'}</span>
+                  <TrendingUp className="h-3.5 w-3.5 text-[var(--success-fg)]" strokeWidth={1.75} />
                 </div>
-                <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1">On-Time Delivery</p>
+                <p className="mt-1 text-[10px] text-ink-500 dark:text-ink-400">On-time delivery</p>
               </div>
             </div>
 
             {/* About Me */}
             <div>
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">About Me</h3>
-              <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap text-sm leading-relaxed bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border p-4 rounded-lg shadow-sm">
+              <h3 className="section-title mb-2">About</h3>
+              <p className="whitespace-pre-wrap rounded-md border border-ink-200 bg-[var(--color-surface)] p-4 text-[0.875rem] leading-relaxed text-ink-600 dark:border-dark-border dark:text-ink-300">
                 {profile.bio || "No bio provided."}
               </p>
             </div>
 
             {/* Skills */}
             <div>
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Skills</h3>
-              <div className="flex flex-wrap gap-2">
+              <h3 className="section-title mb-2">Skills</h3>
+              <div className="flex flex-wrap gap-1.5">
                 {profile.skills?.length ? profile.skills.map((skill: string) => (
-                  <span key={skill} className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border text-gray-700 dark:text-gray-300 px-3 py-1.5 rounded-full text-xs font-medium hover:border-ink-500 hover:text-primary-600 dark:text-primary-400 transition-colors shadow-sm">
+                  <span key={skill} className="rounded border border-ink-200 bg-[var(--color-surface)] px-2.5 py-1 text-[0.75rem] font-medium text-ink-700 transition-colors hover:border-ink-400 dark:border-dark-border dark:text-ink-200 dark:hover:border-line-strong">
                     {skill}
                   </span>
-                )) : <span className="text-gray-500 dark:text-gray-400 dark:text-gray-500 text-sm">No skills listed.</span>}
+                )) : <span className="section-note">No skills listed.</span>}
               </div>
             </div>
           </div>
         </div>
 
         {/* Activity heatmap, built from real completed-order timestamps */}
-        <div className="border-t border-gray-200 dark:border-dark-border pt-8 mt-8">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Activity Map</h3>
-          <div className="bg-gray-50 dark:bg-dark-surface-2 border border-gray-200 dark:border-dark-border p-6 rounded-lg">
-            <div className="flex items-center justify-between mb-6">
-              <button onClick={handlePrevMonth} className="p-2 hover:bg-gray-200 rounded-full transition-colors">
-                <svg className="w-5 h-5 text-gray-600 dark:text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+        <div className="mt-8 border-t border-ink-200 pt-7 dark:border-dark-border">
+          <h3 className="section-title mb-3">Activity</h3>
+          <div className="rounded-md border border-ink-200 bg-ink-50 p-5 dark:border-dark-border dark:bg-dark-surface-2">
+            <div className="mb-5 flex items-center justify-between">
+              <button onClick={handlePrevMonth} className="btn-icon btn-icon-sm" aria-label="Previous month">
+                <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
               </button>
-              <h4 className="font-semibold text-gray-800 dark:text-gray-200 text-lg">
+              <h4 className="text-[0.875rem] font-medium text-ink-900 dark:text-ink-100">
                 {currentMonth.toLocaleString('default', { month: 'long', year: 'numeric' })}
               </h4>
               <button 
                 onClick={handleNextMonth} 
                 disabled={currentMonth.getMonth() === new Date().getMonth() && currentMonth.getFullYear() === new Date().getFullYear()}
-                className="p-2 hover:bg-gray-200 rounded-full transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                className="btn-icon btn-icon-sm"
+                aria-label="Next month"
               >
-                <svg className="w-5 h-5 text-gray-600 dark:text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+                <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
               </button>
             </div>
 
             <div className="w-full">
               <div className="grid grid-cols-7 gap-2 mb-2">
                 {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-                  <div key={day} className="text-center text-xs font-semibold text-gray-500 dark:text-gray-400 dark:text-gray-500 uppercase tracking-wider py-1">{day}</div>
+                  <div key={day} className="py-1 text-center font-mono text-[9px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">{day}</div>
                 ))}
               </div>
               
@@ -981,12 +984,18 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
                   else if (count > 5 && count <= 10) intensity = 3;
                   else if (count > 10) intensity = 4;
 
-                  const colors = ["bg-white dark:bg-dark-surface border-gray-200 dark:border-dark-border", "bg-green-100 border-green-200", "bg-green-300 border-green-400", "bg-green-500 border-green-600", "bg-green-700 border-green-800"];
+                  const colors = [
+                    "border-ink-200 bg-[var(--color-surface)] dark:border-dark-border",
+                    "border-transparent bg-[#DCE9D7] dark:bg-[#26331F]",
+                    "border-transparent bg-[#B6D0AC] dark:bg-[#33462A]",
+                    "border-transparent bg-[#8AB37D] dark:bg-[#4A6339]",
+                    "border-transparent bg-[#5D8850] dark:bg-[#6C8F58]",
+                  ];
                   
                   return (
                     <div 
                       key={dateStr} 
-                      className={`h-10 sm:h-12 rounded-md flex items-center justify-center text-xs font-medium border transition-all hover:scale-105 cursor-default ${colors[intensity]} ${intensity > 2 ? 'text-white' : 'text-gray-700 dark:text-gray-300'} shadow-sm`}
+                      className={`flex h-9 items-center justify-center rounded border text-[0.75rem] font-medium transition-colors sm:h-11 ${colors[intensity]} ${intensity > 2 ? 'text-white' : 'text-ink-600 dark:text-ink-200'}`}
                       title={`${count} activities on ${date.toLocaleDateString()}`}
                     >
                       {date.getDate()}
@@ -997,33 +1006,33 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
               </div>
             </div>
 
-            <div className="flex justify-between items-center text-xs text-gray-500 dark:text-gray-400 dark:text-gray-500 mt-6 pt-4 border-t border-gray-200 dark:border-dark-border">
-              <span>Less Activity</span>
-              <div className="flex gap-2">
-                <div className="w-4 h-4 rounded shadow-sm border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface"></div>
-                <div className="w-4 h-4 rounded shadow-sm border border-green-200 bg-green-100"></div>
-                <div className="w-4 h-4 rounded shadow-sm border border-green-400 bg-green-300"></div>
-                <div className="w-4 h-4 rounded shadow-sm border border-green-600 bg-green-500"></div>
-                <div className="w-4 h-4 rounded shadow-sm border border-green-800 bg-green-700"></div>
+            <div className="mt-5 flex items-center justify-between border-t border-ink-200 pt-3 text-[0.6875rem] text-ink-400 dark:border-dark-border dark:text-ink-400">
+              <span>Less</span>
+              <div className="flex gap-1.5">
+                <div className="h-3 w-3 rounded border border-ink-200 bg-[var(--color-surface)] dark:border-dark-border"></div>
+                <div className="h-3 w-3 rounded bg-[#DCE9D7] dark:bg-[#26331F]"></div>
+                <div className="h-3 w-3 rounded bg-[#B6D0AC] dark:bg-[#33462A]"></div>
+                <div className="h-3 w-3 rounded bg-[#8AB37D] dark:bg-[#4A6339]"></div>
+                <div className="h-3 w-3 rounded bg-[#5D8850] dark:bg-[#6C8F58]"></div>
               </div>
-              <span>More Activity</span>
+              <span>More</span>
             </div>
           </div>
         </div>
 
         {/* Client Reviews */}
-        <div className="border-t border-gray-200 dark:border-dark-border pt-8 mt-8">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">Client Reviews ({reviews?.length || 0})</h3>
+        <div className="mt-8 border-t border-ink-200 pt-7 dark:border-dark-border">
+          <h3 className="section-title mb-4">Client reviews <span className="ml-1 font-normal text-ink-500 dark:text-ink-400">({reviews?.length || 0})</span></h3>
           {reviews && reviews.length > 0 ? (
             <div className="space-y-4">
               {reviews.map((review: any) => (
-                <div key={review._id} className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg p-5 shadow-sm">
-                  <div className="flex justify-between items-start mb-2">
+                <div key={review._id} className="rounded-md border border-ink-200 bg-[var(--color-surface)] p-4 dark:border-dark-border">
+                  <div className="mb-2 flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 bg-primary-100 dark:bg-primary-900/20 text-primary-700 dark:text-primary-400 border border-transparent rounded-full flex items-center justify-center font-bold text-sm">
+                      <div className="flex h-7 w-7 items-center justify-center rounded-full bg-ink-100 text-[0.75rem] font-semibold text-ink-700 dark:bg-dark-surface-2 dark:text-ink-100">
                         {review.reviewerName.charAt(0)}
                       </div>
-                      <span className="font-bold text-gray-900 dark:text-white">{review.reviewerName}</span>
+                      <span className="text-[0.875rem] font-medium text-ink-900 dark:text-ink-50">{review.reviewerName}</span>
                     </div>
                     <div className="flex gap-0.5">
                       {Array.from({ length: 5 }).map((_, i) => (
@@ -1031,24 +1040,24 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
                       ))}
                     </div>
                   </div>
-                  <p className="text-gray-700 dark:text-gray-300 text-sm mt-2">{review.comment}</p>
+                  <p className="mt-2 text-[0.8125rem] leading-relaxed text-ink-600 dark:text-ink-300">{review.comment}</p>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-dark-surface-2 p-6 rounded-lg text-center border border-dashed border-gray-200 dark:border-dark-border">
-              No reviews yet. Be the first to hire and review!
+            <p className="rounded-md border border-dashed border-ink-300 p-6 text-center text-[0.8125rem] text-ink-500 dark:border-dark-border dark:text-ink-400">
+              No reviews yet. Be the first to hire and review.
             </p>
           )}
         </div>
 
         {/* Portfolio Section */}
-        <div className="border-t border-gray-200 dark:border-dark-border pt-8 mt-8">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">Portfolio</h3>
+        <div className="mt-8 border-t border-ink-200 pt-7 dark:border-dark-border">
+          <h3 className="section-title mb-4">Portfolio</h3>
           {profile.portfolioItems && profile.portfolioItems.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {profile.portfolioItems.map((item: any) => (
-                <div key={item.id} className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg overflow-hidden shadow-sm flex flex-col hover:shadow-md transition-shadow group">
+                <div key={item.id} className="group flex flex-col overflow-hidden rounded-md border border-ink-200 bg-[var(--color-surface)] transition-colors hover:border-ink-300 dark:border-dark-border dark:hover:border-line-strong">
                   {item.imageUrl ? (
                     <img 
                       src={item.imageUrl} 
@@ -1057,15 +1066,15 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
                       onError={(e) => { e.currentTarget.src = '/default-avatar.png'; }}
                     />
                   ) : (
-                    <div className="w-full h-40 bg-gray-100 dark:bg-dark-surface-2 border-b border-gray-200 dark:border-dark-border flex items-center justify-center">
-                      <ImageIcon className="w-10 h-10 text-gray-300 dark:text-gray-650" />
+                    <div className="flex h-36 w-full items-center justify-center border-b border-ink-200 bg-ink-50 dark:border-dark-border dark:bg-dark-surface-2">
+                      <ImageIcon className="h-7 w-7 text-ink-300 dark:text-ink-400" strokeWidth={1.5} />
                     </div>
                   )}
-                  <div className="p-4 flex-1 flex flex-col">
-                    <h4 className="font-bold text-gray-900 dark:text-white">{item.title}</h4>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500 mt-2 line-clamp-3 flex-1">{item.description}</p>
+                                      <div className="flex flex-1 flex-col p-4">
+                    <h4 className="text-[0.875rem] font-semibold text-ink-900 dark:text-ink-50">{item.title}</h4>
+                    <p className="mt-1.5 line-clamp-3 flex-1 text-[0.8125rem] leading-relaxed text-ink-500 dark:text-ink-400">{item.description}</p>
                     {item.link && (
-                      <a href={item.link.startsWith('http') ? item.link : `https://${item.link}`} target="_blank" rel="noopener noreferrer" className="text-primary-600 dark:text-primary-400 text-sm hover:underline transition-colors mt-4 flex items-center gap-1 font-medium">
+                      <a href={item.link.startsWith('http') ? item.link : `https://${item.link}`} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center gap-1 text-[0.8125rem] font-medium text-accent hover:underline dark:text-[var(--color-accent)]">
                         <ExternalLink className="w-4 h-4" />
                         View Project
                       </a>
@@ -1075,7 +1084,7 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
               ))}
             </div>
           ) : (
-            <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-dark-surface-2 p-6 rounded-lg text-center border border-dashed border-gray-200 dark:border-dark-border">
+            <p className="rounded-md border border-dashed border-ink-300 p-6 text-center text-[0.8125rem] text-ink-500 dark:border-dark-border dark:text-ink-400">
               No portfolio items added yet.
             </p>
           )}
@@ -1083,27 +1092,27 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
 
         {/* Services Offered (Gigs) */}
         {gigs && gigs.length > 0 && (
-          <div className="border-t border-gray-200 dark:border-dark-border pt-8 mt-8">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">Services Offered</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="mt-8 border-t border-ink-200 pt-7 dark:border-dark-border">
+          <h3 className="section-title mb-4">Services offered</h3>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {gigs.map((gig: any) => (
-                <div key={gig._id} className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow">
-                  <div className="flex justify-between items-start mb-2">
-                    <h4 className="font-bold text-gray-800 dark:text-gray-200 line-clamp-1">{gig.title}</h4>
-                    <span className="text-green-600 font-bold">₹{gig.basePrice}</span>
+                <div key={gig._id} className="rounded-md border border-ink-200 bg-[var(--color-surface)] p-4 transition-colors hover:border-ink-300 dark:border-dark-border dark:hover:border-line-strong">
+                  <div className="mb-1.5 flex items-start justify-between gap-3">
+                    <h4 className="line-clamp-1 text-[0.875rem] font-semibold text-ink-900 dark:text-ink-50">{gig.title}</h4>
+                    <span className="shrink-0 text-[0.875rem] font-semibold text-ink-900 dark:text-ink-50">₹{gig.basePrice}</span>
                   </div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500 mt-2 line-clamp-2">{gig.description}</p>
-                  <div className="mt-4 flex items-center justify-between border-t pt-3 text-sm text-gray-500 dark:text-gray-400 dark:text-gray-500">
-                    <span>⏱️ {gig.deliveryTime} days</span>
+                  <p className="mt-1 line-clamp-2 text-[0.8125rem] leading-relaxed text-ink-500 dark:text-ink-400">{gig.description}</p>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-ink-200 pt-3 text-[0.75rem] text-ink-500 dark:border-dark-border dark:text-ink-400">
+                    <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" strokeWidth={1.75} /> {gig.deliveryTime} days</span>
                     {profile.isPayoutReady ? (
                       <button
                         onClick={() => setHireGig(gig)}
-                        className="px-4 py-1.5 rounded-lg text-sm font-bold transition-colors shadow-sm bg-primary-600 text-white hover:bg-primary-700"
+                        className="btn-primary btn-sm"
                       >
-                        Hire Now
+                        Hire now
                       </button>
                     ) : (
-                      <span className="max-w-[55%] text-right text-xs leading-snug text-gray-500 dark:text-gray-400">
+                      <span className="max-w-[60%] text-right text-[0.6875rem] leading-snug text-ink-500 dark:text-ink-400">
                         Payout setup pending — this freelancer must finish Razorpay payout
                         onboarding before they can be hired.
                       </span>
@@ -1116,25 +1125,25 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
         )}
 
         {/* Completed Projects Catalog */}
-        <div className="border-t border-gray-200 dark:border-dark-border pt-8 mt-8">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white">Completed Projects</h3>
-            <span className="text-sm text-gray-500 dark:text-gray-400 dark:text-gray-500">
+        <div className="mt-8 border-t border-ink-200 pt-7 dark:border-dark-border">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h3 className="section-title">Completed projects</h3>
+            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">
               {completedProjects.length} project{completedProjects.length !== 1 ? "s" : ""}
             </span>
           </div>
           {completedProjects.length > 0 ? (
             <div className="grid md:grid-cols-2 gap-4">
               {completedProjects.map((project: any) => (
-                <div key={project._id} className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col">
-                  <div className="flex justify-between items-start mb-2">
-                    <h4 className="font-bold text-gray-800 dark:text-gray-200 line-clamp-1">{project.title}</h4>
-                    <span className="bg-green-100 border border-transparent text-green-800 text-xs px-2 py-1 rounded-full font-semibold">Completed</span>
+                <div key={project._id} className="flex flex-col rounded-md border border-ink-200 bg-[var(--color-surface)] p-4 dark:border-dark-border">
+                  <div className="mb-1.5 flex items-start justify-between gap-2">
+                    <h4 className="line-clamp-1 text-[0.875rem] font-semibold text-ink-900 dark:text-ink-50">{project.title}</h4>
+                    <span className="badge-success shrink-0">Completed</span>
                   </div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500 mt-2 line-clamp-2 flex-1">{project.description}</p>
+                  <p className="mt-1 line-clamp-2 flex-1 text-[0.8125rem] leading-relaxed text-ink-500 dark:text-ink-400">{project.description}</p>
                   
                   {project.review && (
-                    <div className="mt-4 bg-gray-50 dark:bg-dark-surface-2 p-3 rounded-lg border border-gray-100 dark:border-dark-border">
+                    <div className="mt-3 rounded border border-ink-200 bg-ink-50 p-3 dark:border-dark-border dark:bg-dark-surface-2">
                       <div className="flex items-center gap-1.5 mb-1">
                         <div className="flex gap-0.5">
                           {Array.from({ length: 5 }).map((_, i) => (
@@ -1143,18 +1152,18 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
                         </div>
                         <span className="text-xs font-semibold text-gray-700 dark:text-gray-300 ml-1">Client Review</span>
                       </div>
-                      <p className="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500 italic">"{project.review.comment}"</p>
+                      <p className="text-sm text-gray-600 dark:text-ink-400 italic">"{project.review.comment}"</p>
                     </div>
                   )}
 
-                <div className="mt-4 flex justify-end border-t border-gray-200 dark:border-dark-border pt-3">
-                  <span className="text-xs bg-gray-100 dark:bg-dark-surface-2 border border-transparent text-gray-600 dark:text-gray-400 dark:text-gray-500 px-2 py-1 rounded-lg">{project.category}</span>
+                <div className="mt-3 flex justify-end border-t border-ink-200 pt-3 dark:border-dark-border">
+                  <span className="chip">{project.category}</span>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-dark-surface-2 p-6 rounded-lg text-center border border-dashed border-gray-200 dark:border-dark-border">
+            <p className="rounded-md border border-dashed border-ink-300 p-6 text-center text-[0.8125rem] text-ink-500 dark:border-dark-border dark:text-ink-400">
               This freelancer hasn't completed any platform projects yet.
             </p>
           )}
@@ -1228,42 +1237,51 @@ function DirectHireModal({ gig, onClose }: { gig: any, onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-dark-surface border border-transparent rounded-lg shadow-xl w-full max-w-lg p-6 relative max-h-[90vh] overflow-y-auto">
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors">
-          <X className="w-5 h-5" />
-        </button>
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">Hire for: {gig.title}</h2>
-        <form onSubmit={handleSubmit} className="space-y-4">
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-content max-w-lg" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Hire for a gig">
+        <div className="modal-header items-center">
+          <div className="min-w-0">
+            <h2 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">Hire for this service</h2>
+            <p className="mt-0.5 truncate text-[0.75rem] text-ink-500 dark:text-ink-400">{gig.title}</p>
+          </div>
+          <button onClick={onClose} className="btn-icon btn-icon-sm -mr-1.5" aria-label="Close">
+            <X className="h-4 w-4" strokeWidth={1.75} />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit}>
+          <div className="modal-body space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Order Title</label>
-            <input required type="text" value={formData.title} onChange={(e) => setFormData(prev => ({...prev, title: e.target.value}))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent transition-colors" />
+            <label className="field-label">Order title</label>
+            <input required type="text" value={formData.title} onChange={(e) => setFormData(prev => ({...prev, title: e.target.value}))} className="input-field" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Requirements & Instructions</label>
-            <textarea required rows={4} value={formData.description} onChange={(e) => setFormData(prev => ({...prev, description: e.target.value}))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent transition-colors" />
+            <label className="field-label">Requirements & instructions</label>
+            <textarea required rows={4} value={formData.description} onChange={(e) => setFormData(prev => ({...prev, description: e.target.value}))} className="input-field" />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Price (₹)</label>
-              <input required type="number" min="5" value={formData.price} onChange={(e) => setFormData(prev => ({...prev, price: parseInt(e.target.value) || 0}))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent transition-colors" />
+              <label className="field-label">Price (₹)</label>
+              <input required type="number" min="5" value={formData.price} onChange={(e) => setFormData(prev => ({...prev, price: parseInt(e.target.value) || 0}))} className="input-field" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Delivery (Days)</label>
-              <input required type="number" min="1" value={formData.deliveryTime} onChange={(e) => setFormData(prev => ({...prev, deliveryTime: parseInt(e.target.value) || 1}))} className="w-full px-3 py-2 bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent transition-colors" />
+              <label className="field-label">Delivery (days)</label>
+              <input required type="number" min="1" value={formData.deliveryTime} onChange={(e) => setFormData(prev => ({...prev, deliveryTime: parseInt(e.target.value) || 1}))} className="input-field" />
             </div>
           </div>
-          <div className="bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-900/30 p-4 rounded-lg text-sm flex gap-3">
-            <Lock className="w-5 h-5 text-ink-500 flex-shrink-0 mt-0.5" />
+          <div className="flex gap-3 rounded-md border border-ink-200 bg-ink-50 p-4 text-[0.8125rem] dark:border-dark-border dark:bg-dark-surface-2">
+            <Lock className="mt-0.5 h-4 w-4 flex-shrink-0 text-ink-500 dark:text-ink-400" strokeWidth={1.75} />
             <div>
-              <p className="font-semibold text-ink-500 mb-1">Secure Escrow Payment</p>
-              <p className="text-ink-500">Your ₹{formData.price} payment will be held securely in escrow and released to the freelancer only after you approve the delivered work.</p>
+              <p className="mb-1 font-medium text-ink-900 dark:text-ink-100">Secure escrow payment</p>
+              <p className="leading-relaxed text-ink-500 dark:text-ink-400">Your ₹{formData.price} payment is held in escrow and released to the freelancer only after you approve the delivered work.</p>
             </div>
           </div>
-          <button type="submit" disabled={isLoading} className="w-full bg-green-600 text-white font-bold py-3 rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors shadow-sm">
-            {isLoading ? "Processing..." : `Pay ₹${formData.price.toLocaleString("en-IN")} & Start Order`}
-          </button>
-          <PaymentMethodBadges />
+          </div>
+          <div className="modal-footer flex-col items-stretch gap-3">
+            <button type="submit" disabled={isLoading} className="btn-primary btn-lg w-full">
+              {isLoading ? "Processing…" : `Pay ₹${formData.price.toLocaleString("en-IN")} & start order`}
+            </button>
+            <PaymentMethodBadges />
+          </div>
         </form>
       </div>
     </div>
@@ -1340,10 +1358,14 @@ function PostProjectForm() {
   const today = new Date().toISOString().split('T')[0];
 
   return (
-    <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-2xl shadow-sm p-6">
-      <form onSubmit={handleSubmit} className="space-y-6">
+    <div className="card p-5 sm:p-6">
+      <div className="mb-5 border-b border-ink-200 pb-4 dark:border-dark-border">
+        <h2 className="section-title">Project brief</h2>
+        <p className="section-note mt-0.5">The clearer the brief, the better the proposals.</p>
+      </div>
+      <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+            <label className="field-label">
               Project Title *
             </label>
             <input
@@ -1357,7 +1379,7 @@ function PostProjectForm() {
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+            <label className="field-label">
               Category *
             </label>
             <select
@@ -1376,7 +1398,7 @@ function PostProjectForm() {
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+            <label className="field-label">
               Project Description *
             </label>
             <textarea
@@ -1390,7 +1412,7 @@ function PostProjectForm() {
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+            <label className="field-label">
               Project Deadline *
             </label>
             <input
@@ -1404,20 +1426,21 @@ function PostProjectForm() {
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+            <label className="field-label">
               Required Skills
             </label>
             <div className="flex flex-wrap gap-2 mb-2.5">
               {formData.skills.map((skill) => (
                 <span
                   key={skill}
-                  className="bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300 px-3 py-1 rounded-full text-sm flex items-center space-x-1.5 border border-primary-100 dark:border-primary-800/40"
+                  className="chip gap-1"
                 >
                   <span>{skill}</span>
                   <button
                     type="button"
                     onClick={() => removeSkill(skill)}
-                    className="text-primary-500 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-200 transition-colors font-bold"
+                    className="text-ink-400 transition-colors hover:text-ink-900 dark:hover:text-ink-50"
+                    aria-label={`Remove ${skill}`}
                   >
                     ×
                   </button>
@@ -1438,21 +1461,18 @@ function PostProjectForm() {
             />
           </div>
 
-          <div className="bg-primary-50 dark:bg-primary-950/20 border border-primary-100 dark:border-primary-900/30 p-4 rounded-xl">
-            <h4 className="font-semibold text-primary-900 dark:text-primary-300 mb-2">Tips for a successful project:</h4>
-            <ul className="text-sm text-primary-700 dark:text-primary-400 space-y-1.5">
-              <li>• Be specific about your requirements and deliverables</li>
-              <li>• Set a realistic budget and timeline</li>
-              <li>• Include examples or references if possible</li>
-              <li>• Respond promptly to freelancer questions</li>
+          <div className="rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2">
+            <h4 className="mb-2 text-[0.8125rem] font-medium text-ink-900 dark:text-ink-100">Tips for a successful project</h4>
+            <ul className="space-y-1.5 text-[0.75rem] leading-relaxed text-ink-500 dark:text-ink-400">
+              <li>· Be specific about your requirements and deliverables</li>
+              <li>· Set a realistic budget and timeline</li>
+              <li>· Include examples or references if possible</li>
+              <li>· Respond promptly to freelancer questions</li>
             </ul>
           </div>
 
-          <button
-            type="submit"
-            className="w-full btn-primary py-3 active:scale-[0.99] transition-transform"
-          >
-            Post Project
+          <button type="submit" className="btn-primary btn-lg w-full">
+            Post project
           </button>
         </form>
     </div>

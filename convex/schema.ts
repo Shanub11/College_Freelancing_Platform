@@ -322,6 +322,18 @@ const applicationTables = {
     verified: v.boolean(),
   }).index("by_email", ["email"]),
 
+  // Single-use password reset links. Only the SHA-256 hash of the emailed
+  // token is stored; rows are deleted when the link is used or superseded.
+  passwordResetTokens: defineTable({
+    userId: v.id("users"),
+    tokenHash: v.string(),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+    usedAt: v.optional(v.number()),
+  })
+    .index("by_tokenHash", ["tokenHash"])
+    .index("by_user", ["userId"]),
+
   // Categories for organization
   categories: defineTable({
     name: v.string(),
@@ -339,6 +351,8 @@ const applicationTables = {
     creatorId: v.id("users"),
     reason: v.string(),
     description: v.string(),
+    // Disputed portion of the order value, when the ticket is about money.
+    amount: v.optional(v.number()),
     status: v.union(
       v.literal("open"),
       v.literal("resolved_refund"),
@@ -364,10 +378,12 @@ const applicationTables = {
     razorpayRefundId: v.optional(v.string()),
     amount: v.number(),
     status: v.union(
-      v.literal("pending"), // Client needs to pay
-      v.literal("funded"),  // Payment held in escrow
-      v.literal("released"), // Paid out to freelancer
-      v.literal("refunded")  // Refunded to client
+      v.literal("pending"),    // Client needs to pay
+      v.literal("funded"),     // Payment held in escrow
+      v.literal("releasing"),  // Claimed by one release worker; transfer in flight
+      v.literal("released"),   // Paid out to freelancer
+      v.literal("refunding"),  // Claimed by one refund worker; refund in flight
+      v.literal("refunded")    // Refunded to client
     ),
     // Soft delete — never hard-delete payment records.
     deletedAt: v.optional(v.number()),
@@ -405,6 +421,17 @@ const applicationTables = {
     .index("by_user_and_action", ["userId", "action"])
     .index("by_timestamp", ["timestamp"]),
 
+  // Rate limiting for callers with no account (public contact form, password
+  // reset). The subject is a one-way hash of the identifying value (usually
+  // an email), so the table never stores the address itself.
+  abuseThrottles: defineTable({
+    scope: v.string(),        // e.g. "contact_form_email"
+    key: v.string(),          // hashed identifier
+    timestamp: v.number(),
+  })
+    .index("by_scope_and_key", ["scope", "key"])
+    .index("by_timestamp", ["timestamp"]),
+
   // Contact form submissions (public & authenticated)
   contactMessages: defineTable({
     name: v.string(),
@@ -412,6 +439,7 @@ const applicationTables = {
     subject: v.string(),
     message: v.string(),
     projectId: v.optional(v.string()),   // optional project/order reference
+    orderId: v.optional(v.string()),     // order the support request came from
     userId: v.optional(v.id("users")),   // populated if user is logged in
     status: v.union(
       v.literal("open"),
@@ -500,6 +528,20 @@ const applicationTables = {
   })
     .index("by_user", ["userId"])
     .index("by_user_and_skill", ["userId", "skillName"]),
+
+  // Single-use links emailed to verify a sign-up's login address. Only the
+  // SHA-256 hash is stored. Used/expired rows are kept: their presence is what
+  // distinguishes an account that entered the link flow (and must verify) from
+  // a legacy account created before verification existed.
+  emailVerificationTokens: defineTable({
+    userId: v.id("users"),
+    tokenHash: v.string(),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+    usedAt: v.optional(v.number()),
+  })
+    .index("by_user", ["userId"])
+    .index("by_tokenHash", ["tokenHash"]),
 };
 
 export default defineSchema({

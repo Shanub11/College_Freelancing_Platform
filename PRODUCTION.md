@@ -27,7 +27,8 @@ Convex dashboard). Until they are set, the corresponding feature is broken in pr
 | --- | --- |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Live-mode keys. Production currently holds test keys copied from dev, so no real payment can succeed. |
 | `RAZORPAY_WEBHOOK_SECRET` | Must match the webhook registered against `https://combative-rooster-745.convex.site/razorpay`. A placeholder silently rejects every webhook. |
-| `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | Real OAuth client. The current value is a placeholder and the secret is unset, so Google sign-in fails. Add `https://combative-rooster-745.convex.site/api/auth/callback/google` as an authorised redirect URI. |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Real OAuth client. The current value is a placeholder and the secret is unset, so Google sign-in fails. These exact names are what `@auth/core` reads (`AUTH_GOOGLE_CLIENT_ID`/`_SECRET` do nothing). Add `https://combative-rooster-745.convex.site/api/auth/callback/google` as an authorised redirect URI. |
+| `JWT_PRIVATE_KEY`, `JWKS` | Convex Auth signing keys; sessions cannot be issued without them. Generate a matching pair with `npx @convex-dev/auth` — do not hand-write or reuse another deployment's keys. |
 | `ADMIN_EMAILS` | Comma-separated founder/ops emails. Without it no admin exists and the admin dashboard is unreachable. |
 | `BREVO_FROM_EMAIL`, `BREVO_FROM_NAME` | Sender must be a validated sender or on an authenticated domain in Brevo, or Brevo accepts the send and drops the message. `collegegig.in` still needs its DNS records added in Brevo. |
 | `APP_URL` | Absolute base URL used in email links (falls back to `SITE_URL`). Set to the real public origin once a custom domain is live. |
@@ -36,7 +37,92 @@ Convex dashboard). Until they are set, the corresponding feature is broken in pr
 
 Also confirm `BREVO_API_KEY` is the live key on production (it is set).
 
+## Money paths: escrow state machine
+
+Payments move `pending → funded → releasing → released` (or
+`funded → refunding → refunded`). The transition out of `funded` is claimed by a
+single Convex mutation, so two completion paths (client click, auto-complete
+timer, admin resolve, dispute resolution) cannot both call Razorpay. Duplicate
+completion after `released`/`refunded` returns success without moving money.
+
+If Razorpay rejects a transfer or refund, the claim is reverted to `funded` and
+the action throws, so it can be retried; operators get an alert either way.
+
+**Manual reconciliation is required when a payment is stuck in `releasing` or
+`refunding`.** That state means the provider call may have succeeded but the
+row could not be updated (for example a crash between the two). A retry is
+deliberately blocked so no second payout can happen. To resolve:
+
+1. Look up the transfer/refund in the Razorpay dashboard by payment id
+   (`razorpayPaymentId`) and amount.
+2. If the transfer exists, set the payment row to `released` and store its id
+   in `razorpayTransferId` (refund: `refunded` + `razorpayRefundId`).
+3. If it does not exist, set the row back to `funded`. The normal flow can then
+   release or refund it again.
+
+Never set a `releasing`/`refunding` row back to `funded` without confirming in
+Razorpay that the transfer/refund does not exist.
+
+## Operations alerting
+
+`email.sendAdminAlert` emails every address in `ADMIN_EMAILS` (falling back to
+`support@collegegig.in` when it is unset) for: a new dispute/support ticket, a
+failed escrow release or refund, an escrow transfer created but not recorded,
+and a failed payout onboarding. Admin queues are otherwise pull-only, so keep
+`ADMIN_EMAILS` set on the production deployment.
+
+## Notifications
+
+Every marketplace event writes an in-app row for the person who needs it, and
+never for the person who performed the action:
+
+| Event | Row | Recipient |
+| --- | --- | --- |
+| New chat message | `new_message` (no body text, throttled to one per thread per 15 min) | the other participant |
+| Payment funded | `payment_received` | freelancer |
+| Escrow released | `funds_released` + payout email, written by `payments.markAsReleased` so every release path (client button, normal completion, auto-complete, dispute/admin) produces one row | freelancer |
+| Refund settled | `refund_processed` (amount + order title only) | client |
+| Dispute/support ticket opened | `dispute_opened` | counter-party |
+| Dispute resolved | `dispute_resolved` + email to both parties | both parties |
+| Both reviews submitted | `review_received` describing the review each person received | both parties (never about their own submission) |
+| Proposal received / accepted | `new_proposal` / `proposal_accepted` | client / freelancer |
+
+Notifications and emails contain order titles, amounts and event wording only;
+chat bodies stay encrypted and KYC fields (PAN, bank numbers, ID documents)
+never enter a notification or email body.
+
+## Repo-level launch gates
+
+- `.env.example` is the checked-in, secret-free template: copy it to
+  `.env.local` for local work. Convex-side values still go in the Convex
+  dashboard for the deployment that needs them.
+- `.github/workflows/ci.yml` runs codegen (when `CONVEX_DEPLOY_KEY` is
+  configured), both typechecks, `npm test` and `npm run build` on every push to
+  `main` and every pull request. Reproduce it locally with the commands in the
+  checklist below.
+
+## Account deletion coverage
+
+Deletion anonymizes the profile and removes: sessions and auth accounts,
+notifications, XP/badges/skills, rate limits and reset tokens, verification
+documents, profile/gig/project/proposal/message attachments, and the user's own
+chat messages. Messages sent by the other party are retained (they are that
+person's data and may be needed for an open order or dispute), and the
+conversation's plaintext `lastMessage` preview is cleared. Order deliverables and
+payment records are retained as financial/contract history, keyed to the
+anonymized identity. Accounts with an in-progress order cannot be deleted.
+
 ## Deploy steps
+
+Run the same gates CI runs before deploying:
+
+```
+npx convex codegen
+npx tsc -p convex --noEmit
+npx tsc -p . --noEmit
+npm test
+npm run build
+```
 
 1. `npx convex deploy` (backend; requires `CONVEX_DEPLOY_KEY` in `.env.local`).
 2. Push to `origin/main`; the GitHub → Vercel integration builds and promotes Production.

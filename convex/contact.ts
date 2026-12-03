@@ -2,7 +2,7 @@ import { v, ConvexError } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
-import { enforceRateLimit } from "./rateLimiter";
+import { enforceKeyedRateLimit, enforceRateLimit } from "./rateLimiter";
 import { Id } from "./_generated/dataModel";
 
 // ─── Public Mutation ────────────────────────────────────────────────────────
@@ -14,6 +14,7 @@ export const submitContactForm = mutation({
     subject: v.string(),
     message: v.string(),
     projectId: v.optional(v.string()),
+    orderId: v.optional(v.string()),
     source: v.union(v.literal("landing"), v.literal("dashboard")),
     // Honeypot field: bots fill every input; humans leave this blank.
     // Never render this in the UI. Server silently drops filled submissions.
@@ -43,12 +44,24 @@ export const submitContactForm = mutation({
     }
 
     // Rate limit authenticated users (3 per hour).
-    // Unauthenticated submissions are guarded by the honeypot above.
     if (userId) {
       await enforceRateLimit(
         ctx,
         userId as Id<"users">,
         "contact_form",
+        3,
+        60 * 60 * 1000,
+        "You can only send 3 messages per hour. Please try again later."
+      );
+    } else {
+      // Anonymous submissions have no user row to count against. Key the
+      // throttle on the (hashed) supplied address so signing out is not a way
+      // to flood the shared support inbox; the honeypot stays as the first
+      // line of defence against scripted form fills.
+      await enforceKeyedRateLimit(
+        ctx,
+        "contact_form_email",
+        args.email,
         3,
         60 * 60 * 1000,
         "You can only send 3 messages per hour. Please try again later."
@@ -61,6 +74,7 @@ export const submitContactForm = mutation({
       subject: args.subject,
       message: args.message,
       projectId: args.projectId || undefined,
+      orderId: args.orderId || undefined,
       userId: userId ?? undefined,
       status: "open",
       source: userId ? "dashboard" : args.source,

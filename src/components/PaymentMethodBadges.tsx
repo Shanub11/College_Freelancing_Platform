@@ -9,7 +9,7 @@ import { CreditCard, Landmark, Lock } from "lucide-react";
 export function PaymentMethodBadges() {
   return (
     <div className="flex flex-col items-center gap-2 mt-2">
-      <p className="text-xs text-gray-500 dark:text-gray-400 font-medium tracking-wide uppercase">
+      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
         Accepted payment methods
       </p>
       <div className="flex items-center justify-center gap-2 flex-wrap">
@@ -31,19 +31,19 @@ export function PaymentMethodBadges() {
           <span className="text-ink-700 dark:text-ink-200 font-bold text-xs">Paytm</span>
         </div>
         {/* Cards */}
-        <div className="flex items-center gap-1.5 bg-gray-50 dark:bg-dark-surface-2 border border-gray-200 dark:border-dark-border px-2 py-1 rounded-md">
-          <CreditCard className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
-          <span className="text-gray-600 dark:text-gray-300 text-xs">Cards</span>
+        <div className="flex items-center gap-1.5 rounded border border-ink-200 bg-ink-50 px-2 py-1 dark:border-dark-border dark:bg-dark-surface-2">
+          <CreditCard className="h-3 w-3 text-ink-500 dark:text-ink-400" />
+          <span className="text-[0.6875rem] font-medium text-ink-600 dark:text-ink-300">Cards</span>
         </div>
         {/* Net Banking */}
-        <div className="flex items-center gap-1.5 bg-gray-50 dark:bg-dark-surface-2 border border-gray-200 dark:border-dark-border px-2 py-1 rounded-md">
-          <Landmark className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
-          <span className="text-gray-600 dark:text-gray-300 text-xs">NetBanking</span>
+        <div className="flex items-center gap-1.5 rounded border border-ink-200 bg-ink-50 px-2 py-1 dark:border-dark-border dark:bg-dark-surface-2">
+          <Landmark className="h-3 w-3 text-ink-500 dark:text-ink-400" />
+          <span className="text-[0.6875rem] font-medium text-ink-600 dark:text-ink-300">NetBanking</span>
         </div>
       </div>
       {/* Trust indicator */}
-      <p className="text-[10px] text-gray-500 dark:text-gray-400 flex items-center gap-1">
-        <Lock className="w-3 h-3" />
+      <p className="flex items-center gap-1 text-[0.625rem] text-ink-500 dark:text-ink-400">
+        <Lock className="h-3 w-3" />
         <span>Secured by Razorpay · 256-bit SSL encryption</span>
       </p>
     </div>

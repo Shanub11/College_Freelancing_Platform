@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { query, mutation } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { enforceRateLimit } from "./rateLimiter";
+import { assertNotSuspended } from "./lib/accountStatus";
 import { Id } from "./_generated/dataModel";
 import { enforceModerationOnFields } from "./moderation";
 
@@ -120,6 +121,8 @@ export const createGig = mutation({
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Not authenticated");
+
+    await assertNotSuspended(ctx, userId as Id<"users">);
 
     await enforceModerationOnFields(ctx, userId as Id<"users">, [
       { fieldName: "gig title", value: args.title },
@@ -314,6 +317,8 @@ export const updateGig = mutation({
       throw new Error("Gig not found or unauthorized");
     }
 
+    await assertNotSuspended(ctx, userId as Id<"users">);
+
     // Apply the same server-side validation as createGig so a
     // freelancer cannot use the update path to bypass the creation rules.
     if (args.title !== undefined) {
@@ -360,6 +365,8 @@ export const toggleGigStatus = mutation({
     if (!gig || gig.freelancerId !== userId) {
       throw new Error("Gig not found or unauthorized");
     }
+
+    await assertNotSuspended(ctx, userId as Id<"users">);
 
     const newIsActive = !gig.isActive;
     await ctx.db.patch(args.gigId, { isActive: newIsActive });

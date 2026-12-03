@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query, mutation } from "./_generated/server";
+import { query, mutation, internalQuery } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { MutationCtx, QueryCtx } from "./_generated/server";
 import { paginationOptsValidator } from "convex/server";
@@ -8,7 +8,7 @@ import { Doc, Id } from "./_generated/dataModel";
 import { enforceModerationOnFields } from "./moderation";
 import { internal } from "./_generated/api";
 import { isBootstrapAdminEmail } from "./lib/adminBootstrap";
-import { isEmailVerified } from "./lib/emailVerification";
+
 
 type ProfilePortfolioItem = NonNullable<Doc<"profiles">["portfolioItems"]>[number];
 
@@ -56,6 +56,23 @@ export const getCurrentProfile = query({
       portfolioItems,
       profilePictureUrl: profile.profilePicture ? await ctx.storage.getUrl(profile.profilePicture) : null,
     };
+  },
+});
+
+/**
+ * Server-side suspension flag for actions (which can only read through
+ * queries). Returns false for a missing profile: the write paths reject
+ * missing profiles on their own.
+ */
+export const getSuspensionState = internalQuery({
+  args: { userId: v.id("users") },
+  returns: v.boolean(),
+  handler: async (ctx, args) => {
+    const profile = await ctx.db
+      .query("profiles")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .unique();
+    return profile?.isSuspended === true;
   },
 });
 
@@ -118,6 +135,20 @@ export const createProfile = mutation({
     // userType: "admin" directly in the dashboard.
     const userType = args.userType;
 
+    // Password sign-ups start unverified; the signup mail (scheduled by the
+    // auth callback) carries the link. OAuth sign-ups arrive verified. A
+    // profile created after verification inherits that state.
+    const signInAccounts = await ctx.db
+      .query("authAccounts")
+      .withIndex("userIdAndProvider", (q) => q.eq("userId", userId))
+      .collect();
+    const signsInWithOAuth = signInAccounts.some(
+      (account) => account.provider !== "password"
+    );
+    const userRecord = await ctx.db.get(userId);
+    const emailVerified =
+      signsInWithOAuth || userRecord?.emailVerificationTime !== undefined;
+
     const profileId = await ctx.db.insert("profiles", {
       userId,
       userType: userType,
@@ -138,13 +169,22 @@ export const createProfile = mutation({
       linkedin: args.linkedin,
       industry: args.industry,
       teamSize: args.teamSize,
-      // OAuth sign-ups arrive with a verified address; password sign-ups are
-      // asked to verify from Account Settings before their first transaction.
-      emailVerified: await isEmailVerified(ctx, userId, null),
+      emailVerified,
       isAdmin: false,
       isVerified: false,
       totalReviews: 0,
     });
+
+    // Best-effort second trigger: the auth callback already queues the signup
+    // mail, and the action itself is idempotent (it will not send a duplicate
+    // while a link is in flight).
+    if (!emailVerified) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.emailVerificationActions.sendSignupVerification,
+        { userId, providerType: "credentials" }
+      );
+    }
 
     // Log activity
     await ctx.db.insert("activityLogs", {

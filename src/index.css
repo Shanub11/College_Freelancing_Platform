@@ -6,6 +6,13 @@
    CollegeGig — design system
    Warm paper, near-black ink, hairline rules. One signal
    colour (burnt orange) reserved for emphasis, never decor.
+
+   Scale
+   -----
+   surfaces    paper → surface → tertiary
+   radii       4px controls · 6px buttons/inputs · 8px cards · 10px modals
+   type        11–13 supporting · 14–15 body/UI · 20–32 headings · serif display
+   spacing     4 / 8 / 12 / 16 / 20 / 24 / 32 / 48
    ========================================================= */
 
 :root {
@@ -15,14 +22,27 @@
   --color-surface-tertiary: #efebe1;
   --color-ink: #14140f;
   --color-ink-secondary: #4a4438;
-  --color-ink-muted: #7e745f;
+  --color-ink-muted: #6f654f;
   --color-line: #e2ddcf;
   --color-line-strong: #cfc8b6;
+  --color-input: #ffffff;
   --color-accent: #b4441c;
   --color-primary: #1e1c15;
   --color-primary-hover: #33302a;
   --radius-lg: 8px;
   --radius-xl: 10px;
+
+  --success-fg: #33562f;
+  --success-bg: #edf3ea;
+  --success-bd: #c9dbc4;
+  --warning-fg: #7a5410;
+  --warning-bg: #faf2de;
+  --warning-bd: #e8d6a8;
+  --danger-fg: #8e2a1f;
+  --danger-bg: #faedeb;
+  --danger-bd: #ebc9c3;
+
+  color-scheme: light;
 }
 
 .dark {
@@ -35,9 +55,22 @@
   --color-ink-muted: #938a76;
   --color-line: #2f2c24;
   --color-line-strong: #3d392f;
+  --color-input: #201f1a;
   --color-accent: #d98a5f;
   --color-primary: #f5f2e9;
   --color-primary-hover: #ffffff;
+
+  --success-fg: #a9c6a4;
+  --success-bg: rgba(79, 122, 82, 0.14);
+  --success-bd: rgba(79, 122, 82, 0.32);
+  --warning-fg: #dcc08a;
+  --warning-bg: rgba(176, 124, 37, 0.14);
+  --warning-bd: rgba(176, 124, 37, 0.32);
+  --danger-fg: #e2a99f;
+  --danger-bg: rgba(178, 58, 44, 0.14);
+  --danger-bd: rgba(178, 58, 44, 0.32);
+
+  color-scheme: dark;
 }
 
 @layer base {
@@ -95,11 +128,22 @@
     outline-offset: 2px;
   }
 
-  /* Keep native inputs from inheriting the old heavy radius look. */
   input,
   textarea,
   select {
     font: inherit;
+  }
+
+  /* Native selects/date pickers follow the theme instead of staying white. */
+  select,
+  input[type="date"],
+  input[type="time"] {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+  }
+
+  img {
+    color: transparent;
   }
 }
 
@@ -123,7 +167,7 @@
   }
 
   .eyebrow {
-    @apply font-mono text-[11px] uppercase tracking-[0.18em] text-ink-500 dark:text-ink-400;
+    @apply font-mono text-[11px] uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400;
   }
 
   .prose-lede {
@@ -134,21 +178,50 @@
     @apply border-t border-ink-200 dark:border-dark-border;
   }
 
+  /* Page-level headings used by the dashboards and public pages. */
+  .page-title {
+    @apply font-display text-[1.9rem] sm:text-[2.15rem] leading-[1.1] text-ink-900 dark:text-ink-50;
+  }
+
+  .page-subtitle {
+    @apply mt-1 text-[0.875rem] leading-relaxed text-ink-500 dark:text-ink-400;
+  }
+
+  .section-title {
+    @apply text-[1.0625rem] font-semibold tracking-[-0.01em] text-ink-900 dark:text-ink-50;
+  }
+
+  .section-note {
+    @apply text-[0.8125rem] leading-relaxed text-ink-500 dark:text-ink-400;
+  }
+
+  .field-label {
+    @apply block text-[0.8125rem] font-medium text-ink-700 dark:text-ink-200 mb-1.5;
+  }
+
+  .hint {
+    @apply text-[0.75rem] leading-relaxed text-ink-500 dark:text-ink-400;
+  }
+
   /* ---------- Containers ---------- */
   .section-container {
     @apply max-w-6xl mx-auto px-5 sm:px-8 lg:px-10;
   }
 
   .card {
-    @apply bg-white dark:bg-dark-surface
+    @apply bg-[var(--color-surface)]
            border border-ink-200 dark:border-dark-border
-           rounded-lg
+           rounded-container
            transition-colors duration-200;
   }
 
   .card-hover {
-    @apply card hover:border-ink-300 dark:hover:border-dark-border
+    @apply card hover:border-ink-300 dark:hover:border-line-strong
            hover:shadow-card-hover cursor-pointer;
+  }
+
+  .card-pad {
+    @apply card p-5 sm:p-6;
   }
 
   .glass-card {
@@ -160,92 +233,166 @@
   }
 
   .surface-panel {
-    @apply bg-white dark:bg-dark-surface border border-ink-200 dark:border-dark-border rounded-lg;
+    @apply bg-[var(--color-surface)] border border-ink-200 dark:border-dark-border rounded-container;
   }
 
-  /* ---------- Buttons ---------- */
-  .btn-primary {
+  .divider {
+    @apply border-t border-ink-200 dark:border-dark-border;
+  }
+
+  /* ---------- Buttons ----------
+     One geometry for every button: 36px tall, 6px radius, 14px medium.
+     11px mono uppercase is reserved for labels, never for buttons. */
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-accent,
+  .btn-danger,
+  .btn-danger-quiet {
     @apply inline-flex items-center justify-center gap-2
-           bg-primary-600 text-white
-           px-5 py-2.5 rounded
-           text-[0.875rem] font-medium tracking-[-0.01em]
-           hover:bg-primary-700
-           active:translate-y-px
-           transition-colors duration-150
-           disabled:opacity-45 disabled:cursor-not-allowed disabled:active:translate-y-0;
+           h-9 px-4 rounded-md
+           whitespace-nowrap
+           text-[0.875rem] font-medium tracking-[-0.005em]
+           select-none
+           transition-[background-color,border-color,color,box-shadow] duration-150
+           focus-visible:outline-none
+           focus-visible:ring-2 focus-visible:ring-accent/35
+           focus-visible:ring-offset-2 focus-visible:ring-offset-[#F7F5EF]
+           dark:focus-visible:ring-offset-[#12120E]
+           disabled:opacity-45 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-y-0;
+  }
+
+  .btn-primary {
+    @apply bg-primary-600 text-white
+           hover:bg-primary-700 active:bg-primary-800
+           dark:bg-ink-50 dark:text-ink-900 dark:hover:bg-white dark:active:bg-ink-100;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2
-           bg-white dark:bg-dark-surface
-           text-ink-900 dark:text-ink-100
-           px-5 py-2.5 rounded
-           text-[0.875rem] font-medium
+    @apply bg-[var(--color-surface)] text-ink-800 dark:text-ink-100
            border border-ink-300 dark:border-dark-border
-           hover:border-ink-500 dark:hover:border-ink-500
            hover:bg-ink-50 dark:hover:bg-dark-surface-2
-           transition-colors duration-150;
+           hover:border-ink-400 dark:hover:border-line-strong
+           active:bg-ink-100 dark:active:bg-dark-surface-2;
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2
-           text-ink-600 dark:text-ink-300
-           px-3 py-2 rounded
-           text-[0.875rem] font-medium
+    @apply bg-transparent text-ink-600 dark:text-ink-300
            hover:bg-ink-100 dark:hover:bg-dark-surface-2
-           hover:text-ink-900 dark:hover:text-white
-           transition-colors duration-150;
+           hover:text-ink-900 dark:hover:text-ink-50;
   }
 
   .btn-accent {
-    @apply inline-flex items-center justify-center gap-2
-           bg-accent text-white
-           px-5 py-2.5 rounded
-           text-[0.875rem] font-medium
-           hover:bg-accent-700
-           active:translate-y-px
+    @apply bg-accent text-white hover:bg-accent-700 active:bg-accent-700;
+  }
+
+  .btn-danger {
+    @apply bg-danger-600 text-white hover:bg-[#85271d] active:bg-[#741f17];
+  }
+
+  .btn-danger-quiet {
+    @apply bg-transparent text-[var(--danger-fg)] border border-transparent
+           hover:bg-[var(--danger-bg)] hover:border-[var(--danger-bd)];
+  }
+
+  .btn-sm {
+    @apply h-8 px-3 text-[0.8125rem] gap-1.5 rounded;
+  }
+
+  .btn-lg {
+    @apply h-10 px-5 text-[0.9375rem];
+  }
+
+  .btn-icon {
+    @apply inline-flex items-center justify-center
+           h-9 w-9 rounded-md
+           text-ink-500 dark:text-ink-400
+           hover:bg-ink-100 dark:hover:bg-dark-surface-2
+           hover:text-ink-900 dark:hover:text-ink-50
            transition-colors duration-150
-           disabled:opacity-45 disabled:cursor-not-allowed;
+           focus-visible:outline-none
+           focus-visible:ring-2 focus-visible:ring-accent/35
+           focus-visible:ring-offset-2 focus-visible:ring-offset-[#F7F5EF]
+           dark:focus-visible:ring-offset-[#12120E];
+  }
+
+  .btn-icon-sm {
+    @apply h-8 w-8 rounded;
+  }
+
+  /* Legacy name kept for older markup. */
+  .auth-button {
+    @apply btn-primary w-full;
+  }
+
+  /* ---------- Menus / dropdowns ---------- */
+  .menu-panel {
+    @apply absolute right-0 top-[calc(100%+0.5rem)] z-50 w-60
+           overflow-hidden
+           rounded-container border border-ink-200 dark:border-dark-border
+           bg-[var(--color-surface)]
+           shadow-[0_12px_32px_-12px_rgba(20,20,15,0.28)]
+           animate-scale-in origin-top-right;
+  }
+
+  .menu-header {
+    @apply px-4 py-3 border-b border-ink-200 dark:border-dark-border
+           bg-ink-50/70 dark:bg-dark-surface-2/50;
+  }
+
+  .menu-item {
+    @apply flex w-full items-center gap-2.5 px-4 py-2.5 text-left
+           text-[0.8125rem] font-medium
+           text-ink-700 dark:text-ink-200
+           transition-colors duration-150
+           hover:bg-ink-100 dark:hover:bg-dark-surface-2
+           hover:text-ink-900 dark:hover:text-ink-50
+           focus-visible:outline-none focus-visible:bg-ink-100 dark:focus-visible:bg-dark-surface-2;
+  }
+
+  .menu-item-danger {
+    @apply menu-item text-[var(--danger-fg)] hover:text-[var(--danger-fg)]
+           hover:bg-[var(--danger-bg)];
   }
 
   /* ---------- Forms ---------- */
-  .input-field {
-    @apply w-full px-3.5 py-2.5 rounded
-           bg-white dark:bg-dark-surface
-           border border-ink-300 dark:border-dark-border
-           text-ink-900 dark:text-ink-100
-           placeholder-ink-400 dark:placeholder-ink-500
-           text-[0.9375rem]
-           focus:border-ink-700 dark:focus:border-ink-400
-           focus:ring-2 focus:ring-accent/15
-           outline-none transition-colors duration-150;
-  }
-
+  .input-field,
   .auth-input-field {
-    @apply w-full px-3.5 py-2.5 rounded
-           bg-white dark:bg-dark-surface
-           border border-ink-300 dark:border-dark-border
+    @apply w-full h-10 px-3 rounded-md
+           bg-[var(--color-input)]
+           border border-ink-300 dark:border-line-strong
            text-ink-900 dark:text-ink-100
-           placeholder-ink-400 dark:placeholder-ink-500
-           text-[0.9375rem]
-           focus:border-ink-700 dark:focus:border-ink-400
+           placeholder:text-ink-400 dark:placeholder:text-ink-400
+           text-[0.875rem]
+           transition-[border-color,box-shadow] duration-150
+           hover:border-ink-400 dark:hover:border-line-strong
+           focus:border-ink-700 dark:focus:border-ink-300
            focus:ring-2 focus:ring-accent/15
-           outline-none transition-colors duration-150;
+           focus:outline-none
+           disabled:opacity-60 disabled:cursor-not-allowed
+           disabled:bg-ink-50 dark:disabled:bg-dark-surface-2;
   }
 
-  .auth-button {
-    @apply w-full inline-flex items-center justify-center gap-2
-           bg-primary-600 text-white px-4 py-2.5 rounded
-           text-[0.875rem] font-medium
-           hover:bg-primary-700
-           transition-colors duration-150
-           disabled:opacity-45 disabled:cursor-not-allowed;
+  textarea.input-field {
+    @apply h-auto py-2.5 leading-relaxed;
   }
 
-  /* ---------- Badges ---------- */
+  select.input-field {
+    @apply pr-8 cursor-pointer;
+  }
+
+  /* Field-level validation errors, paired with aria-invalid in the markup. */
+  .input-field[aria-invalid="true"],
+  .auth-input-field[aria-invalid="true"] {
+    border-color: var(--danger-fg);
+  }
+
+  /* ---------- Badges & status chips ---------- */
   .badge {
-    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px]
-           font-mono text-[10px] uppercase tracking-[0.12em] font-medium;
+    @apply inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px]
+           font-mono text-[10px] uppercase tracking-[0.1em] font-medium
+           leading-[1.4] whitespace-nowrap;
   }
 
   .badge-primary {
@@ -254,18 +401,112 @@
   }
 
   .badge-success {
-    @apply badge bg-success-50 text-success-700 border border-success-500/25
-           dark:bg-success-700/15 dark:text-green-300 dark:border-green-800;
+    @apply badge border;
+    color: var(--success-fg);
+    background-color: var(--success-bg);
+    border-color: var(--success-bd);
   }
 
   .badge-warning {
-    @apply badge bg-warning-50 text-warning-600 border border-warning-500/25
-           dark:bg-warning-600/15 dark:text-yellow-300 dark:border-yellow-800;
+    @apply badge border;
+    color: var(--warning-fg);
+    background-color: var(--warning-bg);
+    border-color: var(--warning-bd);
   }
 
   .badge-danger {
-    @apply badge bg-danger-50 text-danger-600 border border-danger-500/25
-           dark:bg-danger-600/15 dark:text-red-300 dark:border-red-900;
+    @apply badge border;
+    color: var(--danger-fg);
+    background-color: var(--danger-bg);
+    border-color: var(--danger-bd);
+  }
+
+  .badge-neutral {
+    @apply badge bg-ink-100 text-ink-600 border border-ink-200
+           dark:bg-dark-surface-2 dark:text-ink-300 dark:border-dark-border;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 px-2 py-1 rounded
+           text-[0.75rem] font-medium
+           bg-ink-100 text-ink-700
+           dark:bg-dark-surface-2 dark:text-ink-200;
+  }
+
+  .chip-success { color: var(--success-fg); background-color: var(--success-bg); }
+  .chip-warning { color: var(--warning-fg); background-color: var(--warning-bg); }
+  .chip-danger  { color: var(--danger-fg);  background-color: var(--danger-bg); }
+
+  /* ---------- Alerts ---------- */
+  .alert {
+    @apply flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between
+           rounded-container border px-4 py-3 text-[0.8125rem] leading-relaxed;
+  }
+
+  .alert-warning {
+    @apply alert border-[var(--warning-bd)] text-[var(--warning-fg)];
+    background-color: var(--warning-bg);
+  }
+
+  .alert-success {
+    @apply alert border;
+    color: var(--success-fg);
+    background-color: var(--success-bg);
+    border-color: var(--success-bd);
+  }
+
+  .alert-danger {
+    @apply alert border-[var(--danger-bd)] text-[var(--danger-fg)];
+    background-color: var(--danger-bg);
+  }
+
+  .alert-neutral {
+    @apply alert border-ink-200 dark:border-dark-border
+           bg-ink-50 dark:bg-dark-surface-2 text-ink-700 dark:text-ink-200;
+  }
+
+  /* ---------- Stats ---------- */
+  .stat-card {
+    @apply card px-5 py-4;
+  }
+
+  .stat-label {
+    @apply font-mono text-[10px] uppercase tracking-[0.14em] text-ink-500 dark:text-ink-400;
+  }
+
+  .stat-value {
+    @apply mt-1.5 font-display text-[1.75rem] leading-none text-ink-900 dark:text-ink-50;
+  }
+
+  /* ---------- Tables ---------- */
+  .data-table {
+    @apply w-full text-left text-[0.8125rem] border-collapse;
+  }
+
+  .data-table thead th {
+    @apply px-5 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em]
+           text-ink-500 dark:text-ink-400
+           bg-ink-50 dark:bg-dark-surface-2
+           border-b border-ink-200 dark:border-dark-border
+           whitespace-nowrap;
+  }
+
+  .data-table tbody td {
+    @apply px-5 py-3.5 align-top
+           text-ink-700 dark:text-ink-200
+           border-b border-ink-200/70 dark:border-dark-border/70;
+  }
+
+  .data-table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+
+  .data-table tbody tr {
+    @apply transition-colors;
+  }
+
+  .data-table tbody tr:hover {
+    @apply bg-ink-50/70 dark:bg-dark-surface-2/50;
   }
 
   /* ---------- Loading / empty states ---------- */
@@ -282,25 +523,79 @@
   }
 
   .empty-state {
-    @apply flex flex-col items-center justify-center p-10 text-center
-           border border-dashed border-ink-300 dark:border-dark-border rounded-lg
-           bg-white/60 dark:bg-dark-surface/40;
+    @apply flex flex-col items-center justify-center px-6 py-14 text-center
+           border border-dashed border-ink-300 dark:border-dark-border
+           rounded-container
+           bg-[var(--color-surface)];
   }
 
   .empty-state-icon {
-    @apply w-10 h-10 mb-3 text-ink-400 flex items-center justify-center;
+    @apply w-11 h-11 mb-3 rounded-full
+           flex items-center justify-center
+           bg-ink-100 dark:bg-dark-surface-2
+           text-ink-500 dark:text-ink-400;
   }
 
   /* ---------- Modals ---------- */
   .modal-overlay {
-    @apply fixed inset-0 bg-ink-900/50 z-50 flex items-center justify-center p-4
+    @apply fixed inset-0 z-50 flex items-center justify-center p-4
+           bg-ink-900/45 dark:bg-black/65 backdrop-blur-[2px]
            animate-fade-in;
   }
 
   .modal-content {
-    @apply bg-white dark:bg-dark-surface rounded-lg
+    @apply relative w-full max-h-[90vh] overflow-y-auto
+           bg-[var(--color-surface)] rounded-xl
            border border-ink-200 dark:border-dark-border
-           shadow-card-hover animate-scale-in max-h-[90vh] overflow-y-auto;
+           shadow-card-hover animate-scale-in;
+  }
+
+  .modal-header {
+    @apply flex items-start justify-between gap-4 px-5 sm:px-6 pt-5 pb-4
+           border-b border-ink-200 dark:border-dark-border;
+  }
+
+  .modal-body {
+    @apply px-5 sm:px-6 py-5;
+  }
+
+  .modal-footer {
+    @apply flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 py-4
+           border-t border-ink-200 dark:border-dark-border
+           bg-ink-50/60 dark:bg-dark-surface-2/40;
+  }
+
+  /* ---------- Navigation ---------- */
+  .nav-item {
+    @apply flex w-full items-center gap-2.5 px-3 py-2 rounded-md text-left
+           text-[0.84375rem] font-medium
+           text-ink-600 dark:text-ink-300
+           transition-colors duration-150
+           hover:bg-ink-100 dark:hover:bg-dark-surface-2
+           hover:text-ink-900 dark:hover:text-ink-50;
+  }
+
+  .nav-item-active {
+    @apply bg-ink-900 text-[#F7F5EF] hover:bg-ink-900 hover:text-[#F7F5EF]
+           dark:bg-ink-50 dark:text-ink-900 dark:hover:bg-ink-50 dark:hover:text-ink-900;
+  }
+
+  .nav-item svg {
+    @apply shrink-0;
+  }
+
+  .tab {
+    @apply inline-flex items-center gap-1.5 h-8 px-3 rounded
+           text-[0.8125rem] font-medium whitespace-nowrap
+           text-ink-600 dark:text-ink-300
+           transition-colors duration-150
+           hover:bg-ink-100 dark:hover:bg-dark-surface-2
+           hover:text-ink-900 dark:hover:text-ink-50;
+  }
+
+  .tab-active {
+    @apply bg-ink-900 text-[#F7F5EF] hover:bg-ink-900 hover:text-[#F7F5EF]
+           dark:bg-ink-50 dark:text-ink-900 dark:hover:bg-ink-50 dark:hover:text-ink-900;
   }
 
   /* ---------- Small bits ---------- */
@@ -338,12 +633,12 @@
   .delay-500 { animation-delay: 500ms; }
 
   /* Legacy helpers kept so older components do not break — all flattened. */
-  .glass { @apply bg-white dark:bg-dark-surface border border-ink-200 dark:border-dark-border; }
+  .glass { @apply bg-[var(--color-surface)] border border-ink-200 dark:border-dark-border; }
   .glass-dark { @apply bg-ink-900 border border-ink-700; }
   .bg-gradient-primary { @apply bg-ink-900; }
   .bg-gradient-hero { background: var(--color-paper); }
   .bg-gradient-mesh { background: none; }
-  .gradient-text { @apply text-ink-900 dark:text-white; }
+  .gradient-text { @apply text-ink-900 dark:text-ink-50; }
 
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -358,4 +653,55 @@
 
 .accent-text {
   @apply text-ink-600 dark:text-ink-300;
+}
+
+/* =========================================================
+   Reduced motion
+   Nothing may depend on motion to appear or to be usable: every
+   entrance animation lands immediately on its final frame, every
+   transition (including the 300ms sidebar slide) resolves at once,
+   and scrolling jumps instead of gliding. Durations are collapsed
+   rather than animations set to `none`, because the entrance
+   keyframes start at opacity 0 and an element with no animation
+   would keep that start state in browsers that apply it.
+   ========================================================= */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Explicit end state for entrance animations, so content is visible
+     even if the animation is skipped entirely (older engines, print,
+     or an `animation: none` override elsewhere). */
+  .animate-in,
+  .animate-fade-in,
+  .animate-fade-in-up,
+  .animate-fade-in-down,
+  .animate-slide-in-right,
+  .animate-slide-in-left,
+  .animate-scale-in,
+  .modal-overlay,
+  .modal-content,
+  .menu-panel {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  /* Spinners stop rotating but still read as a loading indicator: the
+     single highlighted arc becomes a full ring. */
+  .animate-spin {
+    animation: none !important;
+    border-top-color: currentColor;
+  }
 }

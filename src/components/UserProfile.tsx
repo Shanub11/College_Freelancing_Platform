@@ -153,22 +153,22 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
     <div className="border-t pt-6">
       <div className="flex items-start justify-between gap-4 mb-3">
         <div>
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white">Bank Details</h3>
-          <p className="text-xs text-gray-500 dark:text-gray-400 dark:text-gray-500">
+          <h3 className="section-title">Bank Details</h3>
+          <p className="text-xs text-gray-500 dark:text-ink-400">
             We store only IFSC, account holder name, and last 4 digits. PAN and full bank details are sent to Razorpay for Route KYC.
           </p>
         </div>
         <div className="flex flex-col items-end gap-2">
           {profile.bankAccountLast4 && (
-            <span className="text-xs bg-green-50 text-green-700 border border-green-100 px-2 py-1 rounded-full">
+            <span className="chip chip-success">
               Saved ****{profile.bankAccountLast4}
             </span>
           )}
-          <span className={`text-xs border px-2 py-1 rounded-full ${profile.isPayoutReady
-            ? "bg-green-50 text-green-700 border-green-100"
+          <span className={`${profile.isPayoutReady
+            ? "chip-success"
             : profile.payoutOnboardingStatus === "failed"
-              ? "bg-red-50 text-red-700 border-red-100"
-              : "bg-yellow-50 text-yellow-700 border-yellow-100"
+              ? "chip-danger"
+              : "chip-warning"
             }`}>
             {profile.isPayoutReady
               ? "Payout ready"
@@ -240,7 +240,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
   };
 
   if (profile.userType === "freelancer") {
-    if (!profileData) return <div className="text-center p-8 text-gray-500 dark:text-gray-400 dark:text-gray-500">Loading profile...</div>;
+    if (!profileData) return <div className="text-center p-8 text-gray-500 dark:text-ink-400">Loading profile...</div>;
 
     const { completedProjects, reviews, activityMap = {} } = profileData;
 
@@ -258,7 +258,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
     else if (completedProjects.length >= 3) level = "Rising Star";
 
     return (
-      <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-8 max-w-5xl mx-auto mt-4 relative">
+      <div className="card max-w-5xl mx-auto p-6 sm:p-8 relative">
         <div className="flex flex-col md:flex-row gap-8">
           {/* Left Column: Basic Info & Avatar */}
           <div className="md:w-1/3 flex flex-col items-center text-center">
@@ -267,85 +267,85 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
                 <img
                   src={profile.profilePictureUrl}
                   alt="Profile"
-                  className="w-32 h-32 rounded-full object-cover border-4 border-white shadow-md mb-4 group-hover:opacity-75 transition-opacity"
+                  className="h-28 w-28 rounded-full border border-ink-200 object-cover transition-opacity group-hover:opacity-75 dark:border-dark-border"
                   onError={(e) => { e.currentTarget.src = '/default-avatar.png'; }}
                 />
               ) : (
-                <div className="w-32 h-32 bg-gray-200 rounded-full flex items-center justify-center border-4 border-white shadow-md mb-4 group-hover:opacity-75 transition-opacity">
-                  <span className="text-4xl font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">
+                <div className="flex h-28 w-28 items-center justify-center rounded-full border border-ink-200 bg-ink-100 transition-opacity group-hover:opacity-75 dark:border-dark-border dark:bg-dark-surface-2">
+                  <span className="text-3xl font-medium text-ink-500 dark:text-ink-300">
                     {profile.firstName?.[0]}{profile.lastName?.[0]}
                   </span>
                 </div>
               )}
               <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                <span className="bg-black bg-opacity-50 text-white text-sm px-3 py-1 rounded">Change Photo</span>
+                <span className="rounded bg-ink-900/75 px-2.5 py-1 text-[0.75rem] font-medium text-[#F7F5EF]">Change photo</span>
               </div>
             </div>
-            <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">{profile.firstName} {profile.lastName}</h1>
-            <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500 font-medium capitalize">{profile.tagline || "Student Freelancer"}</p>
+            <h1 className="mt-3 font-display text-[1.75rem] leading-tight text-ink-900 dark:text-ink-50">{profile.firstName} {profile.lastName}</h1>
+            <p className="mt-0.5 text-[0.875rem] capitalize text-ink-500 dark:text-ink-400">{profile.tagline || "Student Freelancer"}</p>
 
-            <div className="mt-2 text-sm text-gray-500 dark:text-gray-400 dark:text-gray-500">
+            <div className="mt-2 text-sm text-gray-500 dark:text-ink-400">
               <p>{profile.collegeName || "College not specified"}</p>
               {profile.graduationYear && <p>Class of {profile.graduationYear}</p>}
             </div>
 
             {profile.isVerified && (
-              <div className="mt-4 bg-green-100 text-green-800 px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5">
+              <div className="badge-success mt-3">
                 <CheckCircle2 className="w-3 h-3" /> Verified Student
               </div>
             )}
 
-            <div className="mt-4 bg-primary-50 dark:bg-primary-900/10 text-ink-500 px-4 py-2 rounded-lg w-full">
-              <p className="text-sm font-semibold mb-1">Freelancer Tier</p>
-              <p className="text-lg font-bold">{level}</p>
+            <div className="mt-4 w-full rounded-md border border-ink-200 bg-ink-50 px-4 py-3 dark:border-dark-border dark:bg-dark-surface-2">
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Freelancer tier</p>
+              <p className="mt-0.5 text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-100">{level}</p>
             </div>
           </div>
 
           {/* Right Column: Stats & LeetCode Style Progress */}
           <div className="md:w-2/3 space-y-6">
             {/* Gamification & Progress */}
-            <div className="bg-gray-50 dark:bg-dark-surface-2 p-4 rounded-lg border">
+            <div className="rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2">
               <div className="flex justify-between items-center mb-2">
                 <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">Profile Completeness</span>
                 <span className="text-sm font-bold text-primary-600 dark:text-primary-400">{completeness}%</span>
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-2.5">
-                <div className="bg-primary-600 h-2.5 rounded-full" style={{ width: `${completeness}%` }}></div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-200 dark:bg-dark-border">
+                <div className="h-1.5 rounded-full bg-ink-900 dark:bg-ink-100" style={{ width: `${completeness}%` }}></div>
               </div>
               {completeness < 100 && (
-                <p className="text-xs text-gray-500 dark:text-gray-400 dark:text-gray-500 mt-2">Add more details like a bio or profile picture to reach 100%.</p>
+                <p className="text-xs text-gray-500 dark:text-ink-400 mt-2">Add more details like a bio or profile picture to reach 100%.</p>
               )}
             </div>
 
             {/* Core Metrics */}
             <div className="grid grid-cols-3 gap-4">
-              <div className="bg-white dark:bg-dark-surface border rounded-lg p-4 text-center shadow-sm">
-                <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 text-xs font-semibold uppercase tracking-wider mb-1">Rating</p>
+              <div className="rounded-md border border-ink-200 bg-ink-50 p-4 text-center dark:border-dark-border dark:bg-dark-surface-2">
+                <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Rating</p>
                 <div className="flex items-center justify-center gap-1.5">
                   <span className="text-xl font-bold text-gray-900 dark:text-white">{profile.averageRating ? profile.averageRating.toFixed(1) : "New"}</span>
                   <Star className="w-4 h-4 text-yellow-400 fill-current" />
                 </div>
               </div>
-              <div className="bg-white dark:bg-dark-surface border rounded-lg p-4 text-center shadow-sm">
-                <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 text-xs font-semibold uppercase tracking-wider mb-1">Completed</p>
+              <div className="rounded-md border border-ink-200 bg-ink-50 p-4 text-center dark:border-dark-border dark:bg-dark-surface-2">
+                <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Completed</p>
                 <div className="flex items-center justify-center gap-1.5">
                   <span className="text-xl font-bold text-gray-900 dark:text-white">{completedProjects.length}</span>
-                  <Briefcase className="w-4 h-4 text-gray-400 dark:text-gray-500" />
+                  <Briefcase className="w-4 h-4 text-ink-500 dark:text-ink-400" />
                 </div>
               </div>
-              <div className="bg-white dark:bg-dark-surface border rounded-lg p-4 text-center shadow-sm">
-                <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 text-xs font-semibold uppercase tracking-wider mb-1">Success</p>
+              <div className="rounded-md border border-ink-200 bg-ink-50 p-4 text-center dark:border-dark-border dark:bg-dark-surface-2">
+                <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Success</p>
                 <div className="flex items-center justify-center gap-1.5">
                   <span className="text-xl font-bold text-gray-900 dark:text-white">{typeof profileData?.onTimeRate === 'number' ? profileData.onTimeRate + '%' : 'N/A'}</span>
                   <TrendingUp className="w-4 h-4 text-green-500" />
                 </div>
-                <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1">On-Time Delivery</p>
+                <p className="text-[10px] text-ink-500 dark:text-ink-400 mt-1">On-Time Delivery</p>
               </div>
             </div>
 
             {/* About Me */}
             <div>
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">About Me</h3>
+              <h3 className="section-title mb-2">About Me</h3>
               <textarea
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
@@ -358,12 +358,12 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
 
             {/* Skills */}
             <div>
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Skills</h3>
+              <h3 className="section-title mb-2">Skills</h3>
               <div className="flex flex-wrap gap-2 mb-2.5">
                 {skills.map((skill: string) => (
-                  <span key={skill} className="bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300 px-3 py-1 rounded-full text-sm flex items-center space-x-1.5 border border-primary-100 dark:border-primary-800/40">
+                  <span key={skill} className="chip gap-1.5">
                     <span>{skill}</span>
-                    <button type="button" onClick={() => removeSkill(skill)} className="text-primary-500 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-200 transition-colors flex items-center">
+                    <button type="button" onClick={() => removeSkill(skill)} className="flex items-center text-ink-400 transition-colors hover:text-ink-900 dark:hover:text-ink-50" aria-label={`Remove ${skill}`}>
                       <X className="w-3 h-3" />
                     </button>
                   </span>
@@ -386,10 +386,10 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
             {/* Portfolio Editing */}
             <div className="mt-8 border-t pt-6">
               <div className="flex justify-between items-center mb-4">
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white">Portfolio</h3>
+                <h3 className="section-title">Portfolio</h3>
                 <button
                   onClick={() => setIsAddingPortfolio(true)}
-                  className="text-sm bg-primary-50 dark:bg-primary-900/10 text-primary-600 dark:text-primary-400 px-3 py-1 rounded hover:bg-primary-100 dark:bg-primary-900/20 font-medium"
+                  className="btn-secondary btn-sm"
                 >
                   + Add Project
                 </button>
@@ -474,7 +474,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
                           setIsAddingPortfolio(false);
                           setNewPortfolioItem({ title: "", description: "", link: "", image: null, imageUrl: null });
                         }}
-                        className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:bg-dark-surface-2 rounded transition-colors"
+                        className="px-3 py-1.5 text-sm text-gray-600 dark:text-ink-400 hover:bg-gray-100 dark:bg-dark-surface-2 rounded transition-colors"
                       >
                         Cancel
                       </button>
@@ -495,7 +495,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
                           setNewPortfolioItem({ title: "", description: "", link: "", image: null, imageUrl: null });
                           setIsAddingPortfolio(false);
                         }}
-                        className="px-3 py-1.5 text-sm bg-primary-600 text-white rounded hover:bg-primary-700 disabled:opacity-50 transition-colors"
+                        className="btn-primary btn-sm"
                       >
                         Save Project
                       </button>
@@ -521,7 +521,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
                       </button>
                       <button
                         onClick={() => setPortfolioItems(portfolioItems.filter(i => i.id !== item.id))}
-                        className="absolute top-2 right-2 bg-red-500 text-white w-7 h-7 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow hover:bg-red-600 transition-colors"
+                        className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-ink-900/85 text-[#F7F5EF] opacity-0 transition-opacity hover:bg-ink-900 group-hover:opacity-100 dark:bg-black/70"
                         title="Delete project"
                       >
                         <Trash2 className="w-3 h-3" />
@@ -540,7 +540,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
                       )}
                       <div className="p-4 flex-1 flex flex-col">
                         <h4 className="font-bold text-gray-900 dark:text-white line-clamp-1">{item.title}</h4>
-                        <p className="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500 mt-1 line-clamp-2 flex-1">{item.description}</p>
+                        <p className="text-sm text-gray-600 dark:text-ink-400 mt-1 line-clamp-2 flex-1">{item.description}</p>
                         {item.link && (
                           <a href={item.link.startsWith('http') ? item.link : `https://${item.link}`} target="_blank" rel="noopener noreferrer" className="text-primary-600 dark:text-primary-400 text-sm hover:underline mt-3 flex items-center gap-1 font-medium">
                             <ExternalLink className="w-4 h-4" />
@@ -552,7 +552,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-gray-500 dark:text-gray-400 dark:text-gray-500 italic">No portfolio items added yet.</p>
+                <p className="text-sm text-gray-500 dark:text-ink-400 italic">No portfolio items added yet.</p>
               )}
             </div>
 
@@ -561,7 +561,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
                 <button
                   onClick={handleSaveChanges}
                   disabled={isSubmitting}
-                  className="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 disabled:opacity-50"
+                  className="btn-primary"
                 >
                   {isSubmitting ? "Saving..." : "Save Changes"}
                 </button>
@@ -572,11 +572,11 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
 
         {/* LeetCode Style Activity Graph */}
         <div className="border-t pt-8 mt-8">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Activity Map</h3>
+          <h3 className="section-title mb-4">Activity Map</h3>
           <div className="bg-gray-50 dark:bg-dark-surface-2 p-6 rounded-lg border">
             <div className="flex items-center justify-between mb-6">
               <button onClick={handlePrevMonth} className="p-2 hover:bg-gray-200 rounded-full transition-colors">
-                <ChevronLeft className="w-5 h-5 text-gray-600 dark:text-gray-400 dark:text-gray-500" />
+                <ChevronLeft className="w-5 h-5 text-gray-600 dark:text-ink-400" />
               </button>
               <h4 className="font-semibold text-gray-800 dark:text-gray-200 text-lg">
                 {currentMonth.toLocaleString('default', { month: 'long', year: 'numeric' })}
@@ -586,14 +586,14 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
                 disabled={currentMonth.getMonth() === new Date().getMonth() && currentMonth.getFullYear() === new Date().getFullYear()}
                 className="p-2 hover:bg-gray-200 rounded-full transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
               >
-                <ChevronRight className="w-5 h-5 text-gray-600 dark:text-gray-400 dark:text-gray-500" />
+                <ChevronRight className="w-5 h-5 text-gray-600 dark:text-ink-400" />
               </button>
             </div>
 
             <div className="w-full">
               <div className="grid grid-cols-7 gap-2 mb-2">
                 {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-                  <div key={day} className="text-center text-xs font-semibold text-gray-500 dark:text-gray-400 dark:text-gray-500 uppercase tracking-wider py-1">{day}</div>
+                  <div key={day} className="text-center text-xs font-semibold text-gray-500 dark:text-ink-400 uppercase tracking-wider py-1">{day}</div>
                 ))}
               </div>
 
@@ -627,12 +627,18 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
                     else if (count > 5 && count <= 10) intensity = 3;
                     else if (count > 10) intensity = 4;
 
-                    const colors = ["bg-white dark:bg-dark-surface border-gray-200 dark:border-dark-border", "bg-green-100 border-green-200", "bg-green-300 border-green-400", "bg-green-500 border-green-600", "bg-green-700 border-green-800"];
+                    const colors = [
+                      "border-ink-200 bg-[var(--color-surface)] dark:border-dark-border",
+                      "border-transparent bg-[#DCE9D7] dark:bg-[#26331F]",
+                      "border-transparent bg-[#B6D0AC] dark:bg-[#33462A]",
+                      "border-transparent bg-[#8AB37D] dark:bg-[#4A6339]",
+                      "border-transparent bg-[#5D8850] dark:bg-[#6C8F58]",
+                    ];
 
                     return (
                       <div
                         key={dateStr}
-                        className={`h-10 sm:h-12 rounded-md flex items-center justify-center text-xs font-medium border transition-all hover:scale-105 cursor-default ${colors[intensity]} ${intensity > 2 ? 'text-white' : 'text-gray-700 dark:text-gray-300'} shadow-sm`}
+                        className={`flex h-9 items-center justify-center rounded border text-[0.75rem] font-medium sm:h-11 ${colors[intensity]} ${intensity > 2 ? 'text-white' : 'text-ink-600 dark:text-ink-200'}`}
                         title={`${count} activities on ${date.toLocaleDateString()}`}
                       >
                         {date.getDate()}
@@ -643,14 +649,14 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
               </div>
             </div>
 
-            <div className="flex justify-between items-center text-xs text-gray-500 dark:text-gray-400 dark:text-gray-500 mt-6 pt-4 border-t">
+            <div className="flex justify-between items-center text-xs text-gray-500 dark:text-ink-400 mt-6 pt-4 border-t">
               <span>Less Activity</span>
               <div className="flex gap-2">
                 <div className="w-4 h-4 rounded shadow-sm border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface"></div>
-                <div className="w-4 h-4 rounded shadow-sm border border-green-200 bg-green-100"></div>
-                <div className="w-4 h-4 rounded shadow-sm border border-green-400 bg-green-300"></div>
-                <div className="w-4 h-4 rounded shadow-sm border border-green-600 bg-green-500"></div>
-                <div className="w-4 h-4 rounded shadow-sm border border-green-800 bg-green-700"></div>
+                <div className="h-3 w-3 rounded bg-[#DCE9D7] dark:bg-[#26331F]"></div>
+                <div className="h-3 w-3 rounded bg-[#B6D0AC] dark:bg-[#33462A]"></div>
+                <div className="h-3 w-3 rounded bg-[#8AB37D] dark:bg-[#4A6339]"></div>
+                <div className="h-3 w-3 rounded bg-[#5D8850] dark:bg-[#6C8F58]"></div>
               </div>
               <span>More Activity</span>
             </div>
@@ -659,7 +665,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
 
         {/* Client Reviews */}
         <div className="border-t pt-8 mt-8">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">Client Reviews ({reviews?.length || 0})</h3>
+          <h3 className="section-title mb-4">Client Reviews ({reviews?.length || 0})</h3>
           {reviews && reviews.length > 0 ? (
             <div className="space-y-4">
               {reviews.map((review: any) => (
@@ -682,7 +688,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
               ))}
             </div>
           ) : (
-            <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-dark-surface-2 p-6 rounded-lg text-center border border-dashed">
+            <p className="text-gray-500 dark:text-ink-400 bg-gray-50 dark:bg-dark-surface-2 p-6 rounded-lg text-center border border-dashed">
               No reviews yet. Complete projects to get reviews!
             </p>
           )}
@@ -690,16 +696,16 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
 
         {/* Completed Projects Catalog */}
         <div className="border-t pt-8 mt-8">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">Completed Projects</h3>
+          <h3 className="section-title mb-4">Completed Projects</h3>
           {completedProjects.length > 0 ? (
             <div className="grid md:grid-cols-2 gap-4">
               {completedProjects.map((project: any) => (
                 <div key={project._id} className="border rounded-lg p-5 bg-white dark:bg-dark-surface shadow-sm hover:shadow-md transition-shadow flex flex-col">
                   <div className="flex justify-between items-start mb-2">
                     <h4 className="font-bold text-gray-800 dark:text-gray-200 line-clamp-1">{project.title}</h4>
-                    <span className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full font-semibold">Completed</span>
+                    <span className="badge-success">Completed</span>
                   </div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500 mt-2 line-clamp-2 flex-1">{project.description}</p>
+                  <p className="text-sm text-gray-600 dark:text-ink-400 mt-2 line-clamp-2 flex-1">{project.description}</p>
 
                   {project.review && (
                     <div className="mt-4 bg-gray-50 dark:bg-dark-surface-2 p-3 rounded-lg border border-gray-100 dark:border-dark-border">
@@ -711,18 +717,18 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
                         </div>
                         <span className="text-xs font-semibold text-gray-700 dark:text-gray-300 ml-1">Client Review</span>
                       </div>
-                      <p className="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500 italic">"{project.review.comment}"</p>
+                      <p className="text-sm text-gray-600 dark:text-ink-400 italic">"{project.review.comment}"</p>
                     </div>
                   )}
 
                   <div className="mt-4 flex justify-end border-t pt-3">
-                    <span className="text-xs bg-gray-100 dark:bg-dark-surface-2 text-gray-600 dark:text-gray-400 dark:text-gray-500 px-2 py-1 rounded">{project.category}</span>
+                    <span className="text-xs bg-gray-100 dark:bg-dark-surface-2 text-gray-600 dark:text-ink-400 px-2 py-1 rounded">{project.category}</span>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-gray-500 dark:text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-dark-surface-2 p-6 rounded-lg text-center border border-dashed">
+            <p className="text-gray-500 dark:text-ink-400 bg-gray-50 dark:bg-dark-surface-2 p-6 rounded-lg text-center border border-dashed">
               You haven't completed any platform projects yet.
             </p>
           )}
@@ -735,7 +741,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
 
   // Fallback for Client or Admin view
   return (
-    <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-8 max-w-4xl mx-auto mt-4 relative">
+    <div className="card max-w-4xl mx-auto p-6 sm:p-8 relative">
       <div className="flex flex-col md:flex-row gap-8">
         {/* Left Column: Basic Info & Avatar */}
         <div className="md:w-1/3 flex flex-col items-center text-center">
@@ -744,31 +750,31 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
               <img
                 src={profile.profilePictureUrl}
                 alt="Profile"
-                className="w-32 h-32 rounded-full object-cover border-4 border-white shadow-md mb-4 group-hover:opacity-75 transition-opacity"
+                className="h-28 w-28 rounded-full border border-ink-200 object-cover transition-opacity group-hover:opacity-75 dark:border-dark-border"
                 onError={(e) => { e.currentTarget.src = '/default-avatar.png'; }}
               />
             ) : (
-              <div className="w-32 h-32 bg-gray-200 rounded-full flex items-center justify-center border-4 border-white shadow-md mb-4 group-hover:opacity-75 transition-opacity">
-                <span className="text-4xl font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">
+              <div className="flex h-28 w-28 items-center justify-center rounded-full border border-ink-200 bg-ink-100 transition-opacity group-hover:opacity-75 dark:border-dark-border dark:bg-dark-surface-2">
+                <span className="text-3xl font-medium text-ink-500 dark:text-ink-300">
                   {profile.firstName?.[0]}{profile.lastName?.[0]}
                 </span>
               </div>
             )}
             <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-              <span className="bg-black bg-opacity-50 text-white text-sm px-3 py-1 rounded">Change Photo</span>
+              <span className="rounded bg-ink-900/75 px-2.5 py-1 text-[0.75rem] font-medium text-[#F7F5EF]">Change photo</span>
             </div>
           </div>
-          <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">{profile.firstName} {profile.lastName}</h1>
-          <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500 font-medium capitalize">{profile.userType}</p>
+          <h1 className="mt-3 font-display text-[1.75rem] leading-tight text-ink-900 dark:text-ink-50">{profile.firstName} {profile.lastName}</h1>
+          <p className="mt-0.5 text-[0.875rem] capitalize text-ink-500 dark:text-ink-400">{profile.userType}</p>
 
           {profile.isVerified && (
-            <div className="mt-4 bg-green-100 text-green-800 px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5">
+            <div className="badge-success mt-3">
               <CheckCircle2 className="w-3 h-3" /> Verified User
             </div>
           )}
 
           {profile.paymentVerified && (
-            <div className="mt-2 bg-primary-100 dark:bg-primary-900/20 text-ink-500 px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5">
+            <div className="mt-2 bg-primary-100 dark:bg-primary-900/20 text-ink-500 dark:text-ink-300 px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5">
               <CreditCard className="w-3.5 h-3.5 text-ink-500" /> Payment Verified
             </div>
           )}
@@ -776,7 +782,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
           {profile.userType === "client" && (
             <div className="mt-6 w-full text-left bg-gray-50 dark:bg-dark-surface-2 p-4 rounded-lg border">
               <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3 border-b pb-2">Client Stats</h4>
-              <div className="space-y-2 text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500">
+              <div className="space-y-2 text-sm text-gray-600 dark:text-ink-400">
                 <div className="flex justify-between">
                   <span>Projects Posted</span>
                   <span className="font-semibold text-gray-900 dark:text-white">{clientData.postedProjectsCount}</span>
@@ -800,7 +806,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
         <div className="md:w-2/3 space-y-6">
           {/* About Me */}
           <div>
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">About Me</h3>
+            <h3 className="section-title mb-2">About Me</h3>
             <textarea
               value={bio}
               onChange={(e) => setBio(e.target.value)}
@@ -814,7 +820,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
           {profile.userType === "client" && (
             <div className="space-y-6 mt-6">
               <div>
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Company / Brand Name</h3>
+                <h3 className="section-title mb-2">Company / Brand Name</h3>
                 <input
                   type="text"
                   value={company}
@@ -825,7 +831,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
               </div>
 
               <div>
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Identity</h3>
+                <h3 className="section-title mb-2">Identity</h3>
                 <select
                   value={identity}
                   onChange={(e) => setIdentity(e.target.value)}
@@ -842,10 +848,10 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
               </div>
 
               <div>
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Hiring Preferences</h3>
+                <h3 className="section-title mb-2">Hiring Preferences</h3>
                 <div className="flex flex-wrap gap-2">
                   {['Project-based', 'Long-term', 'Quick tasks', 'Ongoing support'].map(pref => (
-                    <label key={pref} className="flex items-center space-x-2 bg-gray-50 dark:bg-dark-surface-2 px-3 py-2 rounded-xl border border-gray-200 dark:border-dark-border cursor-pointer hover:bg-gray-100 dark:hover:bg-dark-surface transition-colors">
+                    <label key={pref} className="flex cursor-pointer items-center gap-2 rounded-md border border-ink-200 bg-ink-50 px-3 py-2 transition-colors hover:bg-ink-100 dark:border-dark-border dark:bg-dark-surface-2 dark:hover:bg-dark-surface">
                       <input
                         type="checkbox"
                         checked={hiringPreferences.includes(pref)}
@@ -862,7 +868,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
               </div>
 
               <div>
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Preferred Communication</h3>
+                <h3 className="section-title mb-2">Preferred Communication</h3>
                 <select
                   value={preferredCommunication}
                   onChange={(e) => setPreferredCommunication(e.target.value)}
@@ -877,19 +883,19 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">Website</h3>
+                  <h3 className="field-label">Website</h3>
                   <input type="url" value={website} onChange={(e) => setWebsite(e.target.value)} className="input-field !py-2.5 !px-3" placeholder="https://..." />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">LinkedIn</h3>
+                  <h3 className="field-label">LinkedIn</h3>
                   <input type="url" value={linkedin} onChange={(e) => setLinkedin(e.target.value)} className="input-field !py-2.5 !px-3" placeholder="https://linkedin.com/..." />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">Industry</h3>
+                  <h3 className="field-label">Industry</h3>
                   <input type="text" value={industry} onChange={(e) => setIndustry(e.target.value)} className="input-field !py-2.5 !px-3" placeholder="e.g., SaaS, EdTech" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">Team Size</h3>
+                  <h3 className="field-label">Team Size</h3>
                   <select value={teamSize} onChange={(e) => setTeamSize(e.target.value)} className="input-field !py-2.5 !px-3">
                     <option value="">Select size</option>
                     <option value="1-10">1-10</option>
@@ -907,7 +913,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
               <button
                 onClick={handleSaveChanges}
                 disabled={isSubmitting}
-                className="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 disabled:opacity-50"
+                className="btn-primary"
               >
                 {isSubmitting ? "Saving..." : "Save Changes"}
               </button>

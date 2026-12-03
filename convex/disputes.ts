@@ -6,11 +6,38 @@ import { enforceRateLimit } from "./rateLimiter";
 import { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./adminHelpers";
 
+/**
+ * Admin queues are pull-only; without a push, a new dispute can sit unseen
+ * while escrow money is held. Alerting failures are logged, never surfaced to
+ * the person opening the ticket. Only ticket metadata is included — never
+ * chat contents or KYC values.
+ */
+async function alertNewTicket(
+  ctx: any,
+  disputeId: string,
+  reporterId: string,
+  reason: string,
+  reference?: string
+): Promise<void> {
+  try {
+    await ctx.scheduler.runAfter(0, internal.email.sendAdminAlert, {
+      subject: "New dispute / support ticket",
+      summary: `Ticket ${disputeId} opened by user ${reporterId}${
+        reference ? ` (${reference})` : ""
+      }.`,
+      details: reason.slice(0, 500),
+    });
+  } catch (error) {
+    console.error("[ops alert] could not schedule new-ticket alert:", error);
+  }
+}
+
 export const openDispute = mutation({
   args: {
     projectId: v.optional(v.id("projectRequests")),
     orderId: v.optional(v.id("orders")),
     reason: v.string(),
+    amount: v.optional(v.number()),
   },
   returns: v.id("disputes"),
   handler: async (ctx, args) => {
@@ -39,6 +66,14 @@ export const openDispute = mutation({
       if (order.status === "completed" || order.status === "cancelled") {
         throw new Error("This order is already finalised and cannot be disputed.");
       }
+      if (args.amount !== undefined) {
+        if (!Number.isFinite(args.amount) || args.amount <= 0) {
+          throw new Error("Enter a disputed amount greater than zero.");
+        }
+        if (args.amount > order.price) {
+          throw new Error("The disputed amount cannot exceed the order price.");
+        }
+      }
       
       const existingDispute = await ctx.db
         .query("disputes")
@@ -54,6 +89,7 @@ export const openDispute = mutation({
         creatorId: userId,
         reason: args.reason,
         description: args.reason,
+        amount: args.amount,
         status: "open",
       });
 
@@ -80,6 +116,14 @@ export const openDispute = mutation({
         timestamp: Date.now(),
         relatedId: args.orderId,
       });
+
+      await alertNewTicket(
+        ctx,
+        disputeId,
+        userId,
+        args.reason,
+        `order ${args.orderId}`
+      );
 
       return disputeId;
     } else if (args.projectId) {
@@ -109,6 +153,7 @@ export const openDispute = mutation({
         creatorId: userId,
         reason: args.reason,
         description: args.reason,
+        amount: args.amount,
         status: "open",
       });
 
@@ -137,6 +182,14 @@ export const openDispute = mutation({
         relatedId: args.projectId,
       });
 
+      await alertNewTicket(
+        ctx,
+        disputeId,
+        userId,
+        args.reason,
+        `project ${args.projectId}`
+      );
+
       return disputeId;
     } else {
       // General support ticket
@@ -154,6 +207,8 @@ export const openDispute = mutation({
         timestamp: Date.now(),
         relatedId: disputeId,
       });
+
+      await alertNewTicket(ctx, disputeId, userId, args.reason);
 
       // Send email to the user confirming their ticket was received
       const creatorUser = await ctx.db.get(userId);
@@ -212,6 +267,44 @@ export const getOpenDisputes = query({
       };
     }));
   }
+});
+
+export const getOpenTickets = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+
+    const disputes = await ctx.db
+      .query("disputes")
+      .withIndex("by_status", (q) => q.eq("status", "open"))
+      .take(100);
+
+    const disputeTickets = await Promise.all(
+      disputes.map(async (d) => {
+        const project = d.projectId ? await ctx.db.get(d.projectId) : null;
+        const order = d.orderId ? await ctx.db.get(d.orderId) : null;
+        const creatorProfile = await ctx.db
+          .query("profiles")
+          .withIndex("by_user", (q) => q.eq("userId", d.creatorId))
+          .unique();
+        return {
+          ...d,
+          project,
+          order,
+          creatorName: creatorProfile
+            ? `${creatorProfile.firstName} ${creatorProfile.lastName}`
+            : "Unknown",
+        };
+      })
+    );
+
+    // General support messages and order disputes share one inbox, so an
+    // order-originated message is never hidden in a second queue.
+    const messages = await ctx.db.query("contactMessages").order("desc").take(200);
+    const supportTickets = messages.filter((message) => message.status === "open");
+
+    return { disputes: disputeTickets, support: supportTickets };
+  },
 });
 
 export const resolveDispute = mutation({

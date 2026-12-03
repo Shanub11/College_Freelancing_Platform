@@ -134,9 +134,7 @@ export function ProposalActions({
         <button
           onClick={handleAccept}
           disabled={isDisabled}
-          className="bg-green-600 text-white px-6 py-2.5 rounded-lg font-bold 
-                     hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed 
-                     transition-colors flex-1 shadow-sm"
+          className="btn-primary flex-1"
         >
           {isLoading
             ? "Processing..."
@@ -149,16 +147,14 @@ export function ProposalActions({
         <button
           onClick={handleReject}
           disabled={isLoading}
-          className="bg-red-50 text-red-600 border border-red-200 px-6 py-2.5 
-                     rounded-lg font-bold hover:bg-red-100 disabled:opacity-50 
-                     transition-colors flex-1"
+          className="btn-secondary flex-1 text-[var(--danger-fg)]"
         >
           Reject
         </button>
       </div>
-      <div className="bg-ink-100 dark:bg-dark-surface-2 text-ink-700 dark:text-ink-200 text-xs p-3 rounded-lg 
-                      flex items-start gap-2 border border-ink-200 dark:border-dark-border">
-        <span className="text-base leading-none">🔒</span>
+      <div className="alert-neutral items-start gap-2 p-3 text-[0.75rem]"
+      >
+        <span className="text-sm leading-none">🔒</span>
         <p className="font-medium">
           Your money is safe. Payment is held securely in escrow and released 
           only after you approve the work.

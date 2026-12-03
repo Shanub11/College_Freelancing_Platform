@@ -31,6 +31,7 @@ export function ContactPage() {
   // Support links from an order pass the order/project id through router state.
   const location = useLocation();
   const linkedProjectId = (location.state as { projectId?: string } | null)?.projectId || "";
+  const linkedOrderId = (location.state as { orderId?: string } | null)?.orderId || "";
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -87,6 +88,7 @@ export function ContactPage() {
         subject,
         message: message.trim(),
         projectId: projectId.trim() || undefined,
+        orderId: linkedOrderId || undefined,
         source: user ? "dashboard" : "landing",
       });
       setIsSubmitted(true);
@@ -142,10 +144,10 @@ export function ContactPage() {
     <div className="max-w-5xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
       {/* Page Header */}
       <div className="mb-6">
-        <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-gray-100">
+        <h1 className="page-title">
           Contact Us
         </h1>
-        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+        <p className="page-subtitle mt-1">
           We're here to help. Reach out and we'll get back to you within 1
           business day.
         </p>
@@ -155,16 +157,16 @@ export function ContactPage() {
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         {/* Left — Form */}
         <div className="lg:col-span-3">
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-6">
+          <div className="card p-6">
+            <h2 className="section-title mb-5">
               Send us a message
             </h2>
 
             {isSubmitted ? (
               <div className="space-y-6 py-8">
-                <div className="flex items-center gap-3 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0" />
-                  <p className="text-sm text-green-800 dark:text-green-300">
+                <div className="alert-success">
+                  <CheckCircle className="h-4 w-4 shrink-0" />
+                  <p>
                     We've received your message! You'll hear back within 1
                     business day (Mon–Sat, IST).
                   </p>
@@ -172,7 +174,7 @@ export function ContactPage() {
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="text-sm text-ink-600 dark:text-ink-300 hover:underline"
+                  className="btn-secondary btn-sm"
                 >
                   Send another message
                 </button>
@@ -183,7 +185,7 @@ export function ContactPage() {
                 <div className="space-y-1">
                   <label
                     htmlFor="contact-name"
-                    className="text-sm font-medium text-gray-700 dark:text-gray-300"
+                    className="field-label"
                   >
                     Full Name
                   </label>
@@ -196,11 +198,11 @@ export function ContactPage() {
                       if (errors.name) setErrors({ ...errors, name: undefined });
                     }}
                     placeholder="Enter your full name"
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-ink-400 focus:border-transparent transition"
+                    className="input-field"
                   />
                   {errors.name && (
                     <p
-                      className="text-xs text-red-600 dark:text-red-400 mt-1"
+                      className="hint mt-1 text-[var(--danger-fg)]"
                       role="alert"
                     >
                       {errors.name}
@@ -212,7 +214,7 @@ export function ContactPage() {
                 <div className="space-y-1">
                   <label
                     htmlFor="contact-email"
-                    className="text-sm font-medium text-gray-700 dark:text-gray-300"
+                    className="field-label"
                   >
                     Email Address
                   </label>
@@ -226,11 +228,11 @@ export function ContactPage() {
                         setErrors({ ...errors, email: undefined });
                     }}
                     placeholder="you@example.com"
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-ink-400 focus:border-transparent transition"
+                    className="input-field"
                   />
                   {errors.email && (
                     <p
-                      className="text-xs text-red-600 dark:text-red-400 mt-1"
+                      className="hint mt-1 text-[var(--danger-fg)]"
                       role="alert"
                     >
                       {errors.email}
@@ -242,7 +244,7 @@ export function ContactPage() {
                 <div className="space-y-1">
                   <label
                     htmlFor="contact-subject"
-                    className="text-sm font-medium text-gray-700 dark:text-gray-300"
+                    className="field-label"
                   >
                     Subject
                   </label>
@@ -254,7 +256,7 @@ export function ContactPage() {
                       if (errors.subject)
                         setErrors({ ...errors, subject: undefined });
                     }}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-ink-400 focus:border-transparent transition"
+                    className="input-field"
                   >
                     <option value="" disabled>
                       Select a topic...
@@ -270,7 +272,7 @@ export function ContactPage() {
                   </select>
                   {errors.subject && (
                     <p
-                      className="text-xs text-red-600 dark:text-red-400 mt-1"
+                      className="hint mt-1 text-[var(--danger-fg)]"
                       role="alert"
                     >
                       {errors.subject}
@@ -282,7 +284,7 @@ export function ContactPage() {
                 <div className="space-y-1">
                   <label
                     htmlFor="contact-message"
-                    className="text-sm font-medium text-gray-700 dark:text-gray-300"
+                    className="field-label"
                   >
                     Message
                   </label>
@@ -296,11 +298,11 @@ export function ContactPage() {
                         setErrors({ ...errors, message: undefined });
                     }}
                     placeholder="Describe your issue or question in detail..."
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-ink-400 focus:border-transparent transition resize-y"
+                    className="input-field resize-y"
                   />
                   {errors.message && (
                     <p
-                      className="text-xs text-red-600 dark:text-red-400 mt-1"
+                      className="hint mt-1 text-[var(--danger-fg)]"
                       role="alert"
                     >
                       {errors.message}
@@ -312,10 +314,10 @@ export function ContactPage() {
                 <div className="space-y-1">
                   <label
                     htmlFor="contact-projectId"
-                    className="text-sm font-medium text-gray-700 dark:text-gray-300"
+                    className="field-label"
                   >
                     Project / Order ID{" "}
-                    <span className="text-gray-400 dark:text-gray-500 font-normal">
+                    <span className="font-normal text-ink-500 dark:text-ink-400">
                       (optional)
                     </span>
                   </label>
@@ -325,13 +327,18 @@ export function ContactPage() {
                     value={projectId}
                     onChange={(e) => setProjectId(e.target.value)}
                     placeholder="e.g. PRJ-2024-XXXXX"
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-ink-400 focus:border-transparent transition"
+                    className="input-field"
                   />
+                  {linkedOrderId && (
+                    <p className="hint mt-1">
+                      Linked to order <span className="font-mono">{linkedOrderId}</span>
+                    </p>
+                  )}
                 </div>
 
                 {/* Payment note */}
-                <div className="flex gap-2.5 p-3.5 bg-ink-100 dark:bg-dark-surface-2 border border-ink-200 dark:border-dark-border rounded-lg text-xs text-ink-700 dark:text-ink-200">
-                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <div className="alert-neutral text-[0.75rem]">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
                   <p>
                     For payment queries, please include your Transaction or
                     Project ID for faster resolution.
@@ -341,7 +348,7 @@ export function ContactPage() {
                 {/* Error */}
                 {submitError && (
                   <div
-                    className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-700 dark:text-red-300"
+                    className="alert-danger"
                     role="alert"
                   >
                     <AlertCircle className="w-4 h-4 flex-shrink-0" />
@@ -376,23 +383,23 @@ export function ContactPage() {
         {/* Right Column */}
         <div className="lg:col-span-2 space-y-6">
           {/* Contact Info */}
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
+          <div className="card p-6">
+            <h2 className="section-title mb-4">
               Get in touch
             </h2>
             <div className="space-y-3">
               {/* Mail */}
-              <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                <div className="p-2 bg-ink-100 dark:bg-dark-surface-2 rounded-lg">
-                  <Mail className="w-5 h-5 text-ink-600 dark:text-ink-300" />
+              <div className="flex items-center gap-3 rounded-md border border-ink-200 bg-ink-50 p-3.5 dark:border-dark-border dark:bg-dark-surface-2">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-ink-200 bg-[var(--color-surface)] dark:border-dark-border">
+                  <Mail className="h-4 w-4 text-ink-500 dark:text-ink-300" />
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
                     Email
                   </p>
                   <a
                     href="mailto:support@collegegig.in"
-                    className="text-sm font-semibold text-ink-700 dark:text-ink-200 hover:underline"
+                    className="text-[0.8125rem] font-medium text-ink-900 hover:underline dark:text-ink-100"
                   >
                     support@collegegig.in
                   </a>
@@ -400,17 +407,17 @@ export function ContactPage() {
               </div>
 
               {/* Phone */}
-              <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                <div className="p-2 bg-ink-100 dark:bg-dark-surface-2 rounded-lg">
-                  <Phone className="w-5 h-5 text-ink-600 dark:text-ink-300" />
+              <div className="flex items-center gap-3 rounded-md border border-ink-200 bg-ink-50 p-3.5 dark:border-dark-border dark:bg-dark-surface-2">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-ink-200 bg-[var(--color-surface)] dark:border-dark-border">
+                  <Phone className="h-4 w-4 text-ink-500 dark:text-ink-300" />
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
                     Phone
                   </p>
                   <a
                     href="tel:+919876543210"
-                    className="text-sm font-semibold text-ink-700 dark:text-ink-200 hover:underline"
+                    className="text-[0.8125rem] font-medium text-ink-900 hover:underline dark:text-ink-100"
                   >
                     +91 98765 43210
                   </a>
@@ -418,45 +425,45 @@ export function ContactPage() {
               </div>
 
               {/* Hours */}
-              <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                <div className="p-2 bg-ink-100 dark:bg-dark-surface-2 rounded-lg">
-                  <Clock className="w-5 h-5 text-ink-600 dark:text-ink-300" />
+              <div className="flex items-center gap-3 rounded-md border border-ink-200 bg-ink-50 p-3.5 dark:border-dark-border dark:bg-dark-surface-2">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-ink-200 bg-[var(--color-surface)] dark:border-dark-border">
+                  <Clock className="h-4 w-4 text-ink-500 dark:text-ink-300" />
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
                     Support Hours
                   </p>
-                  <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  <p className="mt-0.5 text-[0.8125rem] font-medium text-ink-900 dark:text-ink-100">
                     Mon–Sat, 9 AM – 6 PM IST
                   </p>
                 </div>
               </div>
 
               {/* Location */}
-              <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                <div className="p-2 bg-ink-100 dark:bg-dark-surface-2 rounded-lg">
-                  <MapPin className="w-5 h-5 text-ink-600 dark:text-ink-300" />
+              <div className="flex items-center gap-3 rounded-md border border-ink-200 bg-ink-50 p-3.5 dark:border-dark-border dark:bg-dark-surface-2">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-ink-200 bg-[var(--color-surface)] dark:border-dark-border">
+                  <MapPin className="h-4 w-4 text-ink-500 dark:text-ink-300" />
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
                     Based in
                   </p>
-                  <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  <p className="mt-0.5 text-[0.8125rem] font-medium text-ink-900 dark:text-ink-100">
                     Ahmedabad, Gujarat, India
                   </p>
                 </div>
               </div>
 
               {/* Response Time */}
-              <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                <div className="p-2 bg-ink-100 dark:bg-dark-surface-2 rounded-lg">
-                  <MessageSquare className="w-5 h-5 text-ink-600 dark:text-ink-300" />
+              <div className="flex items-center gap-3 rounded-md border border-ink-200 bg-ink-50 p-3.5 dark:border-dark-border dark:bg-dark-surface-2">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-ink-200 bg-[var(--color-surface)] dark:border-dark-border">
+                  <MessageSquare className="h-4 w-4 text-ink-500 dark:text-ink-300" />
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
                     Response Time
                   </p>
-                  <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  <p className="mt-0.5 text-[0.8125rem] font-medium text-ink-900 dark:text-ink-100">
                     Within 1 business day
                   </p>
                 </div>
@@ -465,11 +472,11 @@ export function ContactPage() {
           </div>
 
           {/* FAQ */}
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
+          <div className="card p-6">
+            <h2 className="section-title mb-4">
               Quick answers
             </h2>
-            <div className="divide-y divide-gray-100 dark:divide-gray-700">
+            <div className="divide-y divide-ink-200 dark:divide-dark-border">
               {faqItems.map((faq, idx) => {
                 const isOpen = openFaq === idx;
                 return (
@@ -478,17 +485,17 @@ export function ContactPage() {
                       type="button"
                       onClick={() => setOpenFaq(isOpen ? null : idx)}
                       aria-expanded={isOpen}
-                      className="flex items-center justify-between w-full py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100 hover:text-ink-400 dark:hover:text-ink-400 transition-colors"
+                      className="flex w-full items-center justify-between py-3 text-left text-[0.875rem] font-medium text-ink-900 transition-colors hover:text-ink-600 dark:text-ink-100 dark:hover:text-ink-300"
                     >
                       <span className="pr-4">{faq.question}</span>
                       <ChevronDown
-                        className={`w-4 h-4 text-gray-400 dark:text-gray-500 flex-shrink-0 transform transition-transform duration-200 ${
+                        className={`h-4 w-4 shrink-0 text-ink-500 transition-transform duration-200 dark:text-ink-400 ${
                           isOpen ? "rotate-180" : ""
                         }`}
                       />
                     </button>
                     {isOpen && (
-                      <p className="text-sm text-gray-600 dark:text-gray-400 pb-3 leading-relaxed">
+                      <p className="pb-3 text-[0.875rem] leading-relaxed text-ink-500 dark:text-ink-300">
                         {faq.answer}
                       </p>
                     )}
@@ -499,34 +506,34 @@ export function ContactPage() {
           </div>
 
           {/* Social */}
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
+          <div className="card p-6">
+            <h2 className="section-title mb-4">
               Stay connected
             </h2>
             <div className="flex flex-wrap gap-2">
               <a
                 href="#"
-                className="flex items-center gap-2 px-4 py-2 rounded-full border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                className="btn-secondary btn-sm"
               >
                 <Globe className="w-4 h-4" />
                 Instagram
               </a>
               <a
                 href="#"
-                className="flex items-center gap-2 px-4 py-2 rounded-full border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                className="btn-secondary btn-sm"
               >
                 <Share2 className="w-4 h-4" />
                 Twitter
               </a>
               <a
                 href="#"
-                className="flex items-center gap-2 px-4 py-2 rounded-full border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                className="btn-secondary btn-sm"
               >
                 <ExternalLink className="w-4 h-4" />
                 LinkedIn
               </a>
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-500 mt-3">
+            <p className="mt-3 text-[0.75rem] text-ink-500 dark:text-ink-400">
               Follow us for platform updates, freelancing tips, and student
               opportunities.
             </p>

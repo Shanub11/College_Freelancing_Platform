@@ -60,7 +60,7 @@ module.exports = {
           200: "#E2DDCF",
           300: "#CFC8B6",
           400: "#A79C84",
-          500: "#7E745F",
+          500: "#6F654F",
           600: "#5C5443",
           700: "#3E392E",
           800: "#26231B",
@@ -74,7 +74,7 @@ module.exports = {
           200: "#E0DACC",
           300: "#C9C1AD",
           400: "#A79C84",
-          500: "#7E745F",
+          500: "#6F654F",
           600: "#5C5443",
           700: "#3E392E",
           800: "#26231B",
@@ -141,6 +141,11 @@ module.exports = {
           border: "#332F27",
           text: "#F5F2E9",
           "text-secondary": "#BDB6A5",
+        },
+        // Hairline colours for dark surfaces (border tokens, not fills).
+        line: {
+          DEFAULT: "#2F2C24",
+          strong: "#3D392F",
         },
       },
       spacing: {

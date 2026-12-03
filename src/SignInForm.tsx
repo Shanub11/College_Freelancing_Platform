@@ -1,8 +1,9 @@
 "use client";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Eye, EyeOff } from "lucide-react";
+import { AlertCircle, Eye, EyeOff } from "lucide-react";
 
 function GoogleMark() {
   return (
@@ -17,10 +18,23 @@ function GoogleMark() {
 
 export function SignInForm() {
   const { signIn } = useAuthActions();
+  const [searchParams] = useSearchParams();
+  const passwordWasReset = searchParams.get("reset") === "success";
   const [flow, setFlow] = useState<"signIn" | "signUp">("signIn");
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{
+    email?: string;
+    password?: string;
+    confirmPassword?: string;
+  }>({});
+  const [formError, setFormError] = useState("");
+
+  const clearFieldError = (field: keyof typeof fieldErrors) => {
+    setFieldErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+    setFormError((prev) => (prev ? "" : prev));
+  };
 
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
@@ -34,6 +48,12 @@ export function SignInForm() {
 
   return (
     <div className="w-full">
+      {passwordWasReset && (
+        <div className="alert-success mb-4" role="status">
+          Your password has been updated. Sign in with your new password.
+        </div>
+      )}
+
       <button
         type="button"
         id="auth-google-signin"
@@ -51,7 +71,7 @@ export function SignInForm() {
 
       <div className="flex items-center gap-3 my-4">
         <div className="flex-1 h-px bg-ink-200 dark:bg-dark-border" />
-        <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">or</span>
+        <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400">or</span>
         <div className="flex-1 h-px bg-ink-200 dark:bg-dark-border" />
       </div>
 
@@ -62,8 +82,11 @@ export function SignInForm() {
           const form = e.target as HTMLFormElement;
           const formData = new FormData(form);
 
+          setFieldErrors({});
+          setFormError("");
+
           if (flow === "signUp" && formData.get("password") !== formData.get("confirmPassword")) {
-            toast.error("Passwords do not match.");
+            setFieldErrors({ confirmPassword: "Passwords do not match." });
             return;
           }
 
@@ -71,54 +94,75 @@ export function SignInForm() {
           formData.set("flow", flow);
           void signIn("password", formData).catch((error) => {
             const message = String(error?.message ?? "");
-            let toastTitle: string;
             if (message.includes("Invalid password")) {
-              toastTitle = "Incorrect password. Try again.";
+              setFieldErrors({ password: "Incorrect password. Try again, or reset it below." });
             } else if (message.includes("already exists")) {
-              toastTitle = "An account with this email already exists.";
+              setFieldErrors({
+                email: "An account with this email already exists. Sign in instead.",
+              });
             } else if (message.includes("Could not verify")) {
-              toastTitle = "That email and password did not match an account.";
+              setFormError("That email and password did not match an account.");
             } else {
-              toastTitle =
+              setFormError(
                 flow === "signIn"
                   ? "Could not sign in. Check your details or create an account."
-                  : "Could not create the account. Check your details and try again.";
+                  : "Could not create the account. Check your details and try again."
+              );
             }
-            toast.error(toastTitle);
             setSubmitting(false);
           });
         }}
       >
-        <label className="sr-only" htmlFor="auth-email">Email address</label>
-        <input
-          className="auth-input-field"
-          type="email"
-          name="email"
-          placeholder="you@college.edu"
-          autoComplete="email"
-          required
-          id="auth-email"
-        />
-
-        <div className="relative">
-          <label className="sr-only" htmlFor="auth-password">Password</label>
+        <div>
+          <label className="sr-only" htmlFor="auth-email">Email address</label>
           <input
-            className="auth-input-field !pr-11"
-            type={showPassword ? "text" : "password"}
-            name="password"
-            placeholder="Password"
-            autoComplete={flow === "signIn" ? "current-password" : "new-password"}
+            className="auth-input-field"
+            type="email"
+            name="email"
+            placeholder="you@college.edu"
+            autoComplete="email"
             required
-            id="auth-password"
+            id="auth-email"
+            aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby={fieldErrors.email ? "auth-email-error" : undefined}
+            onChange={() => clearFieldError("email")}
           />
-          <button
-            type="button"
-            onClick={() => setShowPassword((v) => !v)}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-ink-400 hover:text-ink-700 dark:hover:text-white transition-colors"
-            aria-label={showPassword ? "Hide password" : "Show password"}
-          >
-            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-          </button>
+          {fieldErrors.email && (
+            <p id="auth-email-error" role="alert" className="mt-1 text-xs text-[var(--danger-fg)]">
+              {fieldErrors.email}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <div className="relative">
+            <label className="sr-only" htmlFor="auth-password">Password</label>
+            <input
+              className="auth-input-field !pr-11"
+              type={showPassword ? "text" : "password"}
+              name="password"
+              placeholder="Password"
+              autoComplete={flow === "signIn" ? "current-password" : "new-password"}
+              required
+              id="auth-password"
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? "auth-password-error" : undefined}
+              onChange={() => clearFieldError("password")}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-ink-500 hover:text-ink-700 dark:text-ink-400 dark:hover:text-white transition-colors"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+          {fieldErrors.password && (
+            <p id="auth-password-error" role="alert" className="mt-1 text-xs text-[var(--danger-fg)]">
+              {fieldErrors.password}
+            </p>
+          )}
         </div>
 
         {flow === "signUp" && (
@@ -132,7 +176,28 @@ export function SignInForm() {
               autoComplete="new-password"
               required
               id="auth-confirm-password"
+              aria-invalid={Boolean(fieldErrors.confirmPassword)}
+              aria-describedby={
+                fieldErrors.confirmPassword ? "auth-confirm-password-error" : undefined
+              }
+              onChange={() => clearFieldError("confirmPassword")}
             />
+            {fieldErrors.confirmPassword && (
+              <p
+                id="auth-confirm-password-error"
+                role="alert"
+                className="mt-1 text-xs text-[var(--danger-fg)]"
+              >
+                {fieldErrors.confirmPassword}
+              </p>
+            )}
+          </div>
+        )}
+
+        {formError && (
+          <div className="alert-danger" role="alert">
+            <AlertCircle className="h-4 w-4 flex-shrink-0" />
+            {formError}
           </div>
         )}
 
@@ -153,7 +218,7 @@ export function SignInForm() {
           <div className="text-right -mt-1">
             <a
               href="/forgot-password"
-              className="text-xs text-ink-500 hover:text-ink-900 dark:hover:text-white underline underline-offset-2"
+              className="text-xs text-ink-500 hover:text-ink-900 dark:text-ink-300 dark:hover:text-white underline underline-offset-2"
             >
               Forgot your password?
             </a>
@@ -165,7 +230,11 @@ export function SignInForm() {
           <button
             type="button"
             className="text-ink-900 dark:text-white font-medium underline underline-offset-2"
-            onClick={() => setFlow(flow === "signIn" ? "signUp" : "signIn")}
+            onClick={() => {
+              setFlow(flow === "signIn" ? "signUp" : "signIn");
+              setFieldErrors({});
+              setFormError("");
+            }}
             id="auth-toggle-flow"
           >
             {flow === "signIn" ? "Create an account" : "Sign in"}
@@ -173,7 +242,7 @@ export function SignInForm() {
         </p>
       </form>
 
-      <p className="mt-4 text-center text-[11px] leading-relaxed text-ink-400 dark:text-ink-500">
+      <p className="mt-4 text-center text-[11px] leading-relaxed text-ink-500 dark:text-ink-400">
         By continuing you agree to our{" "}
         <a href="/terms" className="underline underline-offset-2 hover:text-ink-700 dark:hover:text-ink-200">Terms</a>{" "}
         and{" "}

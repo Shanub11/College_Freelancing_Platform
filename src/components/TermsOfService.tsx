@@ -9,20 +9,20 @@ export function TermsOfService() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-dark-bg">
       {/* Header */}
-      <div className="bg-white dark:bg-dark-surface border-b border-gray-200 dark:border-dark-border py-10">
+      <div className="border-b border-ink-200 bg-[var(--color-surface)] py-10 dark:border-dark-border">
         <div className="max-w-4xl mx-auto px-6">
-          <Link to="/" className="text-primary-600 hover:text-primary-700 text-sm font-medium mb-4 inline-block">
-            ← Back to Home
+          <Link to="/" className="mb-3 inline-block font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 transition-colors hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100">
+            ← Back to home
           </Link>
-          <h1 className="font-display text-[2.75rem] leading-[1.05] text-gray-900 dark:text-white mt-3">Terms of Service</h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-2 text-sm">
+          <h1 className="page-title mt-2">Terms of Service</h1>
+          <p className="page-subtitle mt-2">
             Last updated: July 14, 2026 &nbsp;|&nbsp; Effective: July 14, 2026
           </p>
         </div>
       </div>
 
       <div className="max-w-4xl mx-auto px-6 py-12">
-        <div className="bg-white dark:bg-dark-surface rounded-xl shadow-sm border border-gray-200 dark:border-dark-border p-8 md:p-12 space-y-10 text-gray-700 dark:text-gray-300 leading-relaxed">
+        <div className="card space-y-9 p-7 leading-relaxed text-ink-600 dark:text-ink-300 md:p-11">
 
           {/* Intro */}
           <section>
@@ -32,14 +32,14 @@ export function TermsOfService() {
               services, you ("User", "Client", "Freelancer") agree to be bound by these Terms of Service
               ("Terms"). Please read them carefully before using the Platform.
             </p>
-            <p className="mt-4 text-sm text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-lg p-4">
+            <p className="alert-warning mt-4 p-4 text-[0.8125rem]">
               <strong>Important:</strong> If you do not agree to these Terms, you must not use CollegeGig.
             </p>
           </section>
 
           {/* 1. Eligibility */}
           <section>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3">1. Eligibility</h2>
+            <h2 className="section-title mb-3">1. Eligibility</h2>
             <ul className="list-disc list-inside space-y-2 text-sm">
               <li>You must be at least <strong>18 years of age</strong> to use the Platform. If you are under 18, you must obtain verifiable parental or guardian consent before registering.</li>
               <li>You must be currently enrolled in, or a recent graduate of, a recognized college or university in India to register as a Freelancer.</li>
@@ -50,7 +50,7 @@ export function TermsOfService() {
 
           {/* 2. Account Registration */}
           <section>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3">2. Account Registration & Verification</h2>
+            <h2 className="section-title mb-3">2. Account Registration & Verification</h2>
             <ul className="list-disc list-inside space-y-2 text-sm">
               <li>Freelancers must submit a valid government-issued ID and student ID for identity verification. Approval is at CollegeGig's sole discretion.</li>
               <li>You are solely responsible for maintaining the confidentiality of your account credentials and for all activities under your account.</li>
@@ -61,7 +61,7 @@ export function TermsOfService() {
 
           {/* 3. Platform Rules */}
           <section>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3">3. Platform Rules & Prohibited Conduct</h2>
+            <h2 className="section-title mb-3">3. Platform Rules & Prohibited Conduct</h2>
             <p className="text-sm mb-3">You agree <strong>not</strong> to:</p>
             <ul className="list-disc list-inside space-y-2 text-sm">
               <li>Circumvent the Platform by communicating contact information (phone, email, WhatsApp, etc.) to conduct transactions off-platform.</li>
@@ -77,7 +77,7 @@ export function TermsOfService() {
 
           {/* 4. Payments & Escrow */}
           <section>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3">4. Payments, Escrow & Platform Fees</h2>
+            <h2 className="section-title mb-3">4. Payments, Escrow & Platform Fees</h2>
             <ul className="list-disc list-inside space-y-2 text-sm">
               <li>All payments on CollegeGig are processed through <strong>Razorpay</strong> and held in escrow until the Client approves the delivered work.</li>
               <li>CollegeGig charges a <strong>10% platform service fee</strong> on each transaction, deducted from the Freelancer's payout.</li>
@@ -90,7 +90,7 @@ export function TermsOfService() {
 
           {/* 5. Disputes */}
           <section>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3">5. Dispute Resolution</h2>
+            <h2 className="section-title mb-3">5. Dispute Resolution</h2>
             <ul className="list-disc list-inside space-y-2 text-sm">
               <li>Disputes between Clients and Freelancers must be raised through the Platform's support ticket system within <strong>7 days</strong> of the delivery deadline.</li>
               <li>CollegeGig will review disputes and make a final decision within 14 business days. This decision is binding.</li>
@@ -101,7 +101,7 @@ export function TermsOfService() {
 
           {/* 6. IP */}
           <section>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3">6. Intellectual Property</h2>
+            <h2 className="section-title mb-3">6. Intellectual Property</h2>
             <ul className="list-disc list-inside space-y-2 text-sm">
               <li>Upon full payment and release of escrow, ownership of all deliverables created by the Freelancer transfers to the Client, unless otherwise agreed in writing.</li>
               <li>Freelancers warrant that their work does not infringe any third-party intellectual property rights.</li>
@@ -111,7 +111,7 @@ export function TermsOfService() {
 
           {/* 7. Limitation of Liability */}
           <section>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3">7. Limitation of Liability</h2>
+            <h2 className="section-title mb-3">7. Limitation of Liability</h2>
             <p className="text-sm">
               To the maximum extent permitted by law, CollegeGig's total liability to you for any claim arising
               out of or relating to these Terms or the Platform shall not exceed the amount of fees paid by you
@@ -122,7 +122,7 @@ export function TermsOfService() {
 
           {/* 8. Termination */}
           <section>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3">8. Termination</h2>
+            <h2 className="section-title mb-3">8. Termination</h2>
             <p className="text-sm">
               We may suspend or terminate your account at any time, with or without notice, for conduct that we
               believe violates these Terms or is harmful to other users, us, or third parties, or for any other
@@ -133,7 +133,7 @@ export function TermsOfService() {
 
           {/* 9. Governing Law */}
           <section>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3">9. Governing Law</h2>
+            <h2 className="section-title mb-3">9. Governing Law</h2>
             <p className="text-sm">
               These Terms are governed by the laws of India. Any disputes shall be subject to the exclusive
               jurisdiction of courts in <strong>Bengaluru, Karnataka, India</strong>.
@@ -142,25 +142,25 @@ export function TermsOfService() {
 
           {/* 10. Contact */}
           <section>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3">10. Contact Us</h2>
+            <h2 className="section-title mb-3">10. Contact Us</h2>
             <p className="text-sm">
               For any questions about these Terms, please contact us at:
             </p>
-            <div className="mt-3 bg-gray-50 dark:bg-dark-surface-2 rounded-lg p-4 text-sm space-y-1">
+            <div className="mt-3 space-y-1 rounded-md border border-ink-200 bg-ink-50 p-4 text-[0.8125rem] dark:border-dark-border dark:bg-dark-surface-2">
               <p><strong>CollegeGig</strong></p>
-              <p>Email: <a href="mailto:legal@collegegig.in" className="text-primary-600 hover:underline">legal@collegegig.in</a></p>
-              <p>Support: <a href="mailto:support@collegegig.in" className="text-primary-600 hover:underline">support@collegegig.in</a></p>
+              <p>Email: <a href="mailto:legal@collegegig.in" className="text-primary-600 hover:underline dark:text-primary-400">legal@collegegig.in</a></p>
+              <p>Support: <a href="mailto:support@collegegig.in" className="text-primary-600 hover:underline dark:text-primary-400">support@collegegig.in</a></p>
             </div>
           </section>
 
           <div className="border-t border-gray-200 dark:border-dark-border pt-6 flex flex-col sm:flex-row gap-4">
-            <Link to="/privacy" className="text-primary-600 hover:underline text-sm font-medium">
+            <Link to="/privacy" className="text-primary-600 hover:underline text-sm font-medium dark:text-primary-400">
               Privacy Policy →
             </Link>
-            <Link to="/refunds" className="text-primary-600 hover:underline text-sm font-medium">
+            <Link to="/refunds" className="text-primary-600 hover:underline text-sm font-medium dark:text-primary-400">
               Refund &amp; Cancellation Policy →
             </Link>
-            <Link to="/contact" className="text-primary-600 hover:underline text-sm font-medium">
+            <Link to="/contact" className="text-primary-600 hover:underline text-sm font-medium dark:text-primary-400">
               Contact Us →
             </Link>
           </div>

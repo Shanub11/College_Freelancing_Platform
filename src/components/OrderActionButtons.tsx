@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { toast } from "sonner";
@@ -25,7 +25,19 @@ export function OrderActionButtons({
   const [modal, setModal] = useState<ModalKind>(null);
   const [reason, setReason] = useState("");
   const [days, setDays] = useState(3);
+  const [amount, setAmount] = useState<number | "">("");
   const [busy, setBusy] = useState(false);
+
+  // This component renders once per order card, so the field ids are namespaced
+  // per instance: two dialogs that are somehow open at the same time must not
+  // share ids, or every htmlFor / aria-describedby would resolve to the wrong node.
+  const uid = useId();
+  const extendDaysId = `${uid}-extend-days`;
+  const extendDaysHintId = `${uid}-extend-days-hint`;
+  const extendDaysErrorId = `${uid}-extend-days-error`;
+  const reasonId = `${uid}-reason`;
+  const reasonHintId = `${uid}-reason-hint`;
+  const reasonErrorId = `${uid}-reason-error`;
 
   const status = order.status as string;
   const isFinal = status === "completed" || status === "cancelled" || status === "disputed";
@@ -34,11 +46,14 @@ export function OrderActionButtons({
   const graceEnd = (order.deadline || 0) + 24 * 60 * 60 * 1000;
   const canCancelLate =
     role === "client" && !isFinal && order.deadline && Date.now() >= graceEnd;
+  const daysInvalid = !Number.isInteger(days) || days < 1 || days > 30;
+  const reasonInvalid = reason.trim().length > 0 && reason.trim().length < 10;
 
   const close = () => {
     setModal(null);
     setReason("");
     setDays(3);
+    setAmount("");
   };
 
   const run = async (fn: () => Promise<unknown>, success: string) => {
@@ -75,7 +90,7 @@ export function OrderActionButtons({
                 );
               }
             }}
-            className="btn-primary !px-3 !py-1.5 !text-[0.8125rem]"
+            className="btn-primary btn-sm"
           >
             Approve &amp; release
           </button>
@@ -84,7 +99,7 @@ export function OrderActionButtons({
         {canReviewDelivery && (
           <button
             onClick={() => setModal("revision")}
-            className="btn-secondary !px-3 !py-1.5 !text-[0.8125rem]"
+            className="btn-secondary btn-sm"
           >
             Request revision
           </button>
@@ -93,7 +108,7 @@ export function OrderActionButtons({
         {canExtend && (
           <button
             onClick={() => setModal("extend")}
-            className="btn-secondary !px-3 !py-1.5 !text-[0.8125rem]"
+            className="btn-secondary btn-sm"
           >
             Extend deadline
           </button>
@@ -104,15 +119,18 @@ export function OrderActionButtons({
             onClick={() =>
               run(() => cancelLateOrder({ orderId: order._id }), "Order cancelled and refunded.")
             }
-            className="inline-flex items-center px-3 py-1.5 rounded text-[0.8125rem] font-medium border border-danger-500/40 text-danger-600 hover:bg-danger-50 dark:hover:bg-dark-surface-2 transition-colors"
+            className="btn-danger-quiet btn-sm"
           >
             Cancel late order
           </button>
         )}
 
         <button
-          onClick={() => setModal("dispute")}
-          className="inline-flex items-center px-2.5 py-1.5 rounded text-[0.8125rem] font-medium text-ink-600 dark:text-ink-300 hover:text-danger-600 dark:hover:text-danger-400 hover:bg-ink-50 dark:hover:bg-dark-surface-2 transition-colors"
+          onClick={() => {
+            setAmount(Number(order.price) || "");
+            setModal("dispute");
+          }}
+          className="btn-ghost btn-sm text-ink-500 hover:text-[var(--danger-fg)] dark:text-ink-400"
         >
           Open dispute
         </button>
@@ -121,12 +139,13 @@ export function OrderActionButtons({
       {modal && (
         <div className="modal-overlay" onClick={close}>
           <div
-            className="modal-content w-full max-w-md p-6"
+            className="modal-content w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
           >
-            <h3 className="font-display text-[1.5rem] leading-tight text-ink-900 dark:text-white">
+            <div className="modal-body">
+            <h3 className="font-display text-[1.5rem] leading-tight text-ink-900 dark:text-ink-50">
               {modal === "dispute" && "Open a dispute"}
               {modal === "revision" && "Request a revision"}
               {modal === "extend" && "Extend the deadline"}
@@ -137,26 +156,54 @@ export function OrderActionButtons({
 
             {modal === "extend" ? (
               <>
-                <label className="block text-sm font-medium text-ink-700 dark:text-ink-200 mt-5 mb-1.5">
+                <label
+                  htmlFor={extendDaysId}
+                  className="block text-sm font-medium text-ink-700 dark:text-ink-200 mt-5 mb-1.5"
+                >
                   Extra days (1–30)
                 </label>
                 <input
+                  id={extendDaysId}
                   type="number"
                   min={1}
                   max={30}
                   value={days}
+                  aria-invalid={daysInvalid}
+                  aria-describedby={
+                    daysInvalid ? `${extendDaysHintId} ${extendDaysErrorId}` : extendDaysHintId
+                  }
                   onChange={(e) => setDays(Number(e.target.value))}
                   className="input-field"
                 />
+                <p id={extendDaysHintId} className="hint mt-1">
+                  Extensions run from 1 to 30 days.
+                </p>
+                {daysInvalid && (
+                  <p
+                    id={extendDaysErrorId}
+                    role="alert"
+                    className="hint mt-1 text-[var(--danger-fg)]"
+                  >
+                    Enter a whole number of days between 1 and 30.
+                  </p>
+                )}
               </>
             ) : (
               <>
-                <label className="block text-sm font-medium text-ink-700 dark:text-ink-200 mt-5 mb-1.5">
+                <label
+                  htmlFor={reasonId}
+                  className="block text-sm font-medium text-ink-700 dark:text-ink-200 mt-5 mb-1.5"
+                >
                   {modal === "dispute" ? "What went wrong?" : "What needs to change?"}
                 </label>
                 <textarea
+                  id={reasonId}
                   rows={4}
                   value={reason}
+                  aria-invalid={reasonInvalid}
+                  aria-describedby={
+                    reasonInvalid ? `${reasonHintId} ${reasonErrorId}` : reasonHintId
+                  }
                   onChange={(e) => setReason(e.target.value)}
                   className="input-field resize-y"
                   placeholder={
@@ -165,21 +212,68 @@ export function OrderActionButtons({
                       : "Describe the changes you need from the freelancer."
                   }
                 />
+                <p id={reasonHintId} className="hint mt-1">
+                  At least 10 characters.
+                </p>
+                {modal === "dispute" && (
+                  <>
+                    <label
+                      htmlFor={`${reasonId}-amount`}
+                      className="block text-sm font-medium text-ink-700 dark:text-ink-200 mt-4 mb-1.5"
+                    >
+                      Disputed amount (₹)
+                    </label>
+                    <input
+                      id={`${reasonId}-amount`}
+                      type="number"
+                      min={1}
+                      max={Number(order.price) || undefined}
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value === "" ? "" : Number(e.target.value))}
+                      className="input-field"
+                    />
+                    <p className="hint mt-1">
+                      Between ₹1 and the order price (₹{order.price}).
+                    </p>
+                  </>
+                )}
+                {reasonInvalid && (
+                  <p
+                    id={reasonErrorId}
+                    role="alert"
+                    className="hint mt-1 text-[var(--danger-fg)]"
+                  >
+                    Use at least 10 characters — currently {reason.trim().length}.
+                  </p>
+                )}
               </>
             )}
 
-            <div className="flex justify-end gap-2 mt-6">
-              <button onClick={close} className="btn-ghost !px-3.5">
+            <div className="modal-footer">
+              <button onClick={close} className="btn-ghost">
                 Cancel
               </button>
               <button
                 disabled={
-                  busy || (modal === "extend" ? days < 1 || days > 30 : reason.trim().length < 10)
+                  busy ||
+                  (modal === "extend"
+                    ? daysInvalid
+                    : reason.trim().length < 10 ||
+                      (modal === "dispute" &&
+                        (amount === "" ||
+                          !Number.isFinite(Number(amount)) ||
+                          Number(amount) <= 0 ||
+                          Number(amount) > Number(order.price))))
                 }
                 onClick={() => {
                   if (modal === "dispute") {
                     run(
-                      () => openDispute({ orderId: order._id, reason: reason.trim() }),
+                      () =>
+                        openDispute({
+                          orderId: order._id,
+                          reason: reason.trim(),
+                          amount: Number(amount),
+                        }),
                       "Dispute opened. Support will review it."
                     );
                   } else if (modal === "revision") {
@@ -198,6 +292,7 @@ export function OrderActionButtons({
               >
                 {busy ? "Working…" : "Confirm"}
               </button>
+            </div>
             </div>
           </div>
         </div>

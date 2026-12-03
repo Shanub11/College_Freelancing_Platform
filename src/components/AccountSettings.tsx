@@ -21,10 +21,12 @@ export function AccountSettings({ profile }: { profile: any }) {
   const sendOtp = useAction(api.verification.sendOtpEmail);
   const verifyEmail = useMutation(api.verification.verifyClientEmail);
   const requestEmailChange = useAction(api.accounts.requestEmailChange);
+  const requestVerificationEmail = useMutation(api.emailVerification.requestVerificationEmail);
   const confirmEmailChange = useMutation(api.accounts.confirmEmailChange);
   const changePassword = useAction(api.accounts.changePassword);
   const deleteAccount = useAction(api.accounts.deleteAccount);
   const exportMyData = useAction(api.dataExport.exportMyData);
+  const refreshPayoutStatus = useAction(api.paymentActions.refreshPayoutStatus);
 
   // Email verification
   const [otp, setOtp] = useState("");
@@ -33,6 +35,8 @@ export function AccountSettings({ profile }: { profile: any }) {
 
   // Change email
   const [newEmail, setNewEmail] = useState("");
+  const [emailPassword, setEmailPassword] = useState("");
+  const [emailConfirm, setEmailConfirm] = useState("");
   const [emailOtp, setEmailOtp] = useState("");
   const [emailOtpSent, setEmailOtpSent] = useState(false);
 
@@ -43,6 +47,7 @@ export function AccountSettings({ profile }: { profile: any }) {
 
   // Delete account
   const [deletePassword, setDeletePassword] = useState("");
+  const [deleteEmail, setDeleteEmail] = useState("");
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [showDelete, setShowDelete] = useState(false);
 
@@ -84,11 +89,31 @@ export function AccountSettings({ profile }: { profile: any }) {
     e.preventDefault();
     setBusy("request-email");
     try {
-      await requestEmailChange({ newEmail: newEmail.trim() });
+      await requestEmailChange({
+        newEmail: newEmail.trim(),
+        password: emailPassword || undefined,
+        confirmEmail: emailConfirm || undefined,
+      });
+      setEmailPassword("");
+      setEmailConfirm("");
       setEmailOtpSent(true);
       toast.success("Confirmation code sent to your new email.");
     } catch (err: any) {
       toast.error(err.message || "Could not start the email change.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleResendVerificationLink = async () => {
+    setBusy("verify-link");
+    try {
+      await requestVerificationEmail({});
+      toast.success(
+        "If your email still needs verifying, a new link is on its way. Check your spam folder too."
+      );
+    } catch (err: any) {
+      toast.error(err.message || "Could not send the verification link.");
     } finally {
       setBusy(null);
     }
@@ -164,6 +189,7 @@ export function AccountSettings({ profile }: { profile: any }) {
       await deleteAccount({
         confirmation: deleteConfirmation,
         password: deletePassword || undefined,
+        confirmEmail: deleteEmail || undefined,
       });
     } catch (err: any) {
       toast.error(err.message || "Could not delete your account.");
@@ -183,60 +209,62 @@ export function AccountSettings({ profile }: { profile: any }) {
   };
 
   if (account === undefined) {
-    return <div className="text-sm text-gray-500 dark:text-gray-400">Loading account…</div>;
+    return <div className="text-[0.875rem] text-ink-500 dark:text-ink-400">Loading account…</div>;
   }
   if (account === null) {
-    return <div className="text-sm text-gray-500 dark:text-gray-400">Not signed in.</div>;
+    return <div className="text-[0.875rem] text-ink-500 dark:text-ink-400">Not signed in.</div>;
   }
 
   const isFreelancer = profile?.userType === "freelancer";
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">Account settings</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-          Manage your login email, password and account data.
-        </p>
-      </div>
+    <div className="max-w-3xl space-y-5">
+      <header>
+        <h1 className="page-title">Account settings</h1>
+        <p className="page-subtitle">Manage your login email, password and account data.</p>
+      </header>
 
       {/* Email verification */}
-      <section className="card p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="font-bold text-gray-900 dark:text-white">Email address</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+      <section className="card">
+        <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4 sm:px-6">
+          <div className="min-w-0">
+            <h2 className="section-title">Email address</h2>
+            <p className="mt-1 truncate text-[0.875rem] text-ink-600 dark:text-ink-300">
               {account.email || "No email on file"}
             </p>
           </div>
-          <span
-            className={`text-xs font-semibold px-3 py-1 rounded-full ${
-              account.emailVerified
-                ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
-                : "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400"
-            }`}
-          >
+          <span className={account.emailVerified ? "badge-success" : "badge-warning"}>
             {account.emailVerified ? "Verified" : "Not verified"}
           </span>
         </div>
 
         {!account.emailVerified && (
-          <div className="mt-4 border-t border-gray-100 dark:border-dark-border pt-4">
-            <p className="text-sm text-gray-600 dark:text-gray-300">
+          <div className="border-t border-ink-200 px-5 py-4 dark:border-dark-border sm:px-6">
+            <p className="text-[0.8125rem] leading-relaxed text-ink-600 dark:text-ink-300">
               {isFreelancer
                 ? "Verify this email so clients can reach you and you can receive payouts."
                 : "Verify this email before placing orders or hiring freelancers."}
             </p>
             {!otpSent ? (
-              <button
-                onClick={handleSendOtp}
-                disabled={sendingOtp || !account.email}
-                className="btn-primary mt-3 !py-2 !px-4 !text-sm disabled:opacity-50"
-              >
-                {sendingOtp ? "Sending…" : "Send verification code"}
-              </button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  onClick={handleSendOtp}
+                  disabled={sendingOtp || !account.email}
+                  className="btn-primary btn-sm"
+                >
+                  {sendingOtp ? "Sending…" : "Send verification code"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResendVerificationLink}
+                  disabled={busy === "verify-link" || !account.email}
+                  className="btn-secondary btn-sm"
+                >
+                  {busy === "verify-link" ? "Sending…" : "Email me a link"}
+                </button>
+              </div>
             ) : (
-              <form onSubmit={handleVerify} className="flex flex-col sm:flex-row gap-2 mt-3">
+              <form onSubmit={handleVerify} className="mt-3 flex flex-col gap-2 sm:flex-row">
                 <input
                   value={otp}
                   onChange={(e) => setOtp(e.target.value)}
@@ -245,7 +273,7 @@ export function AccountSettings({ profile }: { profile: any }) {
                   className="input-field sm:max-w-[200px]"
                   required
                 />
-                <button type="submit" disabled={busy === "verify"} className="btn-primary !py-2 !px-4 !text-sm disabled:opacity-50">
+                <button type="submit" disabled={busy === "verify"} className="btn-primary btn-sm">
                   {busy === "verify" ? "Verifying…" : "Verify email"}
                 </button>
               </form>
@@ -254,13 +282,14 @@ export function AccountSettings({ profile }: { profile: any }) {
         )}
 
         {/* Change email */}
-        <div className="mt-5 border-t border-gray-100 dark:border-dark-border pt-4">
-          <h3 className="font-semibold text-sm text-gray-900 dark:text-white">Change email address</h3>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            Your current email stays active until you confirm the new one.
+        <div className="border-t border-ink-200 px-5 py-4 dark:border-dark-border sm:px-6">
+          <h3 className="text-[0.875rem] font-medium text-ink-900 dark:text-ink-50">Change email address</h3>
+          <p className="hint mt-1">
+            Your current email stays active until you confirm the new one. Both addresses are
+            notified when the change completes.
           </p>
           {!emailOtpSent ? (
-            <form onSubmit={handleRequestEmailChange} className="flex flex-col sm:flex-row gap-2 mt-2">
+            <form onSubmit={handleRequestEmailChange} className="mt-3 flex flex-col gap-2 sm:flex-row">
               <input
                 type="email"
                 value={newEmail}
@@ -269,12 +298,33 @@ export function AccountSettings({ profile }: { profile: any }) {
                 className="input-field"
                 required
               />
-              <button type="submit" disabled={busy === "request-email"} className="btn-secondary !py-2 !px-4 !text-sm whitespace-nowrap disabled:opacity-50">
+              {account.hasPassword ? (
+                <input
+                  type="password"
+                  value={emailPassword}
+                  onChange={(e) => setEmailPassword(e.target.value)}
+                  placeholder="Current password"
+                  className="input-field sm:max-w-[200px]"
+                  autoComplete="current-password"
+                  required
+                />
+              ) : (
+                <input
+                  type="email"
+                  value={emailConfirm}
+                  onChange={(e) => setEmailConfirm(e.target.value)}
+                  placeholder={`Type your current email (${account.email ?? ""})`}
+                  className="input-field sm:max-w-[240px]"
+                  autoComplete="email"
+                  required
+                />
+              )}
+              <button type="submit" disabled={busy === "request-email"} className="btn-secondary btn-sm shrink-0 whitespace-nowrap">
                 {busy === "request-email" ? "Sending…" : "Send code"}
               </button>
             </form>
           ) : (
-            <form onSubmit={handleConfirmEmailChange} className="flex flex-col sm:flex-row gap-2 mt-2">
+            <form onSubmit={handleConfirmEmailChange} className="mt-3 flex flex-col gap-2 sm:flex-row">
               <input
                 value={emailOtp}
                 onChange={(e) => setEmailOtp(e.target.value)}
@@ -283,7 +333,7 @@ export function AccountSettings({ profile }: { profile: any }) {
                 className="input-field"
                 required
               />
-              <button type="submit" disabled={busy === "confirm-email"} className="btn-primary !py-2 !px-4 !text-sm disabled:opacity-50">
+              <button type="submit" disabled={busy === "confirm-email"} className="btn-primary btn-sm shrink-0 whitespace-nowrap">
                 {busy === "confirm-email" ? "Confirming…" : "Confirm change"}
               </button>
             </form>
@@ -293,127 +343,153 @@ export function AccountSettings({ profile }: { profile: any }) {
 
       {/* Payouts (freelancers) */}
       {isFreelancer && (
-        <section className="card p-6">
-          <div className="flex items-start justify-between gap-3">
+        <section className="card">
+          <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4 dark:border-dark-border sm:px-6">
             <div>
-              <h2 className="font-bold text-gray-900 dark:text-white">Payouts</h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+              <h2 className="section-title">Payouts</h2>
+              <p className="section-note mt-1">
                 Link your bank account through Razorpay so clients can hire you and you get paid.
               </p>
             </div>
-            <span
-              className={`text-xs font-semibold px-3 py-1 rounded-full ${
-                profile?.isPayoutReady
-                  ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
-                  : "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400"
-              }`}
-            >
+            <span className={profile?.isPayoutReady ? "badge-success" : "badge-warning"}>
               {profile?.isPayoutReady ? "Payouts active" : "Setup required"}
             </span>
           </div>
-          <p className="text-sm text-gray-600 dark:text-gray-300 mt-3">
-            {profile?.isPayoutReady
-              ? `Your bank account is linked${
-                  profile?.bankAccountLast4 ? ` (\u2022\u2022\u2022\u2022 ${profile.bankAccountLast4})` : ""
-                }. Update it below if your details change.`
-              : profile?.payoutOnboardingStatus === "pending"
-                ? "Your bank details are pending Razorpay review. You can be hired once they are activated."
-                : "You cannot be hired until Razorpay verifies your bank details. Start below."}
-          </p>
-          <div className="mt-4">
-            <ConnectRazorpay userId={profile?.userId} />
+          <div className="border-t border-ink-200 px-5 py-4 dark:border-dark-border sm:px-6">
+            <p className="text-[0.8125rem] leading-relaxed text-ink-600 dark:text-ink-300">
+              {profile?.isPayoutReady
+                ? `Your bank account is linked${
+                    profile?.bankAccountLast4 ? ` (\u2022\u2022\u2022\u2022 ${profile.bankAccountLast4})` : ""
+                  }. Update it below if your details change.`
+                : profile?.payoutOnboardingStatus === "pending"
+                  ? "Your bank details are pending Razorpay review. You can be hired once they are activated."
+                  : "You cannot be hired until Razorpay verifies your bank details. Start below."}
+            </p>
+            <div className="mt-4">
+              <ConnectRazorpay userId={profile?.userId} />
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  setBusy("payout-refresh");
+                  try {
+                    const result = await refreshPayoutStatus({});
+                    toast.success(
+                      result.isPayoutReady
+                        ? "Payouts are active — clients can hire you now."
+                        : `Razorpay status: ${result.status}. This page will update once it is activated.`
+                    );
+                  } catch (err: any) {
+                    toast.error(err.message || "Could not refresh payout status.");
+                  } finally {
+                    setBusy(null);
+                  }
+                }}
+                disabled={busy === "payout-refresh" || !profile?.razorpayAccountId}
+                className="btn-secondary btn-sm"
+              >
+                {busy === "payout-refresh" ? "Checking…" : "Refresh payout status"}
+              </button>
+              <p className="hint">
+                Finished onboarding in Razorpay? Refresh here so hiring unlocks without a
+                re-login.
+              </p>
+            </div>
           </div>
         </section>
       )}
 
       {/* Change password */}
-      <section className="card p-6">
-        <h2 className="font-bold text-gray-900 dark:text-white">Password</h2>
-        {!account.hasPassword ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
-            Your account signs in with Google, so there is no password to change.
-          </p>
-        ) : (
-          <form onSubmit={handleChangePassword} className="space-y-3 mt-3">
-            <input
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Current password"
-              className="input-field"
-              autoComplete="current-password"
-              required
-            />
-            <div>
+      <section className="card">
+        <div className="px-5 py-4 sm:px-6">
+          <h2 className="section-title">Password</h2>
+          {!account.hasPassword ? (
+            <p className="section-note mt-2">
+              Your account signs in with Google, so there is no password to change.
+            </p>
+          ) : (
+            <form onSubmit={handleChangePassword} className="mt-4 space-y-3">
               <input
                 type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder={`New password (min ${PASSWORD_MIN_LENGTH} characters)`}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Current password"
+                className="input-field"
+                autoComplete="current-password"
+                required
+              />
+              <div>
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder={`New password (min ${PASSWORD_MIN_LENGTH} characters)`}
+                  className="input-field"
+                  autoComplete="new-password"
+                  required
+                />
+                {newPassword && (
+                  <div className="mt-2.5">
+                    <div className="flex gap-1" aria-hidden="true">
+                      {[0, 1, 2, 3].map((i) => (
+                        <div
+                          key={i}
+                          className={`h-1 flex-1 rounded-full transition-colors ${
+                            score > i
+                              ? score >= 3
+                                ? "bg-success-500"
+                                : score === 2
+                                  ? "bg-warning-500"
+                                  : "bg-danger-500"
+                              : "bg-ink-200 dark:bg-dark-border"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <ul className="mt-2 space-y-0.5 text-[0.75rem]">
+                      {problems.length === 0 ? (
+                        <li className="text-[var(--success-fg)]">Strong password</li>
+                      ) : (
+                        problems.map((problem) => (
+                          <li key={problem} className="text-ink-500 dark:text-ink-400">· {problem}</li>
+                        ))
+                      )}
+                    </ul>
+                  </div>
+                )}
+              </div>
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Confirm new password"
                 className="input-field"
                 autoComplete="new-password"
                 required
               />
-              {newPassword && (
-                <div className="mt-2">
-                  <div className="flex gap-1" aria-hidden="true">
-                    {[0, 1, 2, 3].map((i) => (
-                      <div
-                        key={i}
-                        className={`h-1.5 flex-1 rounded-full ${
-                          score > i
-                            ? score >= 3
-                              ? "bg-green-500"
-                              : score === 2
-                                ? "bg-yellow-500"
-                                : "bg-red-500"
-                            : "bg-gray-200 dark:bg-dark-border"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <ul className="mt-2 text-xs space-y-0.5">
-                    {problems.length === 0 ? (
-                      <li className="text-green-600 dark:text-green-400">Strong password ✓</li>
-                    ) : (
-                      problems.map((problem) => (
-                        <li key={problem} className="text-gray-500 dark:text-gray-400">• {problem}</li>
-                      ))
-                    )}
-                  </ul>
-                </div>
+              {confirmPassword && confirmPassword !== newPassword && (
+                <p className="text-[0.75rem] text-[var(--danger-fg)]">Passwords do not match.</p>
               )}
-            </div>
-            <input
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Confirm new password"
-              className="input-field"
-              autoComplete="new-password"
-              required
-            />
-            {confirmPassword && confirmPassword !== newPassword && (
-              <p className="text-xs text-red-600">Passwords do not match.</p>
-            )}
-            <button
-              type="submit"
-              disabled={busy === "password" || problems.length > 0 || newPassword !== confirmPassword}
-              className="btn-primary !py-2.5 !px-5 !text-sm disabled:opacity-50"
-            >
-              {busy === "password" ? "Updating…" : "Change password"}
-            </button>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              Changing your password signs you out on all other devices.
-            </p>
-          </form>
-        )}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <button
+                  type="submit"
+                  disabled={busy === "password" || problems.length > 0 || newPassword !== confirmPassword}
+                  className="btn-primary"
+                >
+                  {busy === "password" ? "Updating…" : "Change password"}
+                </button>
+                <p className="hint">Changing your password signs you out on all other devices.</p>
+              </div>
+            </form>
+          )}
+        </div>
       </section>
 
       {/* Data export */}
-      <section className="card p-6">
-        <h2 className="font-bold text-gray-900 dark:text-white">Your data</h2>
-        <p className="text-sm text-gray-600 dark:text-gray-300 mt-2">
+      <section className="card px-5 py-4 sm:px-6">
+        <h2 className="section-title">Your data</h2>
+        <p className="section-note mt-2">
           Download everything CollegeGig stores about you — profile, gigs, projects, orders,
           reviews, payments and chat messages — as a JSON file.
         </p>
@@ -421,65 +497,78 @@ export function AccountSettings({ profile }: { profile: any }) {
           type="button"
           onClick={handleExport}
           disabled={busy === "export"}
-          className="btn-secondary !py-2.5 !px-5 !text-sm mt-4 disabled:opacity-50"
+          className="btn-secondary mt-4"
         >
           {busy === "export" ? "Preparing…" : "Download my data"}
         </button>
       </section>
 
       {/* Danger zone */}
-      <section className="card p-6 border-red-200 dark:border-red-900/40">
-        <h2 className="font-bold text-red-700 dark:text-red-400">Delete account</h2>
-        <p className="text-sm text-gray-600 dark:text-gray-300 mt-2">
-          This permanently removes your login and personal data (name, bio, bank details,
-          student ID). Orders and payments you were part of are kept anonymized because we
-          are required to retain financial records. You cannot have active orders.
-        </p>
-        {!showDelete ? (
-          <button
-            onClick={() => setShowDelete(true)}
-            className="mt-4 px-4 py-2 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700"
-          >
-            Delete my account
-          </button>
-        ) : (
-          <form onSubmit={handleDelete} className="space-y-3 mt-4">
-            {account.hasPassword && (
+      <section className="card border-[var(--danger-bd)]">
+        <div className="px-5 py-4 sm:px-6">
+          <h2 className="text-[1.0625rem] font-semibold text-[var(--danger-fg)]">Delete account</h2>
+          <p className="section-note mt-2">
+            This permanently removes your login and personal data (name, bio, bank details,
+            student ID, portfolio files), deactivates your gigs and sessions. Orders and
+            payments you were part of are kept anonymized because we are required to retain
+            financial records. You cannot have active orders.
+          </p>
+          {!showDelete ? (
+            <button
+              onClick={() => setShowDelete(true)}
+              className="btn-danger-quiet mt-4"
+            >
+              Delete my account
+            </button>
+          ) : (
+            <form onSubmit={handleDelete} className="mt-4 space-y-3">
+              {account.hasPassword ? (
+                <input
+                  type="password"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  placeholder="Your password"
+                  className="input-field"
+                  autoComplete="current-password"
+                  required
+                />
+              ) : (
+                <input
+                  type="email"
+                  value={deleteEmail}
+                  onChange={(e) => setDeleteEmail(e.target.value)}
+                  placeholder={`Type your account email (${account.email ?? ""})`}
+                  className="input-field"
+                  autoComplete="email"
+                  required
+                />
+              )}
               <input
-                type="password"
-                value={deletePassword}
-                onChange={(e) => setDeletePassword(e.target.value)}
-                placeholder="Your password"
+                value={deleteConfirmation}
+                onChange={(e) => setDeleteConfirmation(e.target.value)}
+                placeholder="Type DELETE to confirm"
                 className="input-field"
-                autoComplete="current-password"
                 required
               />
-            )}
-            <input
-              value={deleteConfirmation}
-              onChange={(e) => setDeleteConfirmation(e.target.value)}
-              placeholder='Type DELETE to confirm'
-              className="input-field"
-              required
-            />
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                disabled={busy === "delete" || deleteConfirmation.trim().toUpperCase() !== "DELETE"}
-                className="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                {busy === "delete" ? "Deleting…" : "Permanently delete"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowDelete(false)}
-                className="px-4 py-2 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-2"
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        )}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  disabled={busy === "delete" || deleteConfirmation.trim().toUpperCase() !== "DELETE"}
+                  className="btn-danger"
+                >
+                  {busy === "delete" ? "Deleting…" : "Permanently delete"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowDelete(false)}
+                  className="btn-ghost"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
       </section>
     </div>
   );

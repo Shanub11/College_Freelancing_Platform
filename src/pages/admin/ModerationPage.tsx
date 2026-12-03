@@ -22,46 +22,40 @@ export default function ModerationPage() {
   };
 
   if (queue === undefined) {
-    return <p className="text-gray-500 dark:text-gray-400 text-sm">Loading moderation queue…</p>;
+    return <p className="text-[0.8125rem] text-ink-500 dark:text-ink-400">Loading moderation queue…</p>;
   }
 
   return (
     <div className="space-y-6">
-      <section className="bg-white dark:bg-dark-surface shadow-sm rounded-lg p-6">
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-          Gigs ({queue.gigs.length})
+      <section className="card p-5 sm:p-6">
+        <h3 className="section-title mb-4">
+          Gigs <span className="text-ink-500 dark:text-ink-400">({queue.gigs.length})</span>
         </h3>
         {queue.gigs.length === 0 ? (
-          <p className="text-gray-500 dark:text-gray-400 text-sm">No gigs yet.</p>
+          <p className="text-[0.8125rem] text-ink-500 dark:text-ink-400">No gigs yet.</p>
         ) : (
           <div className="space-y-3">
             {queue.gigs.map((gig) => (
               <div
                 key={gig._id}
-                className="flex flex-wrap items-start justify-between gap-3 border border-gray-200 dark:border-dark-border rounded-lg p-4"
+                className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-ink-200 p-4 dark:border-dark-border"
               >
                 <div className="min-w-0">
-                  <p className="font-semibold text-gray-900 dark:text-white truncate">{gig.title}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  <p className="truncate text-[0.875rem] font-semibold text-ink-900 dark:text-ink-50">{gig.title}</p>
+                  <p className="mt-0.5 text-[0.75rem] text-ink-500 dark:text-ink-400">
                     {gig.freelancerName} · {gig.category} · ₹
                     {gig.basePrice.toLocaleString("en-IN")} · {gig.deliveryTime} day delivery
                   </p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">{gig.description}</p>
+                  <p className="mt-1 line-clamp-2 text-[0.75rem] leading-relaxed text-ink-500 dark:text-ink-400">{gig.description}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span
-                    className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
-                      gig.isActive
-                        ? "bg-green-100 text-green-700"
-                        : "bg-gray-100 text-gray-600"
-                    }`}
-                  >
+                  <span className={gig.isActive ? "badge-success" : "badge-neutral"}>
                     {gig.isActive ? "Live" : "Paused"}
                   </span>
                   <button
                     disabled={busy === gig._id}
                     onClick={() => toggle(gig._id, !gig.isActive)}
-                    className="text-xs font-medium px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-dark-surface-2 text-gray-700 dark:text-gray-200 hover:bg-gray-200 disabled:opacity-50"
+                    className="btn-secondary btn-sm"
                   >
                     {gig.isActive ? "Pause" : "Approve"}
                   </button>
@@ -72,28 +66,28 @@ export default function ModerationPage() {
         )}
       </section>
 
-      <section className="bg-white dark:bg-dark-surface shadow-sm rounded-lg p-6">
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-          Recent projects ({queue.projects.length})
+      <section className="card p-5 sm:p-6">
+        <h3 className="section-title mb-4">
+          Recent projects <span className="text-ink-500 dark:text-ink-400">({queue.projects.length})</span>
         </h3>
         {queue.projects.length === 0 ? (
-          <p className="text-gray-500 dark:text-gray-400 text-sm">No projects yet.</p>
+          <p className="text-[0.8125rem] text-ink-500 dark:text-ink-400">No projects yet.</p>
         ) : (
           <div className="space-y-3">
             {queue.projects.slice(0, 25).map((project) => (
               <div
                 key={project._id}
-                className="border border-gray-200 dark:border-dark-border rounded-lg p-4"
+                className="rounded-md border border-ink-200 p-4 dark:border-dark-border"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <p className="font-semibold text-gray-900 dark:text-white truncate">
+                  <p className="truncate text-[0.875rem] font-semibold text-ink-900 dark:text-ink-50">
                     {project.title}
                   </p>
-                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-gray-100 dark:bg-dark-surface-2 text-gray-600 dark:text-gray-300">
+                  <span className="badge-neutral">
                     {project.status}
                   </span>
                 </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">{project.description}</p>
+                <p className="mt-1 line-clamp-2 text-[0.75rem] leading-relaxed text-ink-500 dark:text-ink-400">{project.description}</p>
               </div>
             ))}
           </div>

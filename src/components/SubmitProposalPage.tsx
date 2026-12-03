@@ -64,7 +64,7 @@ export function SubmitProposalPage() {
   if (project === undefined) {
     return (
       <div className="flex justify-center items-center h-screen">
-        <div className="text-lg font-semibold text-gray-600 dark:text-gray-400 dark:text-gray-500">Loading project details...</div>
+        <div className="text-lg font-semibold text-gray-600 dark:text-ink-400">Loading project details...</div>
       </div>
     );
   }
@@ -79,7 +79,7 @@ export function SubmitProposalPage() {
       <header className="bg-white/80 dark:bg-dark-surface/80 backdrop-blur-xl shadow-sm border-b border-gray-100 dark:border-dark-border sticky top-0 z-10 px-4 py-4 flex items-center">
         <button
           onClick={() => navigate(-1)}
-          className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+          className="flex items-center gap-1.5 text-gray-600 dark:text-ink-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
         >
           <ArrowLeft className="w-5 h-5" />
           <span className="font-semibold text-sm uppercase tracking-wider">Back</span>
@@ -88,16 +88,16 @@ export function SubmitProposalPage() {
 
       <div className="max-w-3xl mx-auto p-4 sm:p-6 lg:p-8 w-full animate-fade-in-up">
         <div className="card p-6 md:p-10 relative overflow-hidden">
-          <h1 className="font-display text-[2.25rem] leading-[1.1] text-gray-900 dark:text-white">Submit a Proposal</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-2">For project: <span className="font-semibold text-gray-800 dark:text-gray-200">{project.title}</span></p>
+          <h1 className="page-title">Submit a proposal</h1>
+          <p className="page-subtitle mt-2">For project: <span className="font-medium text-ink-900 dark:text-ink-100">{project.title}</span></p>
 
           {submittedProposalId ? (
             <div className="mt-10 text-center animate-scale-in">
-              <div className="w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner ring-4 ring-green-50/50 dark:ring-green-900/10">
-                <CheckCircle2 className="w-12 h-12 text-green-650" />
+              <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full border border-[var(--success-bd)] bg-[var(--success-bg)]">
+                <CheckCircle2 className="h-7 w-7 text-[var(--success-fg)]" />
               </div>
-              <h2 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white mb-2">Proposal Submitted!</h2>
-              <p className="text-gray-500 dark:text-gray-400 max-w-sm mx-auto">The client has been notified. You can track your proposals on your dashboard.</p>
+              <h2 className="font-display text-[1.75rem] leading-tight text-ink-900 dark:text-ink-50 mb-2">Proposal submitted</h2>
+              <p className="mx-auto max-w-sm text-[0.875rem] leading-relaxed text-ink-500 dark:text-ink-300">The client has been notified. You can track your proposals on your dashboard.</p>
               <button
                 onClick={() => navigate(`/dashboard`)}
                 className="btn-primary mt-8"
@@ -126,12 +126,12 @@ export function SubmitProposalPage() {
                   className="input-field min-h-[150px] resize-y"
                   placeholder="Introduce yourself and explain why you're a great fit for this project..."
                 />
-                {errors.coverLetter && <p className="text-red-500 text-sm mt-1">{errors.coverLetter.message}</p>}
+                {errors.coverLetter && <p className="hint mt-1 text-[var(--danger-fg)]">{errors.coverLetter.message}</p>}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label htmlFor="proposedPrice" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Your Price (₹)</label>
+                  <label htmlFor="proposedPrice" className="field-label mb-1.5">Your Price (₹)</label>
                   <input
                     type="number"
                     id="proposedPrice"
@@ -146,30 +146,30 @@ export function SubmitProposalPage() {
                     className="input-field"
                     placeholder="e.g., 500"
                   />
-                  {errors.proposedPrice && <p className="text-red-500 text-sm mt-1">{errors.proposedPrice.message}</p>}
+                  {errors.proposedPrice && <p className="hint mt-1 text-[var(--danger-fg)]">{errors.proposedPrice.message}</p>}
                   
                   {proposedPrice > 0 && (
-                    <div className="mt-4 p-5 bg-primary-50/50 dark:bg-primary-900/10 rounded-2xl border border-primary-100 dark:border-primary-900/30 text-sm animate-fade-in">
-                      <div className="flex justify-between text-gray-600 dark:text-gray-400 mb-2 font-medium">
+                    <div className="mt-4 animate-fade-in rounded-md border border-ink-200 bg-ink-50 p-4 text-[0.8125rem] dark:border-dark-border dark:bg-dark-surface-2">
+                      <div className="mb-2 flex justify-between font-medium text-ink-600 dark:text-ink-300">
                         <span>Project Amount:</span>
-                        <span>₹{proposedPrice}</span>
+                        <span className="font-mono">₹{proposedPrice}</span>
                       </div>
-                      <div className="flex justify-between text-gray-600 dark:text-gray-400 mb-3 font-medium">
+                      <div className="mb-3 flex justify-between font-medium text-ink-600 dark:text-ink-300">
                         <span>Platform Fee (10%):</span>
-                        <span className="text-red-500">-₹{platformFee}</span>
+                        <span className="font-mono text-[var(--danger-fg)]">-₹{platformFee}</span>
                       </div>
-                      <div className="flex justify-between font-bold text-gray-900 dark:text-white border-t border-primary-100 dark:border-primary-900/30 pt-3 mt-1 text-base">
+                      <div className="mt-1 flex justify-between border-t border-ink-200 pt-3 text-[0.9375rem] font-semibold text-ink-900 dark:border-dark-border dark:text-ink-50">
                         <span>You'll Receive:</span>
-                        <span className="text-green-600 dark:text-green-400">₹{payout}</span>
+                        <span className="font-mono text-[var(--success-fg)]">₹{payout}</span>
                       </div>
-                      <p className="text-xs text-primary-600 dark:text-primary-400 mt-4 flex items-start gap-1.5 font-medium bg-primary-105/50 dark:bg-primary-900/30 p-2.5 rounded-lg">
-                        <Info className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0 mt-0.5" /> Platform fee helps us maintain secure payments and student support.
+                      <p className="mt-4 flex items-start gap-1.5 rounded border border-ink-200 bg-[var(--color-surface)] p-2.5 text-[0.6875rem] leading-relaxed text-ink-500 dark:border-dark-border dark:text-ink-400">
+                        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Platform fee helps us maintain secure payments and student support.
                       </p>
                     </div>
                   )}
                 </div>
                 <div>
-                  <label htmlFor="deliveryTime" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Estimated Delivery (in days)</label>
+                  <label htmlFor="deliveryTime" className="field-label mb-1.5">Estimated Delivery (in days)</label>
                   <input
                     type="number"
                     id="deliveryTime"
@@ -188,7 +188,7 @@ export function SubmitProposalPage() {
                     className="input-field"
                     placeholder="e.g., 7"
                   />
-                  {errors.deliveryTime && <p className="text-red-500 text-sm mt-1">{errors.deliveryTime.message}</p>}
+                  {errors.deliveryTime && <p className="hint mt-1 text-[var(--danger-fg)]">{errors.deliveryTime.message}</p>}
                 </div>
               </div>
 

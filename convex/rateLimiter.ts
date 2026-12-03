@@ -5,6 +5,76 @@ import { v } from "convex/values";
 import { isWithinWindow, remainingAttempts } from "./lib/rateWindow";
 
 /**
+ * One-way digest for throttle subjects (emails). Deliberately not a password
+ * hash: this only needs to be stable and non-reversible enough that the
+ * throttle table does not become a second copy of the account email list.
+ * FNV-1a with two independent seeds, 64 bits total.
+ */
+function digest(value: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 16777619);
+    h2 = Math.imul(h2 ^ code, 2246822519);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0)
+    .toString(16)
+    .padStart(8, "0")}`;
+}
+
+/** Hashed throttle key for an email address. */
+export function throttleKeyForEmail(email: string): string {
+  return digest(email.trim().toLowerCase());
+}
+
+const THROTTLE_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Rate limit for callers that have no user row (public contact form, password
+ * reset by email). Uses `abuseThrottles`, keyed by a hash, so an anonymous
+ * attacker cannot bypass the per-account limiter by signing out.
+ */
+export async function enforceKeyedRateLimit(
+  ctx: MutationCtx,
+  scope: string,
+  keyValue: string,
+  maxCount: number,
+  windowMs: number,
+  errorMessage: string
+): Promise<void> {
+  const now = Date.now();
+  const key =
+    scope === "contact_form_email" || scope === "password_reset_email"
+      ? throttleKeyForEmail(keyValue)
+      : digest(keyValue);
+
+  const tokens = await ctx.db
+    .query("abuseThrottles")
+    .withIndex("by_scope_and_key", (q) => q.eq("scope", scope).eq("key", key))
+    .collect();
+
+  let activeCount = 0;
+  for (const token of tokens) {
+    if (now - token.timestamp > THROTTLE_RETENTION_MS) {
+      await ctx.db.delete(token._id);
+    } else if (isWithinWindow(token.timestamp, now, windowMs)) {
+      activeCount++;
+    }
+  }
+
+  if (remainingAttempts(activeCount, maxCount) === 0) {
+    throw new Error(errorMessage);
+  }
+
+  await ctx.db.insert("abuseThrottles", {
+    scope,
+    key,
+    timestamp: now,
+  });
+}
+
+/**
  * Enforces a rate limit for a specific action by a specific user.
  *
  * Uses a dedicated `rateLimits` table instead of `activityLogs` so that:
@@ -66,6 +136,33 @@ export async function enforceRateLimit(
     timestamp: now,
   });
 }
+
+/**
+ * Internal mutation wrapper for keyed throttling from actions (actions cannot
+ * write to the database directly). The identifying value is hashed inside this
+ * mutation; callers pass it but it is never persisted in the clear.
+ */
+export const consumeKeyedThrottle = internalMutation({
+  args: {
+    scope: v.string(),
+    keyValue: v.string(),
+    maxCount: v.number(),
+    windowMs: v.number(),
+    errorMessage: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await enforceKeyedRateLimit(
+      ctx,
+      args.scope,
+      args.keyValue,
+      args.maxCount,
+      args.windowMs,
+      args.errorMessage
+    );
+    return null;
+  },
+});
 
 /**
  * Internal mutation wrapper for rate limiting from actions (actions cannot

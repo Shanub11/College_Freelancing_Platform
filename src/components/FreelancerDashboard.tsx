@@ -151,15 +151,15 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">
-            {activeTab === "gigs" && "My Gigs"}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="page-title">
+            {activeTab === "gigs" && "My gigs"}
             {activeTab === "orders" && "Orders"}
-            {activeTab === "find-work" && "Find Work"}
+            {activeTab === "find-work" && "Find work"}
             {activeTab === "earnings" && "Earnings"}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500">
+          <p className="page-subtitle">
             {activeTab === "gigs" && "Manage your service offerings"}
             {activeTab === "orders" && "Track your active and completed orders"}
             {activeTab === "find-work" && "Projects recommended for you based on your skills"}
@@ -167,19 +167,15 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
           </p>
         </div>
 
-        <div className="flex items-center gap-4">
-
-          {activeTab === "gigs" && profile.isVerified && (
-            <button
-              onClick={() => setShowCreateGig(true)}
-              className="bg-primary-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-primary-700 transition-colors"
-            >
-              Create New Gig
-            </button>
-          )}
-
-          
-        </div>
+        {activeTab === "gigs" && profile.isVerified && (
+          <button
+            onClick={() => setShowCreateGig(true)}
+            className="btn-primary"
+          >
+            <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            Create gig
+          </button>
+        )}
       </div>
 
       {activeTab === "gigs" && (
@@ -200,64 +196,63 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
                 <LoadingState message="Loading your gigs..." />
               </div>
             ) : myGigs.length === 0 ? (
-              <div className="col-span-full text-center py-12">
-                <Briefcase className="w-12 h-12 text-gray-400 dark:text-gray-500 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">No gigs yet</h3>
-                <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500">
-                  {profile.isVerified 
-                    ? "Create your first gig to start earning"
-                    : "Complete verification to start creating gigs"
-                  }
-                </p>
+              <div className="col-span-full">
+                <div className="empty-state">
+                  <div className="empty-state-icon">
+                    <Briefcase className="h-5 w-5" strokeWidth={1.75} />
+                  </div>
+                  <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">No gigs yet</h3>
+                  <p className="section-note mt-1 max-w-sm">
+                    {profile.isVerified
+                      ? "Create your first gig to start earning."
+                      : "Complete verification to start creating gigs."
+                    }
+                  </p>
+                </div>
               </div>
             ) : (
               myGigs.map((gig) => (
-                <div key={gig._id} className="bg-white dark:bg-dark-surface rounded-lg shadow-sm overflow-hidden">
+                <div key={gig._id} className="card overflow-hidden">
                   {/* Gig image or placeholder */}
                   {gig.images && gig.images.length > 0 ? (
-                    <div className="w-full h-36 bg-gray-100 dark:bg-dark-surface-2 flex items-center justify-center">
-                      <span className="text-gray-400 dark:text-gray-500 text-sm">Image</span>
+                    <div className="flex h-32 w-full items-center justify-center bg-ink-100 dark:bg-dark-surface-2">
+                      <span className="text-[0.75rem] text-ink-500 dark:text-ink-400">Image</span>
                     </div>
                   ) : (
-                    <div className="w-full h-36 bg-ink-100 dark:bg-dark-surface-2 border-b border-gray-100 dark:border-dark-border
-                                    flex flex-col items-center justify-center">
-                      <Briefcase className="w-8 h-8 text-ink-500/70 dark:text-ink-500/50 mb-1" />
-                      <span className="text-xs text-gray-500 dark:text-gray-400">No image added</span>
+                    <div className="flex h-32 w-full flex-col items-center justify-center border-b border-ink-200 bg-ink-50 dark:border-dark-border dark:bg-dark-surface-2">
+                      <Briefcase className="mb-1 h-6 w-6 text-ink-500 dark:text-ink-400" strokeWidth={1.5} />
+                      <span className="text-[0.75rem] text-ink-500 dark:text-ink-400">No image added</span>
                     </div>
                   )}
-                  <div className="p-6">
-                  <div className="flex justify-between items-start mb-3">
-                    <h3 className="font-semibold text-gray-900 dark:text-white">{gig.title}</h3>
-                    <span className={`text-xs px-2 py-1 rounded-full ${
-                      gig.isActive 
-                        ? "bg-green-100 text-green-800" 
-                        : "bg-gray-100 dark:bg-dark-surface-2 text-gray-800 dark:text-gray-200"
-                    }`}>
+                  <div className="p-5">
+                  <div className="mb-2 flex items-start justify-between gap-2">
+                    <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">{gig.title}</h3>
+                    <span className={gig.isActive ? "badge-success" : "badge-neutral"}>
                       {gig.isActive ? "Active" : "Inactive"}
                     </span>
                   </div>
 
-                  <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500 text-sm mb-4 line-clamp-3">{gig.description}</p>
+                  <p className="mb-4 line-clamp-3 text-[0.8125rem] leading-relaxed text-ink-500 dark:text-ink-400">{gig.description}</p>
 
-                  <div className="space-y-2 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-gray-600 dark:text-gray-400 dark:text-gray-500">Price:</span>
-                      <span className="font-medium">₹{gig.basePrice}</span>
+                  <dl className="space-y-1.5 text-[0.8125rem]">
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-ink-500 dark:text-ink-400">Price</dt>
+                      <dd className="font-medium text-ink-900 dark:text-ink-100">₹{gig.basePrice}</dd>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-600 dark:text-gray-400 dark:text-gray-500">Orders:</span>
-                      <span className="font-medium">{gig.totalOrders}</span>
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-ink-500 dark:text-ink-400">Orders</dt>
+                      <dd className="font-medium text-ink-900 dark:text-ink-100">{gig.totalOrders}</dd>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-600 dark:text-gray-400 dark:text-gray-500">Delivery:</span>
-                      <span className="font-medium">{gig.deliveryTime} days</span>
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-ink-500 dark:text-ink-400">Delivery</dt>
+                      <dd className="font-medium text-ink-900 dark:text-ink-100">{gig.deliveryTime} days</dd>
                     </div>
-                  </div>
+                  </dl>
 
-                  <div className="flex space-x-2 mt-4">
+                  <div className="mt-4 flex gap-2 border-t border-ink-200 pt-4 dark:border-dark-border">
                     <button
                       onClick={() => setEditingGig(gig)}
-                      className="flex-1 bg-primary-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors"
+                      className="btn-primary btn-sm flex-1"
                     >
                       Edit
                     </button>
@@ -270,7 +265,7 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
                           toast.error(err.message || "Failed to update gig status.");
                         }
                       }}
-                      className="flex-1 border border-gray-300 dark:border-dark-border text-gray-700 dark:text-gray-300 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 dark:bg-dark-surface-2 transition-colors"
+                      className="btn-secondary btn-sm flex-1"
                     >
                       {gig.isActive ? "Pause" : "Activate"}
                     </button>
@@ -287,54 +282,56 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
         ordersStatus === "LoadingFirstPage" ? (
           <LoadingState message="Loading your orders..." />
         ) : myOrders.length === 0 ? (
-          <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-8 text-center">
-            <ClipboardList className="w-12 h-12 text-gray-400 dark:text-gray-500 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">No orders yet</h3>
-            <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500">Orders will appear here when clients hire you</p>
+          <div className="empty-state">
+            <div className="empty-state-icon">
+              <ClipboardList className="h-5 w-5" strokeWidth={1.75} />
+            </div>
+            <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">No orders yet</h3>
+            <p className="section-note mt-1">Orders will appear here when clients hire you.</p>
           </div>
         ) : (
           <>
             <div className="space-y-4">
             {myOrders.map((order: any) => (
-              <div key={order._id} className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6">
-                <div className="flex justify-between items-start gap-3 mb-4">
+              <div key={order._id} className="card p-5 sm:p-6">
+                <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2 break-words">{order.title}</h3>
+                    <h3 className="mb-1 break-words text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">{order.title}</h3>
                     {order.client && (
-                      <p className="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500">Client: {order.client.firstName} {order.client.lastName}</p>
+                      <p className="text-[0.8125rem] text-ink-500 dark:text-ink-400">Client: {order.client.firstName} {order.client.lastName}</p>
                     )}
                   </div>
                   <div className="shrink-0 text-right">
-                    <span className={`px-2 py-1 border rounded-full text-xs font-medium ${order.status === 'completed' ? 'bg-green-100 text-green-800' : order.status === 'disputed' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'}`}>{order.status}</span>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 dark:text-gray-500 mt-2">Price: ₹{order.price}</p>
-                    <p className="text-sm font-semibold text-green-600 mt-1">Payout: ₹{order.freelancerPayout || Math.round(order.price * 0.9)}</p>
+                    <span className={order.status === 'completed' ? 'badge-success' : order.status === 'disputed' ? 'badge-danger' : 'badge-warning'}>{order.status}</span>
+                    <p className="mt-2 text-[0.8125rem] text-ink-500 dark:text-ink-400">Price: ₹{order.price}</p>
+                    <p className="mt-0.5 text-[0.8125rem] font-semibold text-[var(--success-fg)]">Payout: ₹{order.freelancerPayout || Math.round(order.price * 0.9)}</p>
                   </div>
                 </div>
-                <div className="pt-2">
+                <div className="pt-1">
                   <OrderActionButtons order={order} role="freelancer" />
                 </div>
-                <div className="mt-4 pt-4 border-t border-gray-100 dark:border-dark-border flex justify-end gap-3">
+                <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-ink-200 pt-4 dark:border-dark-border">
                   <button 
                     onClick={() => setViewOrder(order)}
-                    className="btn-secondary !px-4 !py-2 !text-sm"
+                    className="btn-secondary btn-sm"
                   >
-                    View Details
+                    View details
                   </button>
                   {order.status !== 'completed' && order.status !== 'cancelled' && order.status !== 'disputed' && (
-                    <button onClick={() => handleDispute(order._id, order.projectId)} className="bg-red-50 text-red-600 hover:text-red-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-100 transition-colors">
-                      Generate Ticket
+                    <button onClick={() => handleDispute(order._id, order.projectId)} className="btn-ghost btn-sm">
+                      Contact support
                     </button>
                   )}
                   {order.status === 'completed' && !order.hasReviewed && order.orderId && (
                     <button 
                       onClick={() => setReviewOrderId(order.orderId)}
-                      className="bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors"
+                      className="btn-primary btn-sm"
                     >
-                      Leave Review
+                      Leave review
                     </button>
                   )}
                   {order.status === 'completed' && order.hasReviewed && (
-                    <span className="text-green-600 text-sm font-medium flex items-center gap-1 bg-green-50 px-4 py-2 rounded-lg">
+                    <span className="flex items-center gap-1 rounded bg-[var(--success-bg)] px-3 py-1.5 text-[0.8125rem] font-medium text-[var(--success-fg)]">
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
                       Review Submitted
                     </span>
@@ -347,8 +344,7 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
             <div className="flex justify-center mt-6">
               <button
                 onClick={() => loadMoreOrders(20)}
-                className="bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border text-gray-700 dark:text-gray-300 px-6 py-2 
-                           rounded-lg font-medium hover:bg-gray-50 dark:bg-dark-surface-2 transition-colors"
+                className="btn-secondary"
               >
                 Load More Orders
               </button>
@@ -367,20 +363,22 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
         <div className="space-y-6">
           <div className="flex flex-col md:flex-row gap-4">
             <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500 dark:text-ink-400" strokeWidth={1.75} />
               <input
                 type="text"
-                placeholder="Search projects by keywords or skills..."
+                placeholder="Search projects by keywords or skills…"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-dark-border rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent"
+                className="input-field pl-9"
+                aria-label="Search projects"
               />
-              <Search className="absolute left-3 top-2.5 h-5 w-5 text-gray-400 dark:text-gray-500" />
             </div>
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               disabled={categories === undefined}
-              className="px-4 py-2 border border-gray-300 dark:border-dark-border rounded-lg focus:ring-2 focus:ring-ink-500 focus:border-transparent bg-white dark:bg-dark-surface min-w-[200px]"
+              className="input-field min-w-[200px] md:w-auto"
+              aria-label="Filter by category"
             >
               <option value="">All Categories</option>
               {(categories || []).map((category: any) => (
@@ -398,23 +396,25 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
               <ProjectSkeleton />
             </div>
           ) : filteredProjects.length === 0 ? (
-            <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-8 text-center">
-              <Search className="w-12 h-12 text-gray-400 dark:text-gray-500 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">No matches found yet</h3>
-              <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500">Try adjusting your search or add more skills to your profile.</p>
+            <div className="empty-state">
+              <div className="empty-state-icon">
+                <Search className="h-5 w-5" strokeWidth={1.75} />
+              </div>
+              <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">No matches yet</h3>
+              <p className="section-note mt-1">Try adjusting your search or add more skills to your profile.</p>
             </div>
           ) : (
             <div className="grid gap-6">
               {filteredProjects.map((project) => (
-                <div key={project._id} className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6 border-l-4 border-ink-500 hover:shadow-md transition-shadow">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h3 className="text-xl font-semibold text-gray-900 dark:text-white">{project.title}</h3>
-                      <div className="flex items-center gap-2 mt-2 text-sm text-gray-500 dark:text-gray-400 dark:text-gray-500">
-                        <span className="bg-ink-100 dark:bg-dark-surface-2 text-ink-700 dark:text-ink-200 px-2 py-1 rounded text-xs font-medium">
-                          {Math.round(project.score)}% Match
+                <div key={project._id} className="card p-5 transition-colors hover:border-ink-300 dark:hover:border-line-strong sm:p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">{project.title}</h3>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-[0.8125rem] text-ink-500 dark:text-ink-400">
+                        <span className="badge-success">
+                          {Math.round(project.score)}% match
                         </span>
-                        <span>• Posted {new Date(project._creationTime).toLocaleDateString()}</span>
+                        <span>Posted {new Date(project._creationTime).toLocaleDateString()}</span>
                       </div>
                     </div>
                     <button 
@@ -429,15 +429,15 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
                         }
                         navigate(`/projects/${project._id}/propose`);
                       }}
-                      className="bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary-700"
+                      className="btn-primary btn-sm shrink-0"
                     >
-                      Apply Now
+                      Apply now
                     </button>
                   </div>
-                  <p className="mt-3 text-gray-600 dark:text-gray-400 dark:text-gray-500 line-clamp-2">{project.description}</p>
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  <p className="mt-3 line-clamp-2 text-[0.8125rem] leading-relaxed text-ink-500 dark:text-ink-400">{project.description}</p>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
                     {project.skills.map((skill: string) => (
-                      <span key={skill} className="bg-gray-100 dark:bg-dark-surface-2 text-gray-700 dark:text-gray-300 px-2 py-1 rounded text-xs">{skill}</span>
+                      <span key={skill} className="chip">{skill}</span>
                     ))}
                   </div>
                 </div>
@@ -449,40 +449,42 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
 
       {activeTab === "earnings" && (
         <>
-          <div className="grid md:grid-cols-3 gap-6">
-            <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6">
-              <h3 className="text-sm font-medium text-gray-600 dark:text-gray-400 dark:text-gray-500 mb-2">Total Earnings</h3>
-              <p className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">₹{totalEarnings.toLocaleString()}</p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="stat-card">
+              <h3 className="stat-label">Total earnings</h3>
+              <p className="stat-value">₹{totalEarnings.toLocaleString()}</p>
             </div>
-            <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6">
-              <h3 className="text-sm font-medium text-gray-600 dark:text-gray-400 dark:text-gray-500 mb-2">This Month</h3>
-              <p className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">₹{thisMonthEarnings.toLocaleString()}</p>
+            <div className="stat-card">
+              <h3 className="stat-label">This month</h3>
+              <p className="stat-value">₹{thisMonthEarnings.toLocaleString()}</p>
             </div>
-            <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6">
-              <h3 className="text-sm font-medium text-gray-600 dark:text-gray-400 dark:text-gray-500 mb-2">Available for Withdrawal</h3>
-              <p className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white">₹{totalEarnings.toLocaleString()}</p>
+            <div className="stat-card">
+              <h3 className="stat-label">Available for withdrawal</h3>
+              <p className="stat-value">₹{totalEarnings.toLocaleString()}</p>
             </div>
           </div>
 
           {totalEarnings === 0 && (
-            <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-8 text-center mt-6">
-              <IndianRupee className="w-12 h-12 text-gray-400 dark:text-gray-500 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">No earnings yet</h3>
-              <p className="text-gray-600 dark:text-gray-400 dark:text-gray-500">Complete orders to start earning money</p>
+            <div className="empty-state">
+              <div className="empty-state-icon">
+                <IndianRupee className="h-5 w-5" strokeWidth={1.75} />
+              </div>
+              <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">No earnings yet</h3>
+              <p className="section-note mt-1">Complete orders to start earning.</p>
             </div>
           )}
 
           {totalEarnings > 0 && (
-            <div className="mt-8 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg shadow-sm overflow-hidden">
-              <div className="p-6 border-b border-gray-200 dark:border-dark-border">
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white">Transaction History</h3>
+            <div className="card mt-6 overflow-hidden">
+              <div className="border-b border-ink-200 px-5 py-4 dark:border-dark-border">
+                <h3 className="section-title">Transaction history</h3>
               </div>
-              <div className="divide-y divide-gray-100">
+              <div className="divide-y divide-ink-200 dark:divide-dark-border">
                 {completedOrders.map((order: any) => (
-                  <div key={order._id} className="p-6 flex items-center justify-between hover:bg-gray-50 dark:bg-dark-surface-2 transition-colors">
-                    <div>
-                      <h4 className="font-semibold text-gray-900 dark:text-white mb-1">{order.title}</h4>
-                      <div className="flex items-center text-sm text-gray-500 dark:text-gray-400 dark:text-gray-500 gap-4">
+                  <div key={order._id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-ink-50/60 dark:hover:bg-dark-surface-2/50">
+                    <div className="min-w-0">
+                      <h4 className="mb-0.5 text-[0.875rem] font-medium text-ink-900 dark:text-ink-50">{order.title}</h4>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.75rem] text-ink-500 dark:text-ink-400">
                         <span>{new Date(order.completedAt || order._creationTime).toLocaleDateString()}</span>
                         {order.client && (
                           <span>Client: {order.client.firstName} {order.client.lastName}</span>
@@ -490,8 +492,8 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
                       </div>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="text-lg font-bold text-green-600">+₹{order.freelancerPayout || Math.round(order.price * 0.9)}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 dark:text-gray-500">Order: ₹{order.price}</p>
+                      <p className="text-[0.9375rem] font-semibold text-[var(--success-fg)]">+₹{order.freelancerPayout || Math.round(order.price * 0.9)}</p>
+                      <p className="text-[0.75rem] text-ink-500 dark:text-ink-400">Order: ₹{order.price}</p>
                     </div>
                   </div>
                 ))}
@@ -503,37 +505,42 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
 
       {/* Profile Photo Modal */}
       {showProfilePhotoModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center p-4" onClick={() => setShowProfilePhotoModal(false)}>
-          <div className="bg-white dark:bg-dark-surface rounded-lg p-6 max-w-sm w-full text-center relative" onClick={e => e.stopPropagation()}>
-            <button 
-              onClick={() => setShowProfilePhotoModal(false)}
-              className="absolute top-4 right-4 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <h3 className="text-lg font-semibold mb-4">Profile Photo</h3>
-            <div className="mb-6 flex justify-center">
-              <img 
-                src={profile.profilePictureUrl || useStorage(profile.profilePicture) || '/default-avatar.png'} 
-                alt="Profile" 
-                className="w-48 h-48 rounded-full object-cover border-4 border-gray-100 dark:border-dark-border"
-              />
+        <div className="modal-overlay" onClick={() => setShowProfilePhotoModal(false)}>
+          <div className="modal-content max-w-sm" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Profile photo">
+            <div className="modal-header items-center">
+              <h3 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">Profile photo</h3>
+              <button
+                onClick={() => setShowProfilePhotoModal(false)}
+                className="btn-icon btn-icon-sm -mr-1.5"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" strokeWidth={1.75} />
+              </button>
             </div>
-            <div className="flex gap-3 justify-center">
+            <div className="modal-body text-center">
+              <div className="mb-5 flex justify-center">
+                <img 
+                  src={profile.profilePictureUrl || useStorage(profile.profilePicture) || '/default-avatar.png'} 
+                  alt="Profile" 
+                  className="h-44 w-44 rounded-full border border-ink-200 object-cover dark:border-dark-border"
+                />
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button
+                onClick={() => setShowProfilePhotoModal(false)}
+                className="btn-secondary"
+              >
+                Close
+              </button>
               <button
                 onClick={() => {
                   fileInputRef.current?.click();
                   setShowProfilePhotoModal(false);
                 }}
-                className="bg-primary-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-primary-700 transition-colors"
+                className="btn-primary"
               >
-                Change Photo
-              </button>
-              <button
-                onClick={() => setShowProfilePhotoModal(false)}
-                className="border border-gray-300 dark:border-dark-border text-gray-700 dark:text-gray-300 px-4 py-2 rounded-lg font-medium hover:bg-gray-50 dark:bg-dark-surface-2 transition-colors"
-              >
-                Close
+                Change photo
               </button>
             </div>
           </div>
@@ -545,49 +552,51 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
       )}
 
       {viewOrder && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-dark-surface rounded-lg shadow-xl w-full max-w-2xl p-6 relative">
-            <button onClick={() => setViewOrder(null)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-colors">
-              <X className="w-5 h-5" />
-            </button>
-            <h2 className="font-display text-[2rem] leading-tight text-gray-900 dark:text-white mb-4">Order Details</h2>
-            <div className="space-y-4">
+        <div className="modal-overlay" onClick={() => setViewOrder(null)}>
+          <div className="modal-content max-w-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Order details">
+            <div className="modal-header items-center">
+              <h2 className="font-display text-[1.6rem] leading-tight text-ink-900 dark:text-ink-50">Order details</h2>
+              <button onClick={() => setViewOrder(null)} className="btn-icon btn-icon-sm -mr-1.5" aria-label="Close">
+                <X className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            </div>
+            <div className="modal-body space-y-4">
               <div>
-                <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">Title</h3>
+                <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Title</h3>
                 <p className="text-gray-900 dark:text-white font-semibold">{viewOrder.title}</p>
               </div>
               {viewOrder.client && (
                 <div>
-                  <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">Client</h3>
+                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Client</h3>
                   <p className="text-gray-900 dark:text-white">{viewOrder.client.firstName} {viewOrder.client.lastName}</p>
                 </div>
               )}
               <div>
-                <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">Description</h3>
+                <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Description</h3>
                 <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{viewOrder.description}</p>
               </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-gray-50 dark:bg-dark-surface-2 border border-gray-200 dark:border-dark-border p-4 rounded-lg">
+              <div className="grid grid-cols-2 gap-4 rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2 md:grid-cols-4">
                 <div>
-                  <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">Total Price</h3>
+                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Total Price</h3>
                   <p className="text-gray-900 dark:text-white font-semibold">₹{viewOrder.price}</p>
                 </div>
                 <div>
-                  <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">Platform Fee (10%)</h3>
-                  <p className="text-red-600 font-semibold">-₹{viewOrder.platformFee || Math.round(viewOrder.price * 0.1)}</p>
+                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Platform Fee (10%)</h3>
+                  <p className="font-semibold text-[var(--danger-fg)]">-₹{viewOrder.platformFee || Math.round(viewOrder.price * 0.1)}</p>
                 </div>
                 <div>
-                  <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">Your Payout</h3>
-                  <p className="text-green-600 font-semibold">₹{viewOrder.freelancerPayout || Math.round(viewOrder.price * 0.9)}</p>
+                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Your Payout</h3>
+                  <p className="font-semibold text-[var(--success-fg)]">₹{viewOrder.freelancerPayout || Math.round(viewOrder.price * 0.9)}</p>
                 </div>
                 <div>
-                  <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">Delivery Time</h3>
+                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Delivery Time</h3>
                   <p className="text-gray-900 dark:text-white font-semibold">{viewOrder.deliveryTime} days</p>
                 </div>
               </div>
               <div>
-                <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 dark:text-gray-500">Status</h3>
-                <div className="mt-1">
-                  <span className={`px-2 py-1 border rounded-full text-xs font-medium ${viewOrder.status === 'completed' ? 'bg-green-100 text-green-800' : viewOrder.status === 'disputed' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'}`}>{viewOrder.status}</span>
+                <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Status</h3>
+                <div className="mt-1.5">
+                  <span className={viewOrder.status === 'completed' ? 'badge-success' : viewOrder.status === 'disputed' ? 'badge-danger' : 'badge-warning'}>{viewOrder.status}</span>
                 </div>
               </div>
             </div>
@@ -693,33 +702,40 @@ function ReviewModal({ orderId, onClose }: { orderId: string, onClose: () => voi
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-dark-surface rounded-lg shadow-xl w-full max-w-md p-6 relative">
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-colors">
-          <X className="w-5 h-5" />
-        </button>
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">Leave a Review</h2>
-        <div className="bg-primary-50 dark:bg-primary-900/10 text-ink-500 p-3 rounded-lg text-sm mb-6">
-          <strong>Double-Blind Review:</strong> Your review will remain hidden until both you and the other party have submitted feedback. This ensures honest ratings!
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-content max-w-md" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Leave a review">
+        <div className="modal-header items-center">
+          <h2 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">Leave a review</h2>
+          <button onClick={onClose} className="btn-icon btn-icon-sm -mr-1.5" aria-label="Close">
+            <X className="h-4 w-4" strokeWidth={1.75} />
+          </button>
         </div>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="min-w-0">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Rating</label>
-            <div className="flex gap-2">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button type="button" key={star} onClick={() => setRating(star)} className="focus:outline-none transition-transform hover:scale-110">
-                  <Star className={`w-8 h-8 ${rating >= star ? 'text-yellow-400 fill-current' : 'text-gray-300 dark:text-gray-600'}`} />
-                </button>
-              ))}
+        <form onSubmit={handleSubmit}>
+          <div className="modal-body space-y-4">
+            <div className="alert-neutral text-[0.75rem]">
+              <p><strong className="font-semibold">Double-blind review.</strong> Your review stays hidden until both you and the other party have submitted feedback.</p>
+            </div>
+            <div className="min-w-0">
+              <label className="field-label">Rating</label>
+              <div className="flex gap-1.5">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button type="button" key={star} onClick={() => setRating(star)} className="rounded p-0.5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
+                    <Star className={`h-7 w-7 ${rating >= star ? 'text-yellow-400 fill-current' : 'text-ink-200 dark:text-dark-border'}`} />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="field-label">Feedback</label>
+              <textarea required value={comment} onChange={(e) => setComment(e.target.value)} className="input-field h-auto py-2" rows={4} placeholder="Share your experience…" />
             </div>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Feedback</label>
-            <textarea required value={comment} onChange={(e) => setComment(e.target.value)} className="w-full px-3 py-2 border rounded-lg focus:ring-ink-500 focus:border-ink-500" rows={4} placeholder="Share your experience..." />
+          <div className="modal-footer">
+            <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
+            <button type="submit" disabled={isSubmitting} className="btn-primary">
+              {isSubmitting ? "Submitting…" : "Submit review"}
+            </button>
           </div>
-          <button type="submit" disabled={isSubmitting} className="w-full bg-primary-600 text-white font-medium py-3 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors">
-            {isSubmitting ? "Submitting..." : "Submit Review"}
-          </button>
         </form>
       </div>
     </div>
@@ -805,27 +821,32 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
     <>
       {/* Scrim */}
       <div
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40"
+        className="fixed inset-0 z-40 bg-ink-900/40 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
 
       {/* Slide-out drawer from the right */}
       <div
-        className="fixed inset-y-0 right-0 z-50 w-full max-w-lg bg-white dark:bg-dark-surface shadow-2xl flex flex-col"
+        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-lg flex-col border-l border-ink-200 bg-[var(--color-surface)] shadow-2xl dark:border-dark-border"
         role="dialog"
         aria-modal="true"
         aria-label={isEditMode ? "Edit Gig" : "Create New Gig"}
         style={{ animation: "slideInRight 0.25s ease-out" }}
       >
         {/* Sticky header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-dark-border shrink-0">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white">
-            {isEditMode ? "Edit Gig" : "Create New Gig"}
-          </h2>
+        <div className="flex shrink-0 items-center justify-between border-b border-ink-200 px-6 py-4 dark:border-dark-border">
+          <div>
+            <h2 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">
+              {isEditMode ? "Edit gig" : "Create gig"}
+            </h2>
+            <p className="mt-0.5 text-[0.75rem] text-ink-500 dark:text-ink-400">
+              Present the service clearly — what you deliver and when.
+            </p>
+          </div>
           <button
             onClick={onClose}
-            className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-xl hover:bg-gray-100 dark:hover:bg-dark-surface-2 transition-colors"
+            className="btn-icon btn-icon-sm"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
@@ -838,7 +859,7 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
 
             {/* Cover Image Upload */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+              <label className="field-label">
                 Cover Image
               </label>
               <input
@@ -849,7 +870,7 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
                 onChange={handleGigImageChange}
               />
               {imagePreview ? (
-                <div className="relative group rounded-xl overflow-hidden border border-gray-200 dark:border-dark-border">
+                <div className="group relative overflow-hidden rounded-md border border-ink-200 dark:border-dark-border">
                   <img src={imagePreview} alt="Gig cover preview" className="w-full h-44 object-cover" />
                   <button
                     type="button"
@@ -864,7 +885,7 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
                   type="button"
                   onClick={openImagePicker}
                   disabled={isUploadingImage}
-                  className="w-full h-36 border-2 border-dashed border-gray-300 dark:border-dark-border rounded-xl flex flex-col items-center justify-center gap-2 text-gray-400 hover:text-primary-600 hover:border-primary-400 transition-colors disabled:opacity-50"
+                  className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed border-ink-300 text-ink-400 transition-colors hover:border-ink-400 hover:text-ink-700 disabled:opacity-50 dark:border-dark-border dark:text-ink-400 dark:hover:border-line-strong dark:hover:text-ink-200"
                 >
                   {isUploadingImage ? (
                     <><Loader2 className="w-7 h-7 animate-spin" /><span className="text-sm">Uploading…</span></>
@@ -877,7 +898,7 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
 
             {/* Title */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+              <label className="field-label">
                 Gig Title *
               </label>
               <input
@@ -893,7 +914,7 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
             {/* Category — create only */}
             {!isEditMode && (
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="field-label">
                   Category *
                 </label>
                 <select
@@ -912,7 +933,7 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
 
             {/* Description */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+              <label className="field-label">
                 Description *
               </label>
               <textarea
@@ -928,11 +949,11 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
             {/* Price + Delivery */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="field-label">
                   Starting Price *
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">₹</span>
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-ink-400">₹</span>
                   <input
                     type="number"
                     required
@@ -944,7 +965,7 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="field-label">
                   Delivery (days) *
                 </label>
                 <input
@@ -961,7 +982,7 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
 
             {/* Tags */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+              <label className="field-label">
                 Tags
               </label>
               <div className="flex flex-wrap gap-2 mb-2">
@@ -994,7 +1015,7 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
         </div>
 
         {/* Sticky footer — always visible, above keyboard */}
-        <div className="shrink-0 px-6 py-4 border-t border-gray-100 dark:border-dark-border bg-white dark:bg-dark-surface flex gap-3">
+        <div className="flex shrink-0 gap-2 border-t border-ink-200 bg-ink-50/60 px-6 py-4 dark:border-dark-border dark:bg-dark-surface-2/40">
           <button type="button" onClick={onClose} className="btn-secondary flex-1">
             Cancel
           </button>
@@ -1002,7 +1023,7 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
             type="submit"
             form="create-gig-form"
             disabled={isSubmitting || isUploadingImage}
-            className="btn-primary flex-1 flex items-center justify-center gap-2"
+            className="btn-primary flex-1"
           >
             {isSubmitting
               ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving…</>
@@ -1026,84 +1047,75 @@ function OrderCard({ order, onViewDetails, onGenerateTicket, onLeaveReview, onSu
   const isLate = order.deadline && Date.now() > order.deadline && (order.status === 'active' || order.status === 'revision_requested');
   
   const getStatusChip = (status: string) => {
-    if (isLate) return <span className="bg-red-100 text-red-800 border-transparent px-3 py-1.5 rounded-full text-sm font-bold flex items-center gap-1.5"><AlertTriangle className="w-4 h-4 text-red-600" /> Late Delivery</span>;
+    if (isLate) return <span className="badge-danger"><AlertTriangle className="h-3 w-3" /> Late delivery</span>;
     switch (status) {
       case 'active':
       case 'in_progress':
-        return <span className="bg-primary-100 dark:bg-primary-900/20 text-ink-800 dark:text-ink-100 border-transparent px-3 py-1.5 rounded-full text-sm font-bold flex items-center gap-1.5"><Clock className="w-4 h-4 text-ink-600 dark:text-ink-300 animate-pulse" /> Active</span>;
+        return <span className="badge-warning"><Clock className="h-3 w-3" /> Active</span>;
       case 'submitted':
-        return <span className="bg-ink-100 dark:bg-dark-surface-2 text-ink-800 dark:text-ink-100 border-transparent px-3 py-1.5 rounded-full text-sm font-bold flex items-center gap-1.5"><Eye className="w-4 h-4 text-ink-600 dark:text-ink-300" /> In Review</span>;
+        return <span className="badge-neutral"><Eye className="h-3 w-3" /> In review</span>;
       case 'revision_requested':
-        return <span className="bg-orange-100 text-orange-800 border-transparent px-3 py-1.5 rounded-full text-sm font-bold flex items-center gap-1.5"><Clock className="w-4 h-4 text-orange-600" /> Revision Requested</span>;
+        return <span className="badge-warning"><Clock className="h-3 w-3" /> Revision requested</span>;
       case 'completed':
-        return <span className="bg-green-100 text-green-800 border-transparent px-3 py-1.5 rounded-full text-sm font-bold flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-green-600" /> Completed</span>;
+        return <span className="badge-success"><CheckCircle2 className="h-3 w-3" /> Completed</span>;
       default:
-        return <span className="bg-gray-100 dark:bg-dark-surface-2 text-gray-800 dark:text-gray-200 border-transparent px-3 py-1.5 rounded-full text-sm font-bold capitalize">{status.replace('_', ' ')}</span>;
+        return <span className="badge-neutral capitalize">{status.replace('_', ' ')}</span>;
     }
   };
 
   return (
-    <div className={`bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6 border-l-4 ${isLate ? 'border-red-500' : order.status === 'active' ? 'border-ink-500' : 'border-gray-200 dark:border-dark-border'}`}>
-      <div className="flex justify-between items-start gap-3 mb-4">
+    <div className="card p-5 sm:p-6">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2 break-words">{order.title}</h3>
+          <h3 className="mb-1 break-words text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">{order.title}</h3>
           {order.client && (
-            <p className="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-500">Client: {order.client.firstName} {order.client.lastName}</p>
+            <p className="text-[0.8125rem] text-ink-500 dark:text-ink-400">Client: {order.client.firstName} {order.client.lastName}</p>
           )}
         </div>
-        <div className="shrink-0 text-right">
+        <div className="flex shrink-0 flex-col items-end gap-2 text-right">
           {getStatusChip(order.status)}
-          <p className="text-sm font-semibold text-green-600 mt-2">Payout: ₹{order.freelancerPayout || Math.round(order.price * 0.9)}</p>
+          <p className="text-[0.8125rem] font-semibold text-[var(--success-fg)]">Payout ₹{order.freelancerPayout || Math.round(order.price * 0.9)}</p>
         </div>
       </div>
 
       {order.deadline && (order.status === 'active' || order.status === 'revision_requested') && (
-        <div className="mb-4 bg-gray-50 dark:bg-dark-surface-2 p-3 rounded-lg flex justify-between items-center text-sm border border-gray-100 dark:border-dark-border">
-          <span className="font-medium text-gray-700 dark:text-gray-300">Deadline: {new Date(order.deadline).toLocaleString()}</span>
-          <span className={`font-bold ${isLate ? 'text-red-600' : 'text-primary-600 dark:text-primary-400'}`}>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-ink-200 bg-ink-50 px-3 py-2.5 text-[0.8125rem] dark:border-dark-border dark:bg-dark-surface-2">
+          <span className="text-ink-600 dark:text-ink-300">Deadline {new Date(order.deadline).toLocaleString()}</span>
+          <span className={`font-medium ${isLate ? 'text-[var(--danger-fg)]' : 'text-ink-900 dark:text-ink-100'}`}>
             {isLate ? "Overdue" : `${Math.max(0, Math.floor((order.deadline - Date.now()) / (1000 * 60 * 60)))} hours left`}
           </span>
         </div>
       )}
 
       {order.status === 'revision_requested' && order.revisionNotes && (
-        <div className="mb-4 bg-orange-50 border border-orange-100 p-3 rounded-lg text-sm text-orange-800">
-          <strong>Client requested revision:</strong> {order.revisionNotes}
+        <div className="alert-warning mb-4 text-[0.8125rem]">
+          <p><strong className="font-semibold">Client requested a revision.</strong> {order.revisionNotes}</p>
         </div>
       )}
 
-      <div className="pt-4">
+      <div className="pt-1">
         <OrderActionButtons order={order} role="freelancer" />
       </div>
 
-      <div className="pt-4 border-t border-gray-100 dark:border-dark-border flex justify-end gap-3 flex-wrap">
-        <button 
-          onClick={onViewDetails}
-          className="btn-secondary !px-4 !py-2 !text-sm"
-        >
-          View Details
+      <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-ink-200 pt-4 dark:border-dark-border">
+        <button onClick={onViewDetails} className="btn-secondary btn-sm">
+          View details
         </button>
         
         {(order.status === 'active' || order.status === 'revision_requested') && (
-          <button 
-            onClick={onSubmitWork}
-            className="bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-700 transition-colors shadow-sm"
-          >
-            Submit Work
+          <button onClick={onSubmitWork} className="btn-primary btn-sm">
+            Submit work
           </button>
         )}
 
         {order.status !== 'completed' && order.status !== 'cancelled' && order.status !== 'disputed' && (
-          <button onClick={onGenerateTicket} className="bg-red-50 text-red-600 hover:text-red-800 px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-100 transition-colors">
-            Generate Ticket
+          <button onClick={onGenerateTicket} className="btn-danger-quiet btn-sm">
+            Generate ticket
           </button>
         )}
         {order.status === 'completed' && !order.hasReviewed && order.orderId && (
-          <button 
-            onClick={onLeaveReview}
-            className="bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors"
-          >
-            Leave Review
+          <button onClick={onLeaveReview} className="btn-primary btn-sm">
+            Leave review
           </button>
         )}
       </div>
@@ -1132,24 +1144,31 @@ function SubmitWorkModal({ order, onClose }: { order: any, onClose: () => void }
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-dark-surface rounded-lg shadow-xl w-full max-w-md p-6 relative">
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-gray-650 dark:text-gray-500 dark:hover:text-gray-300 transition-colors">
-          <X className="w-5 h-5" />
-        </button>
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">Submit Work</h2>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Delivery Message *</label>
-            <textarea required value={message} onChange={e => setMessage(e.target.value)} className="w-full px-3 py-2 border rounded-lg focus:ring-ink-500" rows={4} placeholder="Describe what you have delivered..." />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Link to Work (Optional)</label>
-            <input type="url" value={link} onChange={e => setLink(e.target.value)} className="w-full px-3 py-2 border rounded-lg focus:ring-ink-500" placeholder="https://github.com/..." />
-          </div>
-          <button type="submit" disabled={isSubmitting || !message.trim()} className="w-full bg-green-600 text-white font-medium py-3 rounded-lg hover:bg-green-700 disabled:opacity-50">
-            {isSubmitting ? "Submitting..." : "Submit Delivery"}
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-content max-w-md" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Submit work">
+        <div className="modal-header items-center">
+          <h2 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">Submit work</h2>
+          <button onClick={onClose} className="btn-icon btn-icon-sm -mr-1.5" aria-label="Close">
+            <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
+        </div>
+        <form onSubmit={handleSubmit}>
+          <div className="modal-body space-y-4">
+            <div>
+              <label className="field-label" htmlFor="delivery-message">Delivery message</label>
+              <textarea id="delivery-message" required value={message} onChange={e => setMessage(e.target.value)} className="input-field h-auto py-2" rows={4} placeholder="Describe what you have delivered…" />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="delivery-link">Link to work <span className="font-normal text-ink-500 dark:text-ink-400">(optional)</span></label>
+              <input id="delivery-link" type="url" value={link} onChange={e => setLink(e.target.value)} className="input-field" placeholder="https://github.com/…" />
+            </div>
+          </div>
+          <div className="modal-footer">
+            <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
+            <button type="submit" disabled={isSubmitting || !message.trim()} className="btn-primary">
+              {isSubmitting ? "Submitting…" : "Submit delivery"}
+            </button>
+          </div>
         </form>
       </div>
     </div>

@@ -20,9 +20,9 @@ function timeAgo(ts: number): string {
 }
 
 const STATUS_BADGE: Record<ContactStatus, string> = {
-  open: "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800",
-  in_progress: "bg-ink-100 dark:bg-dark-surface-2 text-ink-800 dark:text-ink-100 border border-ink-200 dark:border-dark-border",
-  resolved: "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800",
+  open: "badge-warning",
+  in_progress: "badge-neutral",
+  resolved: "badge-success",
 };
 
 const STATUS_LABEL: Record<ContactStatus, string> = {
@@ -45,7 +45,7 @@ export default function ContactMessagesPage() {
     return (
       <div className="p-12 text-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-ink-500 mx-auto mb-4" />
-        <p className="text-gray-600 dark:text-gray-400">Loading contact messages...</p>
+        <p className="text-[0.8125rem] text-ink-500 dark:text-ink-400">Loading contact messages…</p>
       </div>
     );
   }
@@ -102,41 +102,40 @@ export default function ContactMessagesPage() {
   return (
     <div>
       <div className="mb-6">
-        <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-          <Inbox className="w-5 h-5" />
-          Contact Messages
+        <h2 className="section-title flex items-center gap-2">
+          <Inbox className="h-4 w-4 text-ink-500 dark:text-ink-400" />
+          Contact messages
         </h2>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+        <p className="page-subtitle mt-1">
           Manage contact form submissions from users and visitors.
         </p>
       </div>
 
       {/* Filter tabs */}
-      <div className="flex flex-wrap gap-2 mb-6">
+      <div className="mb-5 flex flex-wrap gap-1.5">
         {tabs.map((tab) => (
           <button
             key={tab.value}
             onClick={() => setFilter(tab.value)}
-            className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-              filter === tab.value
-                ? "bg-ink-400 dark:bg-ink-400/30 text-ink-400 dark:text-ink-400"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
-            }`}
+            aria-pressed={filter === tab.value}
+            className={`tab ${filter === tab.value ? "tab-active" : ""}`}
           >
             {tab.label}
-            <span className="ml-1.5 text-xs opacity-70">({counts[tab.value]})</span>
+            <span className="font-mono text-[10px] opacity-60">{counts[tab.value]}</span>
           </button>
         ))}
       </div>
 
       {/* Messages */}
       {filtered.length === 0 ? (
-        <div className="p-12 text-center bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
-          <Inbox className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
-          <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">
+        <div className="empty-state">
+          <span className="empty-state-icon">
+            <Inbox className="h-5 w-5" />
+          </span>
+          <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">
             No messages
           </h3>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">
+          <p className="mt-1 max-w-sm text-[0.8125rem] text-ink-500 dark:text-ink-400">
             {filter === "all"
               ? "No contact messages have been submitted yet."
               : `No ${STATUS_LABEL[filter as ContactStatus].toLowerCase()} messages.`}
@@ -150,48 +149,40 @@ export default function ContactMessagesPage() {
             return (
               <div
                 key={msg._id}
-                className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden"
+                className="card overflow-hidden"
               >
                 {/* Card header */}
                 <div className="p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <span
-                          className={`text-xs font-semibold px-2 py-0.5 rounded-full ${STATUS_BADGE[status]}`}
-                        >
+                        <span className={STATUS_BADGE[status]}>
                           {STATUS_LABEL[status]}
                         </span>
-                        <span className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">
+                        <span className="truncate text-[0.875rem] font-semibold text-ink-900 dark:text-ink-50">
                           {msg.subject}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 flex-wrap">
-                        <span className="font-medium text-gray-700 dark:text-gray-300">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[0.75rem] text-ink-500 dark:text-ink-400">
+                        <span className="font-medium text-ink-700 dark:text-ink-200">
                           {msg.name}
                         </span>
                         <span>·</span>
                         <span>{msg.email}</span>
                         <span>·</span>
-                        <span
-                          className={`px-1.5 py-0.5 rounded text-xs font-medium ${
-                            msg.source === "dashboard"
-                              ? "bg-ink-400 dark:bg-ink-400/30 text-ink-400 dark:text-ink-400"
-                              : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400"
-                          }`}
-                        >
+                        <span className="chip">
                           {msg.source === "dashboard"
                             ? "From Dashboard"
                             : "From Landing Page"}
                         </span>
                       </div>
                       {msg.projectId && (
-                        <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-                          Project ID: {msg.projectId}
+                        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-500 dark:text-ink-400">
+                          Project {msg.projectId}
                         </p>
                       )}
                       {!isExpanded && (
-                        <p className="text-sm text-gray-600 dark:text-gray-400 mt-2 line-clamp-2">
+                        <p className="mt-2 line-clamp-2 text-[0.8125rem] leading-relaxed text-ink-500 dark:text-ink-300">
                           {msg.message.length > 150
                             ? msg.message.slice(0, 150) + "..."
                             : msg.message}
@@ -200,20 +191,20 @@ export default function ContactMessagesPage() {
                     </div>
 
                     <div className="flex items-center gap-3 flex-shrink-0">
-                      <span className="text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
+                      <span className="flex items-center gap-1 whitespace-nowrap text-[0.6875rem] text-ink-500 dark:text-ink-400">
+                        <Clock className="h-3 w-3" />
                         {timeAgo(msg._creationTime)}
                       </span>
                     </div>
                   </div>
 
                   {/* Action row */}
-                  <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
+                  <div className="mt-3 flex items-center justify-between border-t border-ink-200/70 pt-2.5 dark:border-dark-border/70">
                     <button
                       onClick={() =>
                         setExpandedId(isExpanded ? null : msg._id)
                       }
-                      className="text-xs font-medium text-ink-400 dark:text-ink-400 hover:underline flex items-center gap-1"
+                      className="btn-ghost btn-sm gap-1 px-2 text-[0.75rem]"
                     >
                       {isExpanded ? (
                         <>
@@ -234,7 +225,7 @@ export default function ContactMessagesPage() {
                               handleStatusUpdate(msg._id, "in_progress")
                             }
                             disabled={updatingStatus === msg._id}
-                            className="text-xs font-medium px-3 py-1.5 rounded-lg bg-ink-100 dark:bg-dark-surface-2 text-ink-800 dark:text-ink-100 hover:bg-ink-200 dark:hover:bg-dark-surface transition-colors disabled:opacity-50"
+                            className="btn-secondary btn-sm"
                           >
                             {updatingStatus === msg._id ? (
                               <Loader2 className="w-3 h-3 animate-spin" />
@@ -247,7 +238,7 @@ export default function ContactMessagesPage() {
                               handleStatusUpdate(msg._id, "resolved")
                             }
                             disabled={updatingStatus === msg._id}
-                            className="text-xs font-medium px-3 py-1.5 rounded-lg bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/40 transition-colors disabled:opacity-50"
+                            className="btn-secondary btn-sm text-[var(--success-fg)]"
                           >
                             Mark Resolved
                           </button>
@@ -259,7 +250,7 @@ export default function ContactMessagesPage() {
                             handleStatusUpdate(msg._id, "resolved")
                           }
                           disabled={updatingStatus === msg._id}
-                          className="text-xs font-medium px-3 py-1.5 rounded-lg bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/40 transition-colors disabled:opacity-50"
+                          className="btn-secondary btn-sm text-[var(--success-fg)]"
                         >
                           {updatingStatus === msg._id ? (
                             <Loader2 className="w-3 h-3 animate-spin" />
@@ -269,7 +260,7 @@ export default function ContactMessagesPage() {
                         </button>
                       )}
                       {status === "resolved" && (
-                        <span className="text-xs text-gray-400 dark:text-gray-500 italic">
+                        <span className="text-[0.75rem] italic text-ink-500 dark:text-ink-400">
                           Resolved
                         </span>
                       )}
@@ -279,19 +270,19 @@ export default function ContactMessagesPage() {
 
                 {/* Expanded content */}
                 {isExpanded && (
-                  <div className="border-t border-gray-100 dark:border-gray-700 p-4 bg-gray-50 dark:bg-gray-700/30 space-y-4">
+                  <div className="space-y-4 border-t border-ink-200 bg-ink-50/70 p-4 dark:border-dark-border dark:bg-dark-surface-2/40">
                     <div>
-                      <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
-                        Full Message
+                      <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
+                        Full message
                       </p>
-                      <p className="text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap leading-relaxed">
+                      <p className="whitespace-pre-wrap text-[0.8125rem] leading-relaxed text-ink-700 dark:text-ink-200">
                         {msg.message}
                       </p>
                     </div>
 
                     {msg.resolvedAt && (
-                      <p className="text-xs text-gray-400 dark:text-gray-500">
-                        Resolved at:{" "}
+                      <p className="text-[0.6875rem] text-ink-500 dark:text-ink-400">
+                        Resolved at{" "}
                         {new Date(msg.resolvedAt).toLocaleString("en-IN")}
                       </p>
                     )}
@@ -300,7 +291,7 @@ export default function ContactMessagesPage() {
                     <div>
                       <label
                         htmlFor={`admin-note-${msg._id}`}
-                        className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 block"
+                        className="mb-1 block font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400"
                       >
                         Admin Note (internal)
                       </label>
@@ -319,13 +310,13 @@ export default function ContactMessagesPage() {
                           })
                         }
                         placeholder="Add an internal note..."
-                        className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-ink-400 focus:border-transparent transition"
+                        className="input-field"
                       />
                       <div className="flex justify-end mt-2">
                         <button
                           onClick={() => handleSaveNote(msg._id)}
                           disabled={savingNote === msg._id}
-                          className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-ink-100 dark:bg-dark-surface-2 text-ink-800 dark:text-ink-100 hover:bg-ink-200 dark:hover:bg-dark-surface transition-colors disabled:opacity-50"
+                          className="btn-secondary btn-sm gap-1.5"
                         >
                           {savingNote === msg._id ? (
                             <Loader2 className="w-3 h-3 animate-spin" />

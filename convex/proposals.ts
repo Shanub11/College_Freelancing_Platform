@@ -3,8 +3,10 @@ import { mutation, query } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import { enforceRateLimit } from "./rateLimiter";
+import { assertNotSuspended } from "./lib/accountStatus";
 import { Id } from "./_generated/dataModel";
 import { computeFreelancerPayout, computePlatformFee } from "./lib/fees";
+import { isEmailVerified } from "./lib/emailVerification";
 
 export const getNotifications = query({
   handler: async (ctx) => {
@@ -71,6 +73,8 @@ export const acceptProposal = mutation({
       throw new Error("You must be logged in to accept a proposal.");
     }
 
+    await assertNotSuspended(ctx, userId as Id<"users">);
+
     await enforceRateLimit(
       ctx,
       userId as Id<"users">,
@@ -88,6 +92,18 @@ export const acceptProposal = mutation({
     const project = await ctx.db.get(proposalToAccept.projectId);
     if (project?.clientId !== userId) {
       throw new Error("You are not authorized to accept proposals for this project.");
+    }
+
+    // Placing an order requires a trusted address, same as direct hiring.
+    const acceptingProfile = await ctx.db
+      .query("profiles")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique();
+    if (!(await isEmailVerified(ctx, userId, acceptingProfile))) {
+      throw new Error(
+        "Please verify your email address before placing an order. " +
+          "Go to Dashboard → Account Settings to resend the verification link."
+      );
     }
 
     // Prevent duplicate order creation for this project
@@ -186,6 +202,8 @@ export const rejectProposal = mutation({
     if (!userId) {
       throw new Error("You must be logged in to reject a proposal.");
     }
+
+    await assertNotSuspended(ctx, userId as Id<"users">);
 
     await enforceRateLimit(
       ctx,

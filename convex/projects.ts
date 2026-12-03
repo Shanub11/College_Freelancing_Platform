@@ -4,6 +4,7 @@ import { Doc, Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import { enforceRateLimit } from "./rateLimiter";
+import { assertNotSuspended } from "./lib/accountStatus";
 import { computeFreelancerPayout, computePlatformFee } from "./lib/fees";
 import { isEmailVerified } from "./lib/emailVerification";
 import { enforceModerationOnFields } from "./moderation";
@@ -32,6 +33,8 @@ export const createProject = mutation({
     if (!clientId) {
       throw new Error("You must be logged in to create a project.");
     }
+
+    await assertNotSuspended(ctx, clientId as Id<"users">);
 
     // Require a verified email before the first transaction, so projects and
     // transactional emails always reach a real inbox.
@@ -629,6 +632,10 @@ export const completeOrderAndReleaseFunds = mutation({
       throw new Error("Unauthorized: only the client can release funds.");
     }
 
+    // Settling money is never blocked for suspended accounts; releasing twice
+    // is a no-op rather than a second payout.
+    if (order.status === "completed") return null;
+
     const freelancerProfile = await ctx.db
       .query("profiles")
       .withIndex("by_user", (q) => q.eq("userId", order.freelancerId))
@@ -650,12 +657,9 @@ export const completeOrderAndReleaseFunds = mutation({
       await ctx.db.patch(order.projectId, { status: "completed" });
     }
 
-    await ctx.db.insert("notifications", {
-      userId: order.freelancerId,
-      type: "funds_released",
-      message: `Client has approved your work for "${order.title}". Funds are being released!`,
-      isRead: false,
-    });
+    // The freelancer is notified by `payments.markAsReleased` once the Razorpay
+    // transfer actually succeeds, so a failed payout cannot announce itself as
+    // released.
 
     // Trigger the actual Razorpay escrow transfer — uses the NORMAL COMPLETION
     // path (not the dispute path) so they can diverge independently in future.
@@ -731,6 +735,8 @@ export const createDirectOrder = mutation({
     if (clientId === args.freelancerId) {
       throw new Error("You cannot hire yourself.");
     }
+
+    await assertNotSuspended(ctx, clientId as Id<"users">);
 
     // Require email verification before placing orders.
     // This prevents fake-email signups from spamming orders and ensures all
@@ -813,6 +819,8 @@ export const submitDelivery = mutation({
     const order = await ctx.db.get(args.orderId);
     if (!order || order.freelancerId !== userId) throw new Error("Unauthorized");
 
+    await assertNotSuspended(ctx, userId as Id<"users">);
+
     await enforceRateLimit(
       ctx,
       userId as Id<"users">,
@@ -893,6 +901,8 @@ export const requestRevision = mutation({
     const order = await ctx.db.get(args.orderId);
     if (!order || order.clientId !== userId) throw new Error("Unauthorized");
 
+    await assertNotSuspended(ctx, userId as Id<"users">);
+
     await enforceRateLimit(
       ctx,
       userId as Id<"users">,
@@ -922,6 +932,7 @@ export const requestRevision = mutation({
       type: "revision_requested",
       message: `Client requested a revision for "${order.title}". You have 2 days to resubmit.`,
       isRead: false,
+      link: "/dashboard?tab=orders",
     });
 
     return null;
@@ -937,6 +948,8 @@ export const extendDeadline = mutation({
 
     const order = await ctx.db.get(args.orderId);
     if (!order || order.clientId !== userId) throw new Error("Unauthorized");
+
+    await assertNotSuspended(ctx, userId as Id<"users">);
 
     if (!Number.isInteger(args.days) || args.days < 1 || args.days > 30) {
       throw new Error("You can extend a deadline by 1 to 30 days.");
@@ -986,6 +999,8 @@ export const cancelLateOrder = mutation({
 
     const order = await ctx.db.get(args.orderId);
     if (!order || order.clientId !== userId) throw new Error("Unauthorized");
+
+    await assertNotSuspended(ctx, userId as Id<"users">);
 
     const gracePeriodEnd = (order.deadline || 0) + (24 * 60 * 60 * 1000);
     if (Date.now() < gracePeriodEnd) {
@@ -1048,14 +1063,9 @@ export const autoCompleteOrder = internalMutation({
       if (order.projectId) {
         await ctx.db.patch(order.projectId, { status: "completed" });
       }
-      await ctx.db.insert("notifications", {
-        userId: order.freelancerId,
-        type: "funds_released",
-        message: `Order "${order.title}" was auto-completed. Funds are being released to your account!`,
-        isRead: false,
-        link: "/dashboard?tab=earnings",
-      });
-
+      // The freelancer is notified by `payments.markAsReleased` after the
+      // transfer succeeds; the client (who took no action) learns that the
+      // review window closed.
       await ctx.db.insert("notifications", {
         userId: order.clientId,
         type: "order_completed",

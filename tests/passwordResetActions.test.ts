@@ -1,0 +1,412 @@
+import { convexTest } from "convex-test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Scrypt } from "lucia";
+import schema from "../convex/schema";
+import { api } from "../convex/_generated/api";
+import { hashResetToken } from "../convex/lib/resetTokenCrypto";
+
+/**
+ * End-to-end tests of the real `password.requestPasswordReset` and
+ * `password.resetPassword` actions.
+ *
+ * Accounts are seeded exactly as the `Password` provider stores them: an
+ * `authAccounts` row with `provider: "password"` and the password hashed by
+ * Lucia's Scrypt (the provider's own `crypto.hashSecret`).
+ *
+ * The reset token is captured from the dev-mode email log, because the request
+ * action intentionally never returns it. `BREVO_API_KEY` is removed for the
+ * duration of these tests so the mailer logs instead of calling the network.
+ */
+
+const modules = import.meta.glob("../convex/**/*.ts");
+const scrypt = new Scrypt();
+
+const OLD_PASSWORD = "OldPass!2026";
+const NEW_PASSWORD = "NewPass!2026";
+
+type Harness = ReturnType<typeof convexTest>;
+
+const originalBrevoKey = process.env.BREVO_API_KEY;
+
+beforeEach(() => {
+  delete process.env.BREVO_API_KEY;
+});
+
+afterEach(() => {
+  if (originalBrevoKey !== undefined) {
+    process.env.BREVO_API_KEY = originalBrevoKey;
+  }
+  vi.restoreAllMocks();
+});
+
+async function seedUser(t: Harness, email: string) {
+  return await t.run((ctx) => ctx.db.insert("users", { email }));
+}
+
+async function addPasswordAccount(t: Harness, userId: any, email: string, password: string) {
+  const secret = await scrypt.hash(password);
+  await t.run((ctx) =>
+    ctx.db.insert("authAccounts", {
+      userId,
+      provider: "password",
+      providerAccountId: email,
+      secret,
+    })
+  );
+  return secret;
+}
+
+async function addGoogleAccount(t: Harness, userId: any, googleId: string) {
+  await t.run((ctx) =>
+    ctx.db.insert("authAccounts", {
+      userId,
+      provider: "google",
+      providerAccountId: googleId,
+    })
+  );
+}
+
+async function seedSession(t: Harness, userId: any) {
+  const sessionId = await t.run((ctx) =>
+    ctx.db.insert("authSessions", {
+      userId,
+      expirationTime: Date.now() + 24 * 60 * 60 * 1000,
+    })
+  );
+  await t.run((ctx) =>
+    ctx.db.insert("authRefreshTokens", {
+      sessionId,
+      expirationTime: Date.now() + 24 * 60 * 60 * 1000,
+    })
+  );
+  return sessionId;
+}
+
+async function passwordAccountFor(t: Harness, userId: any) {
+  return await t.run((ctx) =>
+    ctx.db
+      .query("authAccounts")
+      .withIndex("userIdAndProvider", (q) =>
+        q.eq("userId", userId).eq("provider", "password")
+      )
+      .unique()
+  );
+}
+
+async function googleAccountsFor(t: Harness, userId: any) {
+  return await t.run((ctx) =>
+    ctx.db
+      .query("authAccounts")
+      .withIndex("userIdAndProvider", (q) =>
+        q.eq("userId", userId).eq("provider", "google")
+      )
+      .collect()
+  );
+}
+
+async function sessionsFor(t: Harness, userId: any) {
+  const sessions = await t.run((ctx) =>
+    ctx.db
+      .query("authSessions")
+      .withIndex("userId", (q) => q.eq("userId", userId))
+      .collect()
+  );
+  let refreshTokens = 0;
+  for (const session of sessions) {
+    refreshTokens += await t.run((ctx) =>
+      ctx.db
+        .query("authRefreshTokens")
+        .withIndex("sessionId", (q) => q.eq("sessionId", session._id))
+        .collect()
+    ).then((rows) => rows.length);
+  }
+  return { sessions: sessions.length, refreshTokens };
+}
+
+async function scheduledNotifications(t: Harness) {
+  return await t.run((ctx) =>
+    (ctx.db as any).system.query("_scheduled_functions").collect()
+  );
+}
+
+function findPasswordChangedEmail(jobs: any[]) {
+  return jobs.find((job) => String(job.name).includes("sendPasswordChangedEmail"));
+}
+
+/** Let convex-test's real-timer scheduled jobs finish inside the test. */
+async function drainScheduled(t: Harness) {
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  await t.finishInProgressScheduledFunctions();
+}
+
+async function resetTokensFor(t: Harness, userId?: any) {
+  return await t.run((ctx) => {
+    const query = ctx.db.query("passwordResetTokens");
+    return userId
+      ? query.withIndex("by_user", (q) => q.eq("userId", userId)).collect()
+      : query.collect();
+  });
+}
+
+/**
+ * Requests a reset and extracts the emailed token. Returns null when no email
+ * was sent (unknown email or Google-only account).
+ */
+async function requestToken(t: Harness, email: string): Promise<string | null> {
+  const logs: string[] = [];
+  const spy = vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+    logs.push(args.map((value) => String(value)).join(" "));
+  });
+  try {
+    await t.action(api.password.requestPasswordReset, { email });
+    // The reset email is scheduled, so let convex-test's real timer run it
+    // before the console spy is removed and its dev-mode log is read.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    await t.finishInProgressScheduledFunctions();
+  } finally {
+    spy.mockRestore();
+  }
+  const match = logs.join("\n").match(/\/reset-password\?token=([A-Za-z0-9_-]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+describe("password reset actions against real Convex Auth accounts", () => {
+  it("swaps the stored credential, kills sessions and burns the token", async () => {
+    const t = convexTest(schema, modules);
+    const email = "reset@college.edu";
+    const userId = await seedUser(t, email);
+    await addPasswordAccount(t, userId, email, OLD_PASSWORD);
+    await seedSession(t, userId);
+
+    const token = await requestToken(t, email);
+    expect(token).toBeTruthy();
+
+    // Exactly one reset email is queued, addressed to the account email, with
+    // the same link token the row was hashed from.
+    const resetEmails = (await scheduledNotifications(t)).filter((job) =>
+      String(job.name).includes("sendPasswordResetEmail")
+    );
+    expect(resetEmails).toHaveLength(1);
+    expect(resetEmails[0].args[0]).toMatchObject({ toEmail: email });
+    expect(resetEmails[0].args[0].resetUrl).toContain(encodeURIComponent(token!));
+
+    const stored = await resetTokensFor(t, userId);
+    expect(stored).toHaveLength(1);
+    expect(stored[0].tokenHash).toBe(hashResetToken(token!));
+    expect(stored[0].usedAt).toBeUndefined();
+    // Only the hash is persisted, never the raw link token.
+    expect(JSON.stringify(stored)).not.toContain(token!);
+
+    await t.action(api.password.resetPassword, { token: token!, newPassword: NEW_PASSWORD });
+
+    // The stored credential now matches the new password and no longer the old.
+    const account = await passwordAccountFor(t, userId);
+    expect(account).not.toBeNull();
+    expect(await scrypt.verify(account!.secret!, NEW_PASSWORD)).toBe(true);
+    expect(await scrypt.verify(account!.secret!, OLD_PASSWORD)).toBe(false);
+
+    // Every session (and its refresh token) is gone.
+    expect(await sessionsFor(t, userId)).toEqual({ sessions: 0, refreshTokens: 0 });
+
+    // The token row is marked used.
+    const after = await resetTokensFor(t, userId);
+    expect(after).toHaveLength(1);
+    expect(typeof after[0].usedAt).toBe("number");
+
+    // Reuse is rejected and changes nothing.
+    const credentialAfterReset = (await passwordAccountFor(t, userId))!.secret;
+    await expect(
+      t.action(api.password.resetPassword, { token: token!, newPassword: "Hijack!2027" })
+    ).rejects.toThrow(/already been used|invalid/i);
+
+    const reused = await passwordAccountFor(t, userId);
+    expect(reused!.secret).toBe(credentialAfterReset);
+    expect(await scrypt.verify(reused!.secret!, NEW_PASSWORD)).toBe(true);
+    expect(await scrypt.verify(reused!.secret!, "Hijack!2027")).toBe(false);
+
+    // The owner is notified at the account email.
+    const notification = findPasswordChangedEmail(await scheduledNotifications(t));
+    expect(notification).toBeTruthy();
+    expect(notification.args[0]).toMatchObject({ toEmail: email, method: "reset" });
+    await drainScheduled(t);
+  });
+
+  it("invalidates an outstanding reset link when the password changes", async () => {
+    const t = convexTest(schema, modules);
+    const email = "changed-first@college.edu";
+    const userId = await seedUser(t, email);
+    await addPasswordAccount(t, userId, email, OLD_PASSWORD);
+
+    const token = await requestToken(t, email);
+    expect(token).toBeTruthy();
+
+    await t.withIdentity({ subject: `${userId}|test-session` }).action(
+      api.accounts.changePassword,
+      { currentPassword: OLD_PASSWORD, newPassword: NEW_PASSWORD }
+    );
+
+    // The pre-change link cannot set a third password.
+    await expect(
+      t.action(api.password.resetPassword, {
+        token: token!,
+        newPassword: "Another!2027",
+      })
+    ).rejects.toThrow(/already been used|invalid/i);
+
+    const account = await passwordAccountFor(t, userId);
+    expect(await scrypt.verify(account!.secret!, NEW_PASSWORD)).toBe(true);
+    expect(await scrypt.verify(account!.secret!, "Another!2027")).toBe(false);
+    const [record] = await resetTokensFor(t, userId);
+    expect(typeof record.usedAt).toBe("number");
+    await drainScheduled(t);
+  });
+
+  it("notifies the owner when the password is changed from account settings", async () => {
+    const t = convexTest(schema, modules);
+    const email = "change@college.edu";
+    const userId = await seedUser(t, email);
+    await addPasswordAccount(t, userId, email, OLD_PASSWORD);
+
+    await t
+      .withIdentity({ subject: `${userId}|test-session` })
+      .action(api.accounts.changePassword, {
+        currentPassword: OLD_PASSWORD,
+        newPassword: NEW_PASSWORD,
+      });
+
+    const account = await passwordAccountFor(t, userId);
+    expect(await scrypt.verify(account!.secret!, NEW_PASSWORD)).toBe(true);
+
+    const notification = findPasswordChangedEmail(await scheduledNotifications(t));
+    expect(notification).toBeTruthy();
+    expect(notification.args[0]).toMatchObject({ toEmail: email, method: "change" });
+    await drainScheduled(t);
+  });
+
+  it("leaves the credential and sessions untouched for an expired token", async () => {
+    const t = convexTest(schema, modules);
+    const email = "expired@college.edu";
+    const userId = await seedUser(t, email);
+    await addPasswordAccount(t, userId, email, OLD_PASSWORD);
+    await seedSession(t, userId);
+
+    const token = await requestToken(t, email);
+    expect(token).toBeTruthy();
+
+    const [record] = await resetTokensFor(t, userId);
+    await t.run((ctx) =>
+      ctx.db.patch(record._id, { expiresAt: Date.now() - 1 })
+    );
+
+    await expect(
+      t.action(api.password.resetPassword, { token: token!, newPassword: NEW_PASSWORD })
+    ).rejects.toThrow(/expired/i);
+
+    const account = await passwordAccountFor(t, userId);
+    expect(await scrypt.verify(account!.secret!, OLD_PASSWORD)).toBe(true);
+    expect(await scrypt.verify(account!.secret!, NEW_PASSWORD)).toBe(false);
+    expect(await sessionsFor(t, userId)).toEqual({ sessions: 1, refreshTokens: 1 });
+    const [stillThere] = await resetTokensFor(t, userId);
+    expect(stillThere.usedAt).toBeUndefined();
+  });
+
+  it("returns a neutral success and creates nothing for an unknown email", async () => {
+    const t = convexTest(schema, modules);
+
+    const logs: string[] = [];
+    const spy = vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+      logs.push(args.map((value) => String(value)).join(" "));
+    });
+    await expect(
+      t.action(api.password.requestPasswordReset, { email: "nobody@college.edu" })
+    ).resolves.toBeNull();
+    spy.mockRestore();
+
+    expect(await resetTokensFor(t)).toHaveLength(0);
+    expect(logs.join("\n")).not.toContain("reset-password");
+    expect(await scheduledNotifications(t)).toHaveLength(0);
+    const users = await t.run((ctx) => ctx.db.query("users").collect());
+    expect(users).toHaveLength(0);
+  });
+
+  it("keeps a Google account linked while resetting the password", async () => {
+    const t = convexTest(schema, modules);
+    const email = "both@college.edu";
+    const userId = await seedUser(t, email);
+    await addPasswordAccount(t, userId, email, OLD_PASSWORD);
+    await addGoogleAccount(t, userId, "google-subject-both");
+    await seedSession(t, userId);
+
+    const token = await requestToken(t, email);
+    expect(token).toBeTruthy();
+    await t.action(api.password.resetPassword, { token: token!, newPassword: NEW_PASSWORD });
+
+    const google = await googleAccountsFor(t, userId);
+    expect(google).toHaveLength(1);
+    expect(google[0].providerAccountId).toBe("google-subject-both");
+
+    const account = await passwordAccountFor(t, userId);
+    expect(await scrypt.verify(account!.secret!, NEW_PASSWORD)).toBe(true);
+    expect(await sessionsFor(t, userId)).toEqual({ sessions: 0, refreshTokens: 0 });
+  });
+
+  it("updates the credential by provider account id, not by assuming it is the email", async () => {
+    const t = convexTest(schema, modules);
+    const email = "alias@college.edu";
+    const userId = await seedUser(t, email);
+    const secret = await scrypt.hash(OLD_PASSWORD);
+    await t.run((ctx) =>
+      ctx.db.insert("authAccounts", {
+        userId,
+        provider: "password",
+        providerAccountId: "provider-account-42",
+        secret,
+      })
+    );
+
+    const token = await requestToken(t, email);
+    expect(token).toBeTruthy();
+    await t.action(api.password.resetPassword, { token: token!, newPassword: NEW_PASSWORD });
+
+    const account = await t.run((ctx) =>
+      ctx.db
+        .query("authAccounts")
+        .withIndex("providerAndAccountId", (q) =>
+          q.eq("provider", "password").eq("providerAccountId", "provider-account-42")
+        )
+        .unique()
+    );
+    expect(account).not.toBeNull();
+    expect(await scrypt.verify(account!.secret!, NEW_PASSWORD)).toBe(true);
+    expect(await scrypt.verify(account!.secret!, OLD_PASSWORD)).toBe(false);
+  });
+
+  it("sends no reset link and invents no credential for a Google-only account", async () => {
+    const t = convexTest(schema, modules);
+    const email = "googleonly@college.edu";
+    const userId = await seedUser(t, email);
+    await addGoogleAccount(t, userId, "google-subject-only");
+
+    const token = await requestToken(t, email);
+    expect(token).toBeNull();
+    expect(await resetTokensFor(t, userId)).toHaveLength(0);
+    expect(await scheduledNotifications(t)).toHaveLength(0);
+
+    const accounts = await t.run((ctx) =>
+      ctx.db
+        .query("authAccounts")
+        .withIndex("userIdAndProvider", (q) => q.eq("userId", userId))
+        .collect()
+    );
+    expect(accounts.map((a) => a.provider)).toEqual(["google"]);
+
+    // A fabricated token cannot create a password either.
+    await expect(
+      t.action(api.password.resetPassword, {
+        token: "not-a-real-token",
+        newPassword: NEW_PASSWORD,
+      })
+    ).rejects.toThrow(/invalid/i);
+    expect(await passwordAccountFor(t, userId)).toBeNull();
+  });
+});

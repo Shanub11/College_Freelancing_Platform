@@ -4,6 +4,8 @@ import { api } from "../../convex/_generated/api";
 import { toast } from "sonner";
 import { Id } from "../../convex/_generated/dataModel";
 import { SignOutButton } from "../SignOutButton";
+import { AccountSettings } from "./AccountSettings";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import type { ChatOpenData } from "@/lib/profileTypes";
 
 const ContactMessagesPage = lazy(() => import("../pages/admin/ContactMessagesPage"));
@@ -11,9 +13,9 @@ const UsersPage = lazy(() => import("../pages/admin/UsersPage"));
 const OrdersPage = lazy(() => import("../pages/admin/OrdersPage"));
 const ModerationPage = lazy(() => import("../pages/admin/ModerationPage"));
 
-export function AdminDashboard({ adminId, onOpenChat }: { adminId?: Id<"users">, onOpenChat?: (data: ChatOpenData) => void }) {
+export function AdminDashboard({ adminId, onOpenChat, profile }: { adminId?: Id<"users">, onOpenChat?: (data: ChatOpenData) => void, profile?: any }) {
   const [activeTab, setActiveTab] = useState<
-    "verifications" | "logs" | "tickets" | "contact" | "users" | "orders" | "moderation"
+    "verifications" | "logs" | "tickets" | "contact" | "users" | "orders" | "moderation" | "settings"
   >("verifications");
   const contactMessages = useQuery(api.contact.getContactMessages);
   const openContactCount = (contactMessages ?? []).filter((m) => m.status === "open").length;
@@ -53,33 +55,44 @@ export function AdminDashboard({ adminId, onOpenChat }: { adminId?: Id<"users">,
     ["users", "Users"],
     ["orders", "Orders"],
     ["moderation", "Moderation"],
+    ["settings", "Account Settings"],
   ] as const;
-
-  const tabClass = (id: string) =>
-    `shrink-0 whitespace-nowrap px-3 py-1.5 rounded text-[0.8125rem] font-medium transition-colors ${
-      activeTab === id
-        ? "bg-ink-900 text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900"
-        : "text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-dark-surface-2 hover:text-ink-900 dark:hover:text-white"
-    }`;
 
   return (
     <div className="min-h-screen bg-[#F7F5EF] dark:bg-dark-bg">
-      <header className="sticky top-0 z-40 border-b border-ink-200 dark:border-dark-border bg-[#F7F5EF]/95 dark:bg-dark-bg/95 backdrop-blur-sm">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="font-display text-[1.6rem] leading-tight text-ink-900 dark:text-white truncate">Admin</h1>
-              <p className="text-xs text-ink-500 dark:text-ink-400">Verifications, support, orders and platform health</p>
+      <header className="sticky top-0 z-40 border-b border-ink-200 bg-[#F7F5EF]/92 backdrop-blur-md dark:border-dark-border dark:bg-dark-bg/92">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-8 w-8 items-center justify-center rounded bg-ink-900 dark:bg-ink-50">
+                <span className="pt-0.5 font-display text-[15px] text-[#F7F5EF] dark:text-ink-900">CG</span>
+              </div>
+              <div className="min-w-0">
+                <h1 className="truncate font-display text-[1.4rem] leading-tight text-ink-900 dark:text-ink-50">
+                  Admin console
+                </h1>
+                <p className="text-[0.75rem] text-ink-500 dark:text-ink-400">
+                  Verifications, support, orders and platform health
+                </p>
+              </div>
             </div>
-            <SignOutButton />
+            <SignOutButton variant="button" />
           </div>
 
-          <nav aria-label="Admin sections" className="mt-3 flex flex-wrap gap-1">
+          <nav
+            aria-label="Admin sections"
+            className="-mx-1 flex gap-1 overflow-x-auto pb-3 no-scrollbar"
+          >
             {tabs.map(([id, label]) => (
-              <button key={id} onClick={() => setActiveTab(id)} className={tabClass(id)} aria-current={activeTab === id ? "page" : undefined}>
+              <button
+                key={id}
+                onClick={() => setActiveTab(id)}
+                className={`tab ${activeTab === id ? "tab-active" : ""}`}
+                aria-current={activeTab === id ? "page" : undefined}
+              >
                 {label}
                 {id === "contact" && openContactCount > 0 && (
-                  <span className="ml-1.5 inline-flex items-center justify-center min-w-[16px] px-1 py-0.5 text-[10px] font-mono bg-red-500 text-white rounded-full">
+                  <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-accent px-1 py-0.5 font-mono text-[10px] leading-none text-white">
                     {openContactCount}
                   </span>
                 )}
@@ -88,78 +101,97 @@ export function AdminDashboard({ adminId, onOpenChat }: { adminId?: Id<"users">,
           </nav>
         </div>
       </header>
-      <main className="py-8">
-        <div className="max-w-7xl mx-auto sm:px-6 lg:px-8">
+
+      <main className="py-7 sm:py-9">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           {activeTab === "verifications" ? (
-            <div className="bg-white dark:bg-dark-surface shadow-sm rounded-lg">
-            <div className="px-4 py-5 sm:p-6">
-              <h3 className="text-lg leading-6 font-medium text-gray-900 dark:text-white">
-                Pending Verifications ({pendingVerifications.length})
-              </h3>
-              <div className="mt-4">
+            <section className="card">
+              <div className="flex items-center justify-between gap-3 border-b border-ink-200 px-5 py-4 dark:border-dark-border">
+                <div>
+                  <h2 className="section-title">Pending verifications</h2>
+                  <p className="section-note mt-0.5">Review student IDs and government IDs before approving.</p>
+                </div>
+                <span className="badge-neutral">{pendingVerifications.length} pending</span>
+              </div>
+
+              <div className="p-4 sm:p-5">
                 {pendingVerifications.length === 0 ? (
-                  <p className="text-gray-500 dark:text-gray-400">No profiles are currently pending verification.</p>
+                  <div className="empty-state">
+                    <div className="empty-state-icon">
+                      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    </div>
+                    <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">Nothing to review</h3>
+                    <p className="section-note mt-1">No profiles are currently pending verification.</p>
+                  </div>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="space-y-3">
                     {pendingVerifications.map((req) => (
                       req.profileId && (
-                        <div key={req._id} className="border bg-white dark:bg-dark-surface rounded-lg shadow-sm">
-                          <div 
-                            className="p-4 flex items-center justify-between cursor-pointer"
+                        <div key={req._id} className="overflow-hidden rounded-md border border-ink-200 dark:border-dark-border">
+                          <button
+                            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-ink-50 dark:hover:bg-dark-surface-2"
                             onClick={() => setExpandedRequestId(expandedRequestId === req._id ? null : req._id)}
+                            aria-expanded={expandedRequestId === req._id}
                           >
-                            <div>
-                              <p className="text-sm font-medium text-gray-900 dark:text-white">{req.profileName}</p>
-                              <p className="text-sm text-gray-500 dark:text-gray-400">{req.collegeName}</p>
+                            <div className="min-w-0">
+                              <p className="truncate text-[0.875rem] font-medium text-ink-900 dark:text-ink-50">{req.profileName}</p>
+                              <p className="truncate text-[0.8125rem] text-ink-500 dark:text-ink-400">{req.collegeName}</p>
                             </div>
-                            <div className="flex items-center gap-4">
-                              <span className="text-xs text-gray-400 dark:text-gray-500">
+                            <div className="flex shrink-0 items-center gap-3">
+                              <span className="hidden font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400 sm:block">
                                 {new Date(req._creationTime).toLocaleDateString()}
                               </span>
-                              <button className="text-gray-500 dark:text-gray-400 hover:text-gray-700">
-                                {expandedRequestId === req._id ? '▲' : '▼'}
-                              </button>
+                              <span className="text-ink-500 dark:text-ink-400">
+                                {expandedRequestId === req._id
+                                  ? <ChevronUp className="h-4 w-4" strokeWidth={1.75} />
+                                  : <ChevronDown className="h-4 w-4" strokeWidth={1.75} />}
+                              </span>
                             </div>
-                          </div>
+                          </button>
+
                           {expandedRequestId === req._id && (
-                            <div className="border-t p-4 space-y-4">
-                              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-                                <div>
-                                  <p className="font-medium text-gray-500 dark:text-gray-400">College Email</p>
-                                  <p className="text-gray-900 dark:text-white">{req.collegeEmail}</p>
-                                </div>
-                                <div>
-                                  <p className="font-medium text-gray-500 dark:text-gray-400">Course</p>
-                                  <p className="text-gray-900 dark:text-white">{req.course}</p>
-                                </div>
-                                <div>
-                                  <p className="font-medium text-gray-500 dark:text-gray-400">Department</p>
-                                  <p className="text-gray-900 dark:text-white">{req.department}</p>
-                                </div>
-                              </div>
-                              <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-4 border-t border-ink-200 px-4 py-4 dark:border-dark-border">
+                              <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3">
+                                {[
+                                  ["College email", req.collegeEmail],
+                                  ["Course", req.course],
+                                  ["Department", req.department],
+                                ].map(([label, value]) => (
+                                  <div key={label}>
+                                    <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">{label}</dt>
+                                    <dd className="mt-1 break-words text-[0.8125rem] text-ink-900 dark:text-ink-100">{value}</dd>
+                                  </div>
+                                ))}
+                              </dl>
+
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 {req.studentIdUrl && (
-                                  <a href={req.studentIdUrl} target="_blank" rel="noopener noreferrer" className="bg-gray-100 dark:bg-dark-surface-2 p-3 rounded-lg text-center hover:bg-gray-200 transition-colors">
-                                    View Student ID
+                                  <a
+                                    href={req.studentIdUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="btn-secondary"
+                                  >
+                                    View student ID
                                   </a>
                                 )}
                                 {req.govtIdUrl && (
-                                  <a href={req.govtIdUrl} target="_blank" rel="noopener noreferrer" className="bg-gray-100 dark:bg-dark-surface-2 p-3 rounded-lg text-center hover:bg-gray-200 transition-colors">
-                                    View Government ID
+                                  <a
+                                    href={req.govtIdUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="btn-secondary"
+                                  >
+                                    View government ID
                                   </a>
                                 )}
                               </div>
-                              <div className="flex justify-end gap-3 pt-4">
-                                <button
-                                  onClick={() => handleReject(req._id)}
-                                  className="bg-red-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-red-700"
-                                >
+
+                              <div className="flex flex-wrap justify-end gap-2 border-t border-ink-200 pt-4 dark:border-dark-border">
+                                <button onClick={() => handleReject(req._id)} className="btn-danger-quiet">
                                   Reject
                                 </button>
-                                <button
-                                  onClick={() => handleApprove(req._id, req.profileId!)}
-                                  className="bg-green-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-green-700"
-                                >
+                                <button onClick={() => handleApprove(req._id, req.profileId!)} className="btn-primary">
                                   Approve
                                 </button>
                               </div>
@@ -171,26 +203,27 @@ export function AdminDashboard({ adminId, onOpenChat }: { adminId?: Id<"users">,
                   </div>
                 )}
               </div>
-            </div>
-            </div>
+            </section>
           ) : activeTab === "tickets" ? (
             <TicketsList adminId={adminId} onOpenChat={onOpenChat} />
           ) : activeTab === "users" ? (
-            <Suspense fallback={<div className="p-12 text-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-ink-500 mx-auto" /></div>}>
+            <Suspense fallback={<PanelLoader />}>
               <UsersPage />
             </Suspense>
           ) : activeTab === "orders" ? (
-            <Suspense fallback={<div className="p-12 text-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-ink-500 mx-auto" /></div>}>
+            <Suspense fallback={<PanelLoader />}>
               <OrdersPage />
             </Suspense>
           ) : activeTab === "moderation" ? (
-            <Suspense fallback={<div className="p-12 text-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-ink-500 mx-auto" /></div>}>
+            <Suspense fallback={<PanelLoader />}>
               <ModerationPage />
             </Suspense>
           ) : activeTab === "contact" ? (
-            <Suspense fallback={<div className="p-12 text-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-ink-500 mx-auto" /></div>}>
+            <Suspense fallback={<PanelLoader />}>
               <ContactMessagesPage />
             </Suspense>
+          ) : activeTab === "settings" ? (
+            <AccountSettings profile={profile} />
           ) : (
             <ActivityLogList />
           )}
@@ -200,9 +233,20 @@ export function AdminDashboard({ adminId, onOpenChat }: { adminId?: Id<"users">,
   );
 }
 
+function PanelLoader() {
+  return (
+    <div className="card flex items-center justify-center py-16">
+      <div className="h-5 w-5 animate-spin rounded-full border-2 border-ink-200 border-t-ink-900 dark:border-dark-border dark:border-t-ink-100" />
+    </div>
+  );
+}
+
 function TicketsList({ adminId, onOpenChat }: { adminId?: Id<"users">, onOpenChat?: (data: ChatOpenData) => void }) {
-  const disputes = useQuery(api.disputes.getOpenDisputes) || [];
+  const tickets = useQuery(api.disputes.getOpenTickets);
+  const disputes = tickets?.disputes ?? [];
+  const supportTickets = tickets?.support ?? [];
   const resolveDispute = useMutation(api.disputes.resolveDispute);
+  const updateContactStatus = useMutation(api.contact.updateContactStatus);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [resolutionNotes, setResolutionNotes] = useState("");
 
@@ -223,69 +267,143 @@ function TicketsList({ adminId, onOpenChat }: { adminId?: Id<"users">, onOpenCha
   };
 
   return (
-    <div className="bg-white dark:bg-dark-surface shadow-sm rounded-lg p-6">
-      <h3 className="text-lg leading-6 font-medium text-gray-900 dark:text-white mb-4">
-        Open Support Tickets ({disputes.length})
-      </h3>
-      {disputes.length === 0 ? (
-        <p className="text-gray-500 dark:text-gray-400">No open tickets requiring your attention.</p>
+    <section className="card">
+      <div className="flex items-center justify-between gap-3 border-b border-ink-200 px-5 py-4 dark:border-dark-border">
+        <div>
+          <h2 className="section-title">Open support tickets</h2>
+          <p className="section-note mt-0.5">Escalated orders waiting on a refund or release decision.</p>
+        </div>
+        <span className="badge-neutral">{disputes.length + supportTickets.length} open</span>
+      </div>
+
+      {disputes.length === 0 && supportTickets.length === 0 ? (
+        <div className="p-4 sm:p-5">
+          <div className="empty-state">
+            <div className="empty-state-icon">
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M8 10h8M8 14h5m7-4a9 9 0 11-3.6 7.2L9 21l.8-4.2A9 9 0 0120 10z" /></svg>
+            </div>
+            <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">No open tickets</h3>
+            <p className="section-note mt-1">Nothing requires your attention right now.</p>
+          </div>
+        </div>
       ) : (
-        <div className="space-y-6">
-          {disputes.map((dispute: any) => (
-            <div key={dispute._id} className="border border-red-200 dark:border-danger-500/30 rounded-lg p-4 bg-red-50 dark:bg-danger-600/10">
-              <div className="flex justify-between items-start mb-2">
-                <div>
-                  <h4 className="font-bold text-red-900 dark:text-red-200">Ticket for Project: {dispute.project?.title}</h4>
-                  <p className="text-sm text-red-800 dark:text-red-300 font-medium">Opened by: {dispute.creatorName}</p>
+        <div className="space-y-3 p-4 sm:p-5">
+          {supportTickets.map((ticket: any) => (
+            <article key={ticket._id} className="rounded-md border border-ink-200 p-4 dark:border-dark-border">
+              <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">
+                    {ticket.subject}
+                  </h3>
+                  <p className="mt-0.5 text-[0.8125rem] text-ink-500 dark:text-ink-400">
+                    From <span className="font-medium text-ink-700 dark:text-ink-200">{ticket.name}</span> · {ticket.email}
+                  </p>
+                  {(ticket.projectId || ticket.orderId) && (
+                    <p className="mt-0.5 font-mono text-[11px] text-ink-500 dark:text-ink-400">
+                      {ticket.projectId ? `Project: ${ticket.projectId}` : ""}
+                      {ticket.projectId && ticket.orderId ? " · " : ""}
+                      {ticket.orderId ? `Order: ${ticket.orderId}` : ""}
+                    </p>
+                  )}
                 </div>
-                <span className="text-xs bg-red-200 dark:bg-danger-600/25 text-red-900 dark:text-red-200 px-2 py-1 rounded-full font-bold whitespace-nowrap">Needs Resolution</span>
+                <span className="badge-neutral">Support</span>
               </div>
-              <p className="text-sm text-red-800 dark:text-red-200 bg-white dark:bg-dark-surface p-3 rounded border border-red-100 dark:border-danger-500/25 my-3 break-words">
-                <span className="font-semibold">Reason:</span> {dispute.reason}
+              <p className="rounded border border-ink-200 bg-ink-50 p-3 text-[0.8125rem] leading-relaxed text-ink-700 break-words dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-200">
+                {ticket.message}
               </p>
-              
-              <div className="mt-4 pt-4 border-t border-red-200 dark:border-danger-500/30">
+              <div className="mt-3 flex justify-end border-t border-ink-200 pt-3 dark:border-dark-border">
+                <button
+                  onClick={async () => {
+                    try {
+                      await updateContactStatus({
+                        messageId: ticket._id,
+                        status: "resolved",
+                        adminNote: "Resolved from the Tickets queue",
+                      });
+                      toast.success("Support ticket resolved.");
+                    } catch (err: any) {
+                      toast.error(err.message || "Failed to resolve ticket");
+                    }
+                  }}
+                  className="btn-secondary btn-sm"
+                >
+                  Mark resolved
+                </button>
+              </div>
+            </article>
+          ))}
+          {disputes.map((dispute: any) => (
+            <article key={dispute._id} className="rounded-md border border-ink-200 p-4 dark:border-dark-border">
+              <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">
+                    {dispute.project?.title}
+                  </h3>
+                  <p className="mt-0.5 text-[0.8125rem] text-ink-500 dark:text-ink-400">
+                    Opened by <span className="font-medium text-ink-700 dark:text-ink-200">{dispute.creatorName}</span>
+                  </p>
+                </div>
+                <span className="badge-warning">Needs resolution</span>
+              </div>
+
+                              <p className="rounded border border-ink-200 bg-ink-50 p-3 text-[0.8125rem] leading-relaxed text-ink-700 break-words dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-200">
+                <span className="font-medium">Reason:</span> {dispute.reason}
+                {typeof dispute.amount === "number" && (
+                  <span className="mt-1 block">
+                    <span className="font-medium">Disputed amount:</span> ₹{dispute.amount}
+                  </span>
+                )}
+              </p>
+
+              <div className="mt-3 border-t border-ink-200 pt-3 dark:border-dark-border">
                 {resolvingId === dispute._id ? (
                   <div className="space-y-3">
-                    <label className="block text-sm font-medium text-red-900 dark:text-red-200">Admin Resolution Notes:</label>
-                    <textarea 
+                    <label className="field-label" htmlFor={`notes-${dispute._id}`}>Admin resolution notes</label>
+                    <textarea
+                      id={`notes-${dispute._id}`}
                       rows={2}
                       value={resolutionNotes}
                       onChange={(e) => setResolutionNotes(e.target.value)}
-                      placeholder="Explain the ruling (visible in logs)..."
-                      className="w-full px-3 py-2 border border-gray-300 dark:border-dark-border rounded-md bg-white dark:bg-dark-surface text-gray-900 dark:text-white"
+                      placeholder="Explain the ruling (visible in logs)…"
+                      className="input-field h-auto py-2"
                     />
                     <div className="flex flex-wrap justify-end gap-2">
-                      <button onClick={() => setResolvingId(null)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-2 rounded">Cancel</button>
-                      <button onClick={() => handleResolve(dispute._id, "resolved_refund")} className="px-3 py-1.5 text-sm bg-yellow-600 text-white rounded hover:bg-yellow-700">Refund Client</button>
-                      <button onClick={() => handleResolve(dispute._id, "resolved_release")} className="px-3 py-1.5 text-sm bg-green-600 text-white rounded hover:bg-green-700">Release to Freelancer</button>
+                      <button onClick={() => setResolvingId(null)} className="btn-ghost">Cancel</button>
+                      <button onClick={() => handleResolve(dispute._id, "resolved_refund")} className="btn-secondary">
+                        Refund client
+                      </button>
+                      <button onClick={() => handleResolve(dispute._id, "resolved_release")} className="btn-primary">
+                        Release to freelancer
+                      </button>
                     </div>
                   </div>
                 ) : (
-                  <div className="flex flex-wrap justify-end gap-3">
-                    <button 
-                      className="text-sm font-medium text-accent underline underline-offset-2 hover:text-accent-700 dark:text-accent-300" 
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      className="btn-ghost mr-auto"
                       onClick={() => {
                         if (onOpenChat && adminId) {
-                          onOpenChat({ 
-                            projectId: dispute.projectId || dispute.project?._id || undefined, 
-                            clientId: adminId, 
-                            freelancerId: dispute.creatorId 
+                          onOpenChat({
+                            projectId: dispute.projectId || dispute.project?._id || undefined,
+                            clientId: adminId,
+                            freelancerId: dispute.creatorId
                           });
                         }
                       }}
                     >
-                      Chat with User
+                      Chat with user
                     </button>
-                    <button onClick={() => setResolvingId(dispute._id)} className="bg-red-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-red-700">Resolve Ticket</button>
+                    <button onClick={() => setResolvingId(dispute._id)} className="btn-secondary">
+                      Resolve ticket
+                    </button>
                   </div>
                 )}
               </div>
-            </div>
+            </article>
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -307,19 +425,23 @@ function ActivityLogList() {
   };
 
   return (
-    <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm overflow-hidden">
-      <div className="px-4 py-5 sm:px-6 border-b border-gray-200 dark:border-dark-border">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <h3 className="text-lg leading-6 font-medium text-gray-900 dark:text-white">Activity Logs</h3>
-          
+    <section className="card overflow-hidden">
+      <div className="border-b border-ink-200 px-5 py-4 dark:border-dark-border">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="section-title">Activity logs</h2>
+            <p className="section-note mt-0.5">Every privileged action, in order.</p>
+          </div>
+
           {/* Filters */}
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={filterAction}
               onChange={(e) => setFilterAction(e.target.value)}
-              className="text-sm border border-gray-300 dark:border-dark-border rounded-md shadow-sm focus:ring-ink-500 focus:border-ink-500"
+              className="input-field h-8 w-auto py-0 text-[0.8125rem]"
+              aria-label="Filter by action"
             >
-              <option value="">All Actions</option>
+              <option value="">All actions</option>
               <option value="User Login">User Login</option>
               <option value="User Logout">User Logout</option>
               <option value="Profile Created">Profile Created</option>
@@ -336,78 +458,78 @@ function ActivityLogList() {
               type="date"
               value={filterDate}
               onChange={(e) => setFilterDate(e.target.value)}
-              className="text-sm border border-gray-300 dark:border-dark-border rounded-md shadow-sm focus:ring-ink-500 focus:border-ink-500"
+              className="input-field h-8 w-auto py-0 text-[0.8125rem]"
+              aria-label="Filter by date"
             />
 
             <input
               type="text"
-              placeholder="Search by Name"
+              placeholder="Search by name"
               value={filterPerformerName}
               onChange={(e) => setFilterPerformerName(e.target.value)}
-              className="text-sm px-2 border border-gray-300 dark:border-dark-border rounded-md shadow-sm focus:ring-ink-500 focus:border-ink-500 w-48"
+              className="input-field h-8 w-44 py-0 text-[0.8125rem]"
+              aria-label="Filter by name"
             />
 
             {(filterAction || filterDate || filterPerformerName) && (
-              <button
-                onClick={clearFilters}
-                className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 px-2 py-1"
-              >
+              <button onClick={clearFilters} className="btn-ghost btn-sm">
                 Clear
               </button>
             )}
           </div>
         </div>
       </div>
-      
+
       {logs === undefined ? (
-        <div className="p-12 text-center">
-          <div className="animate-spin rounded-full h-6 w-6 border-2 border-ink-300 border-t-ink-900 dark:border-dark-border dark:border-t-ink-100 mx-auto mb-4"></div>
-          <p className="text-gray-600 dark:text-gray-300">Loading activity logs...</p>
-        </div>
+        <PanelLoader />
       ) : logs.length === 0 ? (
-        <div className="p-12 text-center">
-          <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-gray-400 dark:text-gray-500 mb-3">No entries</div>
-          <h3 className="text-lg font-medium text-gray-900 dark:text-white">No logs found</h3>
-          <p className="text-gray-600 dark:text-gray-300">Try adjusting your filters.</p>
+        <div className="p-4 sm:p-5">
+          <div className="empty-state">
+            <div className="empty-state-icon">
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+            </div>
+            <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">No log entries</h3>
+            <p className="section-note mt-1">Try adjusting your filters.</p>
+          </div>
         </div>
       ) : (
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50 dark:bg-dark-surface-2">
-            <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Time</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Action</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Performed By</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Details</th>
-            </tr>
-          </thead>
-          <tbody className="bg-white dark:bg-dark-surface divide-y divide-gray-200">
-            {logs.map((log: any) => (
-              <tr key={log._id} className="hover:bg-gray-50">
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                  {new Date(log.timestamp).toLocaleString()}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
-                    ${log.action.includes("Approved") ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300" : 
-                      log.action.includes("Rejected") ? "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300" : 
-                      "bg-ink-100 text-ink-700 dark:bg-dark-surface-2 dark:text-ink-200"}`}>
-                    {log.action}
-                  </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="text-sm font-medium text-gray-900 dark:text-white">{log.performerName}</div>
-                  <div className="text-sm text-gray-500 dark:text-gray-400">{log.performerEmail}</div>
-                </td>
-                <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400 max-w-md truncate" title={log.details}>
-                  {log.details}
-                </td>
+        <div className="overflow-x-auto">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Action</th>
+                <th>Performed by</th>
+                <th>Details</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {logs.map((log: any) => (
+                <tr key={log._id}>
+                  <td className="whitespace-nowrap font-mono text-[11px] text-ink-500 dark:text-ink-400">
+                    {new Date(log.timestamp).toLocaleString()}
+                  </td>
+                  <td className="whitespace-nowrap">
+                    <span className={
+                      log.action.includes("Approved") ? "badge-success" :
+                        log.action.includes("Rejected") ? "badge-danger" : "badge-neutral"
+                    }>
+                      {log.action}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap">
+                    <div className="text-[0.8125rem] font-medium text-ink-900 dark:text-ink-50">{log.performerName}</div>
+                    <div className="text-[0.75rem] text-ink-500 dark:text-ink-400">{log.performerEmail}</div>
+                  </td>
+                  <td className="max-w-md truncate text-ink-500 dark:text-ink-400" title={log.details}>
+                    {log.details}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </div>
+    </section>
   );
 }
