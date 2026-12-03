@@ -1,6 +1,7 @@
 import { convexAuth, getAuthUserId } from "@convex-dev/auth/server";
 import { Password } from "@convex-dev/auth/providers/Password";
 import { validatePasswordStrength } from "./lib/passwordPolicy";
+import { googleClientId } from "./lib/googleClientId";
 import Google from "@auth/core/providers/google";
 import { query } from "./_generated/server";
 import { v } from "convex/values";
@@ -11,23 +12,15 @@ import { internal } from "./_generated/api";
 //   2. Google — OAuth 2.0 (Sign in with Google)
 //
 // Anonymous auth is intentionally disabled for production.
-// To enable Google OAuth set these in Convex Dashboard → Settings → Environment Variables.
-// The names are fixed by @auth/core, which reads `AUTH_${ID}_ID` and
-// `AUTH_${ID}_SECRET` (see @auth/core/lib/utils/env.js):
-//   AUTH_GOOGLE_ID     — from Google Cloud Console
-//   AUTH_GOOGLE_SECRET — from Google Cloud Console
-//
-// Earlier deployments of this project stored the client ID as
-// AUTH_GOOGLE_CLIENT_ID, so either name is accepted below; the secret has only
-// ever had the standard name and is still read from the environment by
-// @auth/core itself.
+// To enable Google OAuth set these in Convex Dashboard → Settings → Environment Variables:
+//   AUTH_GOOGLE_ID     — the client ID (standard name; prefer this one)
+//   AUTH_GOOGLE_SECRET — the client secret (`@auth/core` reads it via
+//                        `AUTH_${ID}_SECRET` and it is left to the environment)
+// `AUTH_GOOGLE_CLIENT_ID` is a legacy alias that only fills in when
+// AUTH_GOOGLE_ID is empty; see ./lib/googleClientId for the precedence.
 //
 // Callback URL to whitelist in Google Cloud Console:
 //   https://<your-convex-site-url>/api/auth/callback/google
-const googleClientId =
-  process.env["AUTH_GOOGLE_ID"]?.trim() ||
-  process.env["AUTH_GOOGLE_CLIENT_ID"]?.trim() ||
-  undefined;
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
   providers: [
     Password({

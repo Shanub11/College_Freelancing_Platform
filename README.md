@@ -42,7 +42,7 @@ See [`.env.example`](./.env.example). Two scopes:
   Only `VITE_CONVEX_URL` is mandatory; `VITE_RAZORPAY_KEY_ID` is required for checkout.
 - **Convex deployment**: `BREVO_API_KEY`, `BREVO_FROM_EMAIL`, `BREVO_FROM_NAME`,
   `MESSAGE_ENCRYPTION_KEY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`,
-  `RAZORPAY_WEBHOOK_SECRET`, `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET`,
+  `RAZORPAY_WEBHOOK_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`,
   `SENTRY_DSN`, `APP_URL`, `ADMIN_EMAILS`.
 
 `MESSAGE_ENCRYPTION_KEY` must be a 64-character hex string. Chat sends fail loudly without it.
@@ -111,6 +111,10 @@ which triggers the OTP path) and check Brevo → **Transactional → Logs** for 
    Then in Convex Dashboard → Settings → Environment Variables set every backend variable above.
 2. **Google OAuth** — create a Web application credential in Google Cloud Console and add
    `https://<deployment>.convex.site/api/auth/callback/google` as an authorised redirect URI.
+   Fill `AUTH_GOOGLE_ID` with the client ID and `AUTH_GOOGLE_SECRET` with the secret.
+   `AUTH_GOOGLE_CLIENT_ID` is a legacy alias: it is read only when `AUTH_GOOGLE_ID` is
+   empty, and if both are set to different values `AUTH_GOOGLE_ID` wins and a warning is
+   logged — unset the legacy one so the two cannot disagree.
 3. **Razorpay** — create the webhook pointing at `https://<deployment>.convex.site/razorpay`
    with the events `payment.captured`, `payment.failed`, `transfer.processed`, `refund.processed`.
    Put the webhook secret in `RAZORPAY_WEBHOOK_SECRET`.

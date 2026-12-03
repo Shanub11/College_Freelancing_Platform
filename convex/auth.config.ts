@@ -1,14 +1,10 @@
-// Google ID tokens are only accepted when their `aud` matches the client ID
-// the provider was configured with. @auth/core derives that from
-// `AUTH_GOOGLE_ID` (it builds `AUTH_${ID}_ID` from the provider id), while this
-// project's older deployments stored the same value as
-// `AUTH_GOOGLE_CLIENT_ID`. Prefer the standard name and fall back to the legacy
-// one so either variable alone configures the provider; with neither set the
-// Google audience is simply omitted, exactly as before.
-const googleClientId =
-  process.env["AUTH_GOOGLE_ID"]?.trim() ||
-  process.env["AUTH_GOOGLE_CLIENT_ID"]?.trim() ||
-  undefined;
+// Google ID tokens are only accepted when their `aud` matches the client ID the
+// provider was configured with. Resolution lives in `./lib/googleClientId` so
+// this audience list and `convex/auth.ts` can never disagree; see that module
+// for the precedence (`AUTH_GOOGLE_ID`, then the legacy
+// `AUTH_GOOGLE_CLIENT_ID`). With neither set the Google audience is omitted,
+// exactly as before.
+import { googleClientId } from "./lib/googleClientId";
 
 const providers: any[] = [
   // Internal Convex auth (used by Password provider)
