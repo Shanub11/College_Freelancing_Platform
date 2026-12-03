@@ -31,6 +31,7 @@ import type * as lib_emailVerification from "../lib/emailVerification.js";
 import type * as lib_encryption from "../lib/encryption.js";
 import type * as lib_fees from "../lib/fees.js";
 import type * as lib_functionRefs from "../lib/functionRefs.js";
+import type * as lib_googleClientId from "../lib/googleClientId.js";
 import type * as lib_passwordPolicy from "../lib/passwordPolicy.js";
 import type * as lib_rateWindow from "../lib/rateWindow.js";
 import type * as lib_resetToken from "../lib/resetToken.js";
@@ -86,6 +87,7 @@ declare const fullApi: ApiFromModules<{
   "lib/encryption": typeof lib_encryption;
   "lib/fees": typeof lib_fees;
   "lib/functionRefs": typeof lib_functionRefs;
+  "lib/googleClientId": typeof lib_googleClientId;
   "lib/passwordPolicy": typeof lib_passwordPolicy;
   "lib/rateWindow": typeof lib_rateWindow;
   "lib/resetToken": typeof lib_resetToken;
