@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Id } from "../../convex/_generated/dataModel";
 import { useState, useEffect } from "react";
 import { ArrowLeft, CheckCircle2, Info } from "lucide-react";
+import { analyticsEvents, trackWhenSucceeded } from "../lib/analyticsEvents";
 
 interface ProposalFormData {
   coverLetter: string;
@@ -48,10 +49,13 @@ export function SubmitProposalPage() {
 
   const onSubmit = async (data: ProposalFormData) => {
     try {
-      const newProposalId = await createProposal({
-        projectId: projectId!,
-        ...data,
-      });
+      const newProposalId = await trackWhenSucceeded(
+        createProposal({
+          projectId: projectId!,
+          ...data,
+        }),
+        analyticsEvents.proposalSent(projectId!)
+      );
       toast.success("Proposal submitted successfully!");
       setSubmittedProposalId(newProposalId);
     } catch (error) {

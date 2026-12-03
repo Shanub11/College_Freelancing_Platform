@@ -6,7 +6,7 @@ import { Id } from "../../convex/_generated/dataModel";
 import { ProposalActions } from "./ProposalActions";
 import { GigBrowser } from "./GigBrowser";
 import { compressImage } from "@/lib/imageUtils";
-import { track } from "../lib/analytics";
+import { analyticsEvents, trackWhenSucceeded } from "../lib/analyticsEvents";
 import { PayButton } from "./PayButton";
 import { OrderActionButtons } from "./OrderActionButtons";
 import { Helmet } from "react-helmet-async";
@@ -111,7 +111,10 @@ export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport 
     if (!releaseModal) return;
     setIsReleasing(true);
     try {
-      await completeOrder({ orderId: releaseModal.orderId });
+      await trackWhenSucceeded(
+        completeOrder({ orderId: releaseModal.orderId }),
+        analyticsEvents.fundsReleased("release_modal")
+      );
       toast.success("Work approved and funds released to the freelancer!");
     } catch (error: any) {
       toast.error(error.message || "Failed to release funds. Please try again.");
@@ -1201,14 +1204,17 @@ function DirectHireModal({ gig, onClose }: { gig: any, onClose: () => void }) {
         return;
       }
 
-      const orderId = await createDirectOrder({
-        freelancerId: gig.freelancerId,
-        gigId: gig._id,
-        title: formData.title,
-        description: formData.description,
-        price: formData.price,
-        deliveryTime: formData.deliveryTime,
-      });
+      const orderId = await trackWhenSucceeded(
+        createDirectOrder({
+          freelancerId: gig.freelancerId,
+          gigId: gig._id,
+          title: formData.title,
+          description: formData.description,
+          price: formData.price,
+          deliveryTime: formData.deliveryTime,
+        }),
+        analyticsEvents.orderCreated("direct_hire")
+      );
 
       const razorpayOrderId = await createRazorpayOrder({ orderId });
 

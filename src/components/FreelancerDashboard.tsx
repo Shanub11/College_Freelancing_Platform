@@ -1,4 +1,5 @@
 import { useState, useRef, Suspense, lazy } from "react";
+import { analyticsEvents, trackWhenSucceeded } from "../lib/analyticsEvents";
 import { 
   Clock, 
   CheckCircle2, 
@@ -788,15 +789,18 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
         });
         toast.success("Gig updated successfully!");
       } else {
-        await createGig({
-          title: formData.title,
-          description: formData.description,
-          category: formData.category,
-          tags: formData.tags,
-          basePrice: formData.basePrice,
-          deliveryTime: formData.deliveryTime,
-          images: uploadedImageIds,
-        });
+        await trackWhenSucceeded(
+          createGig({
+            title: formData.title,
+            description: formData.description,
+            category: formData.category,
+            tags: formData.tags,
+            basePrice: formData.basePrice,
+            deliveryTime: formData.deliveryTime,
+            images: uploadedImageIds,
+          }),
+          analyticsEvents.gigPosted(formData.category)
+        );
         toast.success("Gig created successfully!");
       }
       onClose();

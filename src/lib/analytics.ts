@@ -28,16 +28,25 @@ export function isAnalyticsConfigured(): boolean {
 }
 
 let started = false;
+let initialized = false;
 
 function start(): void {
-  if (started || !isAnalyticsConfigured()) return;
-  posthog.init(import.meta.env.VITE_POSTHOG_KEY as string, {
-    api_host: "https://us.i.posthog.com",
-    // Never capture form bodies: the app handles PAN, bank details, passwords.
-    mask_all_text: false,
-    mask_all_element_attributes: false,
-    disable_session_recording: true,
-  });
+  if (!isAnalyticsConfigured()) return;
+  if (!initialized) {
+    posthog.init(import.meta.env.VITE_POSTHOG_KEY as string, {
+      api_host: "https://us.i.posthog.com",
+      // Never capture form bodies: the app handles PAN, bank details, passwords.
+      mask_all_text: false,
+      mask_all_element_attributes: false,
+      disable_session_recording: true,
+    });
+    initialized = true;
+  }
+  // A previous "decline" leaves an opt-out in PostHog's own storage, which
+  // survives reloads. Consent is ours, not PostHog's, so re-assert it on every
+  // grant; otherwise a visitor who declined once and later accepted would keep
+  // sending nothing while `started` claimed otherwise.
+  posthog.opt_in_capturing();
   started = true;
 }
 
@@ -53,7 +62,7 @@ export function setAnalyticsConsent(choice: "granted" | "denied"): void {
   }
   if (choice === "granted") {
     start();
-  } else if (started) {
+  } else if (initialized) {
     posthog.opt_out_capturing();
     started = false;
   }

@@ -5,6 +5,7 @@ import { Id } from "../../convex/_generated/dataModel";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { PaymentMethodBadges } from "./PaymentMethodBadges";
+import { analyticsEvents, trackWhenSucceeded } from "../lib/analyticsEvents";
 
 function useRazorpayScript(): boolean {
   const [isLoaded, setIsLoaded] = useState(
@@ -76,7 +77,10 @@ export function ProposalActions({
 
     setIsLoading(true);
     try {
-      const orderId = await acceptProposal({ proposalId });
+      const orderId = await trackWhenSucceeded(
+        acceptProposal({ proposalId }),
+        analyticsEvents.orderCreated("proposal")
+      );
       const razorpayOrderId = await createRazorpayOrder({ orderId });
 
       const options = {

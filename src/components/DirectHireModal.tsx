@@ -4,6 +4,7 @@ import { api } from "../../convex/_generated/api";
 import { Id } from "../../convex/_generated/dataModel";
 import { toast } from "sonner";
 import { PaymentMethodBadges } from "./PaymentMethodBadges";
+import { analyticsEvents, trackWhenSucceeded } from "../lib/analyticsEvents";
 
 export interface DirectHireGig {
   _id: Id<"gigs">;
@@ -58,14 +59,17 @@ export function DirectHireModal({ gig, onClose }: DirectHireModalProps) {
         return;
       }
 
-      const orderId = await createDirectOrder({
-        freelancerId: gig.freelancerId,
-        gigId: gig._id,
-        title: formData.title,
-        description: formData.description,
-        price: formData.price,
-        deliveryTime: formData.deliveryTime,
-      });
+      const orderId = await trackWhenSucceeded(
+        createDirectOrder({
+          freelancerId: gig.freelancerId,
+          gigId: gig._id,
+          title: formData.title,
+          description: formData.description,
+          price: formData.price,
+          deliveryTime: formData.deliveryTime,
+        }),
+        analyticsEvents.orderCreated("direct_hire")
+      );
 
       const razorpayOrderId = await createRazorpayOrder({ orderId });
 

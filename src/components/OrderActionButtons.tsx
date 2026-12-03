@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { toast } from "sonner";
+import { analyticsEvents, trackWhenSucceeded } from "../lib/analyticsEvents";
 
 type ModalKind = "dispute" | "revision" | "extend" | null;
 
@@ -85,7 +86,11 @@ export function OrderActionButtons({
                 )
               ) {
                 run(
-                  () => completeOrder({ orderId: order._id }),
+                  () =>
+                    trackWhenSucceeded(
+                      completeOrder({ orderId: order._id }),
+                      analyticsEvents.fundsReleased("order_card")
+                    ),
                   "Work approved — funds are being released to the freelancer."
                 );
               }

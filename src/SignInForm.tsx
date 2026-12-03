@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
+import { analyticsEvents, trackWhenSucceeded } from "./lib/analyticsEvents";
 
 function GoogleMark() {
   return (
@@ -92,7 +93,14 @@ export function SignInForm() {
 
           setSubmitting(true);
           formData.set("flow", flow);
-          void signIn("password", formData).catch((error) => {
+          const isSignUp = flow === "signUp";
+          const attempt = signIn("password", formData);
+          // Emits only after the credentials were accepted; tracking is a no-op
+          // until the visitor has consented to analytics.
+          void (isSignUp
+            ? trackWhenSucceeded(attempt, analyticsEvents.signedUp())
+            : attempt
+          ).catch((error) => {
             const message = String(error?.message ?? "");
             if (message.includes("Invalid password")) {
               setFieldErrors({ password: "Incorrect password. Try again, or reset it below." });
