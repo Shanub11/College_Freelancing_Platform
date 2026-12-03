@@ -11,14 +11,23 @@ import { internal } from "./_generated/api";
 //   2. Google — OAuth 2.0 (Sign in with Google)
 //
 // Anonymous auth is intentionally disabled for production.
-// To enable Google OAuth you must set these in Convex Dashboard → Settings → Environment Variables.
-// The names are fixed by @auth/core, which fills them in when the provider is
-// constructed without an explicit clientId/clientSecret:
+// To enable Google OAuth set these in Convex Dashboard → Settings → Environment Variables.
+// The names are fixed by @auth/core, which reads `AUTH_${ID}_ID` and
+// `AUTH_${ID}_SECRET` (see @auth/core/lib/utils/env.js):
 //   AUTH_GOOGLE_ID     — from Google Cloud Console
 //   AUTH_GOOGLE_SECRET — from Google Cloud Console
 //
+// Earlier deployments of this project stored the client ID as
+// AUTH_GOOGLE_CLIENT_ID, so either name is accepted below; the secret has only
+// ever had the standard name and is still read from the environment by
+// @auth/core itself.
+//
 // Callback URL to whitelist in Google Cloud Console:
 //   https://<your-convex-site-url>/api/auth/callback/google
+const googleClientId =
+  process.env["AUTH_GOOGLE_ID"]?.trim() ||
+  process.env["AUTH_GOOGLE_CLIENT_ID"]?.trim() ||
+  undefined;
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
   providers: [
     Password({
@@ -27,7 +36,10 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
       // convex/password.ts instead of Convex Auth's code flow.
       validatePasswordRequirements: validatePasswordStrength,
     }),
-    Google,
+    // Passing an explicit client ID only when one is configured keeps
+    // @auth/core's own env lookup (and its clientSecret handling) untouched:
+    // its provider merge skips undefined values.
+    Google({ clientId: googleClientId }),
   ],
   callbacks: {
     /**
