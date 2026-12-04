@@ -29,6 +29,19 @@ export const GOOGLE_CLIENT_ID_ENV = "AUTH_GOOGLE_ID";
 /** Legacy variable from this project's earlier setup docs. Fallback only. */
 export const LEGACY_GOOGLE_CLIENT_ID_ENV = "AUTH_GOOGLE_CLIENT_ID";
 
+/**
+ * Google client IDs are `{project-number}-{hash}.apps.googleusercontent.com`.
+ * A placeholder such as `changeme` or a truncated value would be accepted by
+ * the provider and then rejected by Google itself, which shows the user an
+ * `invalid_client` page instead of signing them in. Checking the shape here
+ * lets the app treat a placeholder as "not configured" and keep the Google
+ * button off the sign-in form.
+ */
+export function isPlausibleGoogleClientId(value: string | undefined): boolean {
+  if (!value) return false;
+  return /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(value.trim());
+}
+
 // Static property names (not a loop over the constants above) let Convex's
 // auth-config env validation see which variables this deployment depends on.
 const standard = process.env["AUTH_GOOGLE_ID"]?.trim() || undefined;
@@ -42,5 +55,18 @@ if (standard && legacy && standard !== legacy) {
   );
 }
 
+const resolved = standard ?? legacy;
+
+if (resolved && !isPlausibleGoogleClientId(resolved)) {
+  console.warn(
+    `[auth] ${standard ? GOOGLE_CLIENT_ID_ENV : LEGACY_GOOGLE_CLIENT_ID_ENV} ` +
+      `does not look like a Google OAuth client ID (expected ` +
+      `"<number>-<hash>.apps.googleusercontent.com"). Google sign-in is ` +
+      `disabled until a real client ID is set.`
+  );
+}
+
 /** The client ID Google sign-in will use, or `undefined` when unconfigured. */
-export const googleClientId: string | undefined = standard ?? legacy;
+export const googleClientId: string | undefined = isPlausibleGoogleClientId(resolved)
+  ? resolved
+  : undefined;

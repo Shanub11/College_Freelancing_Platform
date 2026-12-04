@@ -2,8 +2,10 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useQuery } from "convex/react";
 import { toast } from "sonner";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
+import { api } from "../convex/_generated/api";
 import { analyticsEvents, trackWhenSucceeded } from "./lib/analyticsEvents";
 
 function GoogleMark() {
@@ -19,6 +21,11 @@ function GoogleMark() {
 
 export function SignInForm() {
   const { signIn } = useAuthActions();
+  // The backend reports which methods it can actually complete, so a
+  // deployment without real Google credentials never shows a button that
+  // dead-ends on Google's error page. `undefined` means still loading.
+  const authProviders = useQuery(api.authProviders.getAuthProviders);
+  const googleAvailable = authProviders?.google === true;
   const [searchParams] = useSearchParams();
   const passwordWasReset = searchParams.get("reset") === "success";
   const [flow, setFlow] = useState<"signIn" | "signUp">("signIn");
@@ -55,26 +62,37 @@ export function SignInForm() {
         </div>
       )}
 
-      <button
-        type="button"
-        id="auth-google-signin"
-        onClick={handleGoogleSignIn}
-        disabled={googleLoading || submitting}
-        className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded border border-ink-300 dark:border-dark-border bg-white dark:bg-dark-surface text-ink-900 dark:text-white text-sm font-medium hover:bg-ink-50 dark:hover:bg-dark-surface-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
-      >
-        {googleLoading ? (
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-ink-300 border-t-ink-900" />
-        ) : (
-          <GoogleMark />
-        )}
-        {googleLoading ? "Redirecting…" : "Continue with Google"}
-      </button>
+      {googleAvailable && (
+        <>
+          <button
+            type="button"
+            id="auth-google-signin"
+            onClick={handleGoogleSignIn}
+            disabled={googleLoading || submitting}
+            className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded border border-ink-300 dark:border-dark-border bg-white dark:bg-dark-surface text-ink-900 dark:text-white text-sm font-medium hover:bg-ink-50 dark:hover:bg-dark-surface-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            {googleLoading ? (
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-ink-300 border-t-ink-900" />
+            ) : (
+              <GoogleMark />
+            )}
+            {googleLoading ? "Redirecting…" : "Continue with Google"}
+          </button>
 
-      <div className="flex items-center gap-3 my-4">
-        <div className="flex-1 h-px bg-ink-200 dark:bg-dark-border" />
-        <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400">or</span>
-        <div className="flex-1 h-px bg-ink-200 dark:bg-dark-border" />
-      </div>
+          <div className="flex items-center gap-3 my-4">
+            <div className="flex-1 h-px bg-ink-200 dark:bg-dark-border" />
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400">or</span>
+            <div className="flex-1 h-px bg-ink-200 dark:bg-dark-border" />
+          </div>
+        </>
+      )}
+
+      {authProviders?.google === false && (
+        <p className="mb-4 text-xs text-ink-500 dark:text-ink-400">
+          Google sign-in is unavailable right now. Use the email and password you
+          signed up with, or reset your password below.
+        </p>
+      )}
 
       <form
         className="flex flex-col gap-3"

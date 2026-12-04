@@ -2,7 +2,11 @@
 
 import { action } from "./_generated/server";
 import { v } from "convex/values";
-import { invalidateSessions, modifyAccountCredentials } from "@convex-dev/auth/server";
+import {
+  createAccount,
+  invalidateSessions,
+  modifyAccountCredentials,
+} from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import { validatePasswordStrength } from "./lib/passwordPolicy";
 import { RESET_TOKEN_TTL_MS } from "./lib/resetToken";
@@ -12,15 +16,21 @@ import { APP_URL } from "./lib/brevo";
 /**
  * Password reset by emailed link.
  *
- *   1. `requestPasswordReset({ email })` — if the address has a password
- *      account, create a random single-use token (only its SHA-256 hash is
- *      stored) and email a link to `/reset-password?token=...`.
+ *   1. `requestPasswordReset({ email })` — create a random single-use token
+ *      (only its SHA-256 hash is stored) and email a link to
+ *      `/reset-password?token=...`.
  *   2. `resetPassword({ token, newPassword })` — verify and consume the token,
- *      replace the stored credential with Convex Auth's own helper, and sign
- *      out every existing session.
+ *      set the credential with Convex Auth's own helpers, and sign out every
+ *      existing session.
  *
- * Unknown addresses, Google-only accounts and delivery failures all return the
- * same success result so the endpoint cannot be used to enumerate accounts.
+ * The link is also the recovery path for accounts that have no password at
+ * all (created with Google): following it proves control of the inbox, so a
+ * password credential is attached to the *existing* user rather than refused.
+ * Without that, a Google-only account whose OAuth provider is unavailable
+ * would be locked out permanently.
+ *
+ * Unknown addresses and delivery failures return the same success result so
+ * the endpoint cannot be used to enumerate accounts.
  */
 
 export const requestPasswordReset = action({
@@ -46,14 +56,8 @@ export const requestPasswordReset = action({
       const user = await ctx.runQuery(internal.accounts.findUserByEmail, { email });
       if (!user) return null;
 
-      // Google-only accounts have no password to reset; stay silent rather than
-      // emailing a link that cannot work. Users with Google *and* a password
-      // have a password account and get the normal reset link.
-      const account = await ctx.runQuery(internal.accounts.getPasswordAccount, {
-        userId: user.userId,
-      });
-      if (!account) return null;
-
+      // Sent for every account, including Google-only ones: the link is what
+      // lets such a user set a first password if Google sign-in is unavailable.
       const token = generateResetToken();
       await ctx.runMutation(internal.accounts.createPasswordResetToken, {
         userId: user.userId,
@@ -98,27 +102,53 @@ export const resetPassword = action({
     );
 
     const account = await ctx.runQuery(internal.accounts.getPasswordAccount, { userId });
-    if (!account) {
-      throw new Error(
-        "This account signs in with Google and has no password to reset."
+
+    if (account) {
+      await modifyAccountCredentials(ctx, {
+        provider: "password",
+        account: { id: account.accountId, secret: args.newPassword },
+      });
+
+      // A reset means the old credential may be compromised: drop every
+      // session, including this browser's (the user then signs in with the new
+      // password).
+      await invalidateSessions(ctx, { userId });
+
+      // Following the link proves control of the inbox, so the address is now
+      // verified and any outstanding signup link is stale.
+      await ctx.runMutation(
+        internal.emailVerification.markEmailVerifiedAndInvalidateTokens,
+        { userId }
       );
+    } else {
+      // No password credential (an account created with Google). Attach one to
+      // the existing user instead of refusing: the token already proved inbox
+      // control, and this is the only way back in if Google sign-in is down or
+      // unconfigured. `shouldLinkViaEmail` links to the user whose email is
+      // verified, so mark it verified first — otherwise Convex Auth would
+      // create a second user with the same address.
+      const contact = await ctx.runQuery(internal.accounts.getUserContact, { userId });
+      if (!contact) {
+        throw new Error("This reset link is invalid. Request a new one.");
+      }
+
+      await ctx.runMutation(
+        internal.emailVerification.markEmailVerifiedAndInvalidateTokens,
+        { userId }
+      );
+
+      await createAccount(ctx, {
+        provider: "password",
+        account: { id: contact.email, secret: args.newPassword },
+        profile: {
+          email: contact.email,
+          ...(contact.name ? { name: contact.name } : {}),
+        },
+        shouldLinkViaEmail: true,
+      });
+
+      await invalidateSessions(ctx, { userId });
     }
-
-    await modifyAccountCredentials(ctx, {
-      provider: "password",
-      account: { id: account.accountId, secret: args.newPassword },
-    });
-
-    // A reset means the old credential may be compromised: drop every session,
-    // including this browser's (the user then signs in with the new password).
-    await invalidateSessions(ctx, { userId });
-
-    // Following the link proves control of the inbox, so the address is now
-    // verified and any outstanding signup link is stale.
-    await ctx.runMutation(
-      internal.emailVerification.markEmailVerifiedAndInvalidateTokens,
-      { userId }
-    );
 
     await ctx.runMutation(internal.accounts.logAccountEvent, {
       userId,

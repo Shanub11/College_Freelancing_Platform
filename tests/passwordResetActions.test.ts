@@ -381,26 +381,49 @@ describe("password reset actions against real Convex Auth accounts", () => {
     expect(await scrypt.verify(account!.secret!, OLD_PASSWORD)).toBe(false);
   });
 
-  it("sends no reset link and invents no credential for a Google-only account", async () => {
+  /**
+   * A Google-only account has no password to reset, and if Google sign-in is
+   * unavailable (unconfigured provider, revoked consent) it is locked out for
+   * good. The emailed link therefore sets a first password on the *existing*
+   * account rather than refusing.
+   */
+  it("lets a Google-only account set a password from the emailed link", async () => {
     const t = convexTest(schema, modules);
     const email = "googleonly@college.edu";
     const userId = await seedUser(t, email);
     await addGoogleAccount(t, userId, "google-subject-only");
+    await seedSession(t, userId);
 
     const token = await requestToken(t, email);
-    expect(token).toBeNull();
-    expect(await resetTokensFor(t, userId)).toHaveLength(0);
-    expect(await scheduledNotifications(t)).toHaveLength(0);
+    expect(token).toBeTruthy();
+    expect(await scheduledNotifications(t)).toHaveLength(1);
 
-    const accounts = await t.run((ctx) =>
-      ctx.db
-        .query("authAccounts")
-        .withIndex("userIdAndProvider", (q) => q.eq("userId", userId))
-        .collect()
-    );
-    expect(accounts.map((a) => a.provider)).toEqual(["google"]);
+    await t.action(api.password.resetPassword, {
+      token: token!,
+      newPassword: NEW_PASSWORD,
+    });
 
-    // A fabricated token cannot create a password either.
+    // The credential is keyed by the account email and verifies.
+    const account = await passwordAccountFor(t, userId);
+    expect(account).not.toBeNull();
+    expect(account!.providerAccountId).toBe(email);
+    expect(await scrypt.verify(account!.secret!, NEW_PASSWORD)).toBe(true);
+
+    // The Google credential survives and no duplicate user is created.
+    expect(await googleAccountsFor(t, userId)).toHaveLength(1);
+    const users = await t.run((ctx) => ctx.db.query("users").collect());
+    expect(users).toHaveLength(1);
+
+    // Sessions are dropped so a stolen one cannot outlive the reset.
+    expect(await sessionsFor(t, userId)).toEqual({ sessions: 0, refreshTokens: 0 });
+  });
+
+  it("still refuses a fabricated token for a Google-only account", async () => {
+    const t = convexTest(schema, modules);
+    const email = "googleonly-bad@college.edu";
+    const userId = await seedUser(t, email);
+    await addGoogleAccount(t, userId, "google-subject-bad");
+
     await expect(
       t.action(api.password.resetPassword, {
         token: "not-a-real-token",

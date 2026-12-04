@@ -61,8 +61,8 @@ export function ForgotPassword() {
               Nothing arrived? Check your spam folder, or send another link below.
             </p>
             <p className="hint">
-              Signed up with Google? There is no password to reset — use “Continue with
-              Google” on the sign-in screen instead.
+              Signed up with Google? The link adds a password to your existing account,
+              so you can still get in if Google sign-in is unavailable.
             </p>
             <button
               type="button"

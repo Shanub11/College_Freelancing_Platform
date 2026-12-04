@@ -2,6 +2,7 @@ import { convexAuth, getAuthUserId } from "@convex-dev/auth/server";
 import { Password } from "@convex-dev/auth/providers/Password";
 import { validatePasswordStrength } from "./lib/passwordPolicy";
 import { googleClientId } from "./lib/googleClientId";
+import { googleOAuthEnabled } from "./lib/googleOAuth";
 import Google from "@auth/core/providers/google";
 import { query } from "./_generated/server";
 import { v } from "convex/values";
@@ -21,19 +22,26 @@ import { internal } from "./_generated/api";
 //
 // Callback URL to whitelist in Google Cloud Console:
 //   https://<your-convex-site-url>/api/auth/callback/google
+// `any[]` because the array holds both a credentials provider and an OAuth
+// provider, which have different config shapes (same pattern as auth.config).
+const providers: any[] = [
+  Password({
+    // One policy for the backend and the frontend (src/lib import share).
+    // "Forgot password" uses our own hashed, single-use emailed link in
+    // convex/password.ts instead of Convex Auth's code flow.
+    validatePasswordRequirements: validatePasswordStrength,
+  }),
+];
+
+// Register Google only when it can complete: a placeholder client ID or a
+// missing client secret would leave users on Google's "invalid_client" page.
+// `convex/authProviders.ts` tells the sign-in form about the same decision.
+if (googleOAuthEnabled) {
+  providers.push(Google({ clientId: googleClientId }));
+}
+
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
-  providers: [
-    Password({
-      // One policy for the backend and the frontend (src/lib import share).
-      // "Forgot password" uses our own hashed, single-use emailed link in
-      // convex/password.ts instead of Convex Auth's code flow.
-      validatePasswordRequirements: validatePasswordStrength,
-    }),
-    // Passing an explicit client ID only when one is configured keeps
-    // @auth/core's own env lookup (and its clientSecret handling) untouched:
-    // its provider merge skips undefined values.
-    Google({ clientId: googleClientId }),
-  ],
+  providers,
   callbacks: {
     /**
      * Password sign-ups get their verification link immediately; Google
