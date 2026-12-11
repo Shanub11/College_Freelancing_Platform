@@ -218,21 +218,14 @@ export const submitForVerification = mutation({
       ctx,
       userId as Id<"users">,
       "verification_submit",
-      1,
-      7 * 24 * 60 * 60 * 1000,
-      "You have already submitted a verification request recently. Please wait for it to be reviewed."
+      3,
+      24 * 60 * 60 * 1000,
+      "You have submitted verification requests too many times today. Please try again tomorrow."
     );
 
-    // Verify email was actually verified via OTP
-    const emailRecord = await ctx.db
-      .query("emailVerifications")
-      .withIndex("by_email", (q) => q.eq("email", args.collegeEmail))
-      .first();
-
-    if (!emailRecord || !emailRecord.verified) {
-      throw new Error("College email has not been verified via OTP yet.");
-    }
-
+    // College email is checked by hand: an admin reads the uploaded student ID
+    // and government ID and approves the request. Do not require an OTP here,
+    // because mail delivery fails often and any college domain is accepted.
     const existingRequest = await ctx.db
       .query("verificationRequests")
       .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -248,10 +241,6 @@ export const submitForVerification = mutation({
       status: "pending",
       ...args,
     });
-
-    // Delete the verified OTP record after it is consumed so
-    // stale rows don't accumulate in emailVerifications and the OTP cannot be replayed.
-    await ctx.db.delete(emailRecord._id);
 
     // Log activity
     await ctx.db.insert("activityLogs", {
