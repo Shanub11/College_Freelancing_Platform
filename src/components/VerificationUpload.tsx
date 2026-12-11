@@ -392,7 +392,7 @@ function VerificationForm({
             className="input-field"
           />
           <p className="hint mt-1.5">
-            Must be your official college email address (e.g., .edu, .ac.in domains).
+            Use your official college email address. Any college domain is accepted.
           </p>
         </div>
         <button
