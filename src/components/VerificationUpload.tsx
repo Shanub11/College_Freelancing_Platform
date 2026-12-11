@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery, useAction } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { Id } from "../../convex/_generated/dataModel";
 import { toast } from "sonner";
@@ -328,23 +328,144 @@ function VerificationForm({
   govtIdFile,
   setGovtIdFile,
 }: VerificationFormProps) {
+  const [step, setStep] = useState<"email" | "otp" | "details">("email");
+  const [otp, setOtp] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+
+  const sendOtpAction = useAction(api.verification.sendOtpEmail);
+  const verifyOtpMutation = useMutation(api.verification.verifyOtp);
+
+  // Track funnel step progression
+  useEffect(() => {
+    track("verification_step_viewed", { step });
+  }, [step]);
+
+  const handleSendOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.collegeEmail) {
+      toast.error("Please enter your college email first");
+      return;
+    }
+
+    try {
+      setIsSending(true);
+      await sendOtpAction({ email: formData.collegeEmail });
+      toast.success("OTP sent to your email!");
+      setStep("otp");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to send OTP");
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!otp) return;
+
+    try {
+      setIsVerifying(true);
+      await verifyOtpMutation({ email: formData.collegeEmail, otp });
+      toast.success("Email verified successfully!");
+      setStep("details");
+    } catch (err: any) {
+      toast.error(err.message || "Invalid OTP");
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  if (step === "email") {
+    return (
+      <div className="space-y-6">
+        <div>
+          <label className="field-label mb-1.5">
+            College Email *
+          </label>
+          <input
+            type="email"
+            required
+            value={formData.collegeEmail}
+            onChange={(e) => setFormData((prev: any) => ({ ...prev, collegeEmail: e.target.value }))}
+            placeholder="your.name@college.edu"
+            className="input-field"
+          />
+          <p className="hint mt-1.5">
+            Must be your official college email address (e.g., .edu, .ac.in domains).
+          </p>
+        </div>
+        <button
+          onClick={handleSendOtp}
+          disabled={isSending || !formData.collegeEmail}
+          className="btn-primary w-full"
+        >
+          {isSending ? (
+            <>
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              <span>Sending OTP…</span>
+            </>
+          ) : (
+            "Send verification OTP"
+          )}
+        </button>
+      </div>
+    );
+  }
+
+  if (step === "otp") {
+    return (
+      <div className="space-y-6">
+        <div>
+          <label className="field-label mb-1.5">
+            Enter Verification Code (OTP) *
+          </label>
+          <p className="mb-2 text-[0.8125rem] text-ink-500 dark:text-ink-400">Sent to {formData.collegeEmail}</p>
+          <input
+            type="text"
+            required
+            value={otp}
+            onChange={(e) => setOtp(e.target.value)}
+            placeholder="123456"
+            className="input-field text-center text-lg tracking-widest font-bold"
+            maxLength={6}
+          />
+        </div>
+        <div className="flex gap-4">
+          <button
+            type="button"
+            onClick={() => setStep("email")}
+            className="btn-secondary w-1/3"
+          >
+            Back
+          </button>
+          <button
+            onClick={handleVerifyOtp}
+            disabled={isVerifying || otp.length < 6}
+            className="btn-primary w-2/3"
+          >
+            {isVerifying ? (
+              <>
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                <span>Verifying…</span>
+              </>
+            ) : (
+              "Verify email"
+            )}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={onSubmit} className="space-y-6">
-      <div>
-        <label className="field-label mb-1.5">
-          College Email *
-        </label>
-        <input
-          type="email"
-          required
-          value={formData.collegeEmail}
-          onChange={(e) => setFormData((prev: any) => ({ ...prev, collegeEmail: e.target.value }))}
-          placeholder="your.name@yourcollege.edu"
-          className="input-field"
-        />
-        <p className="hint mt-1.5">
-          Use your official college email. It can be on any domain. An admin checks it by hand.
-        </p>
+      <div className="alert-success justify-between">
+        <div className="flex items-center gap-2.5">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <p className="text-[0.8125rem] font-medium">Email verified: {formData.collegeEmail}</p>
+        </div>
+        <button type="button" onClick={() => setStep("email")} className="text-[0.75rem] font-semibold underline underline-offset-2">Change</button>
       </div>
 
       <div>
@@ -425,7 +546,7 @@ function VerificationForm({
       <div className="rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2">
         <h4 className="mb-2 text-[0.8125rem] font-semibold text-ink-900 dark:text-ink-100">What we verify</h4>
         <ul className="space-y-1.5 text-[0.8125rem] text-ink-600 dark:text-ink-300">
-          <li>• Your college email and student ID match your institution</li>
+          <li>• Your college email matches your institution</li>
           <li>• Your student ID shows current enrollment</li>
           <li>• Your name matches across documents</li>
           <li>• Your institution is an accredited college/university</li>
