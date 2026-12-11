@@ -142,4 +142,49 @@ describe("order revision and deadline actions", () => {
       })
     ).rejects.toThrow(/in-progress or revision-requested/i);
   });
+
+  it("refuses to release escrow before work has been delivered", async () => {
+    const t = convexTest(schema, modules);
+    const clientId = await seedUser(t, "approve-client@college.edu");
+    const freelancerId = await seedUser(t, "approve-freelancer@college.edu");
+    const orderId = await seedOrder(t, clientId, freelancerId, { status: "active" });
+
+    await expect(
+      asUser(t, clientId).mutation(api.projects.completeOrderAndReleaseFunds, {
+        orderId,
+      })
+    ).rejects.toThrow(/delivered order/i);
+
+    // The order must not be marked completed by the failed approval.
+    expect((await t.run((ctx) => ctx.db.get(orderId)))!.status).toBe("active");
+  });
+
+  it("does not let the client refund a delivered or disputed order as 'late'", async () => {
+    const t = convexTest(schema, modules);
+    const clientId = await seedUser(t, "late-client@college.edu");
+    const freelancerId = await seedUser(t, "late-freelancer@college.edu");
+    const overdue = Date.now() - 2 * 24 * 60 * 60 * 1000;
+    const submittedId = await seedOrder(t, clientId, freelancerId, {
+      status: "submitted",
+      deadline: overdue,
+    });
+    const disputedId = await seedOrder(t, clientId, freelancerId, {
+      status: "disputed",
+      deadline: overdue,
+    });
+
+    await expect(
+      asUser(t, clientId).mutation(api.projects.cancelLateOrder, {
+        orderId: submittedId,
+      })
+    ).rejects.toThrow(/in-progress order/i);
+    await expect(
+      asUser(t, clientId).mutation(api.projects.cancelLateOrder, {
+        orderId: disputedId,
+      })
+    ).rejects.toThrow(/in-progress order/i);
+
+    expect((await t.run((ctx) => ctx.db.get(submittedId)))!.status).toBe("submitted");
+    expect((await t.run((ctx) => ctx.db.get(disputedId)))!.status).toBe("disputed");
+  });
 });

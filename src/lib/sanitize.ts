@@ -143,12 +143,4 @@ export function validateAndSanitize(input: string, allowHTML = false): string {
   return sanitized;
 }
 
-/**
- * Rate limiting for XSS attempts.
- * Can be used to temporarily block users who repeatedly try XSS.
- */
-export function shouldBlockForXSS(userId: string): boolean {
-  // This would typically use Convex's rate limiting
-  // For now, we'll just return false
-  return false;
-}
+

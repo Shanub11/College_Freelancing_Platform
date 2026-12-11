@@ -123,6 +123,9 @@ export default function App() {
                 <Route path="/terms" element={<TermsOfServicePage />} />
                 <Route path="/privacy" element={<PrivacyPolicyPage />} />
                 <Route path="/refunds" element={<RefundPolicyPage />} />
+                {/* Same alias as the signed-in table: a visitor who types /help
+                    should reach support, not the 404 page. */}
+                <Route path="/help" element={<Navigate to="/contact" replace />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/verify-email" element={<VerifyEmailPage />} />

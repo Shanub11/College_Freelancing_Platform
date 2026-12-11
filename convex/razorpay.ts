@@ -123,7 +123,120 @@ export const handleRazorpayWebhook = httpAction(async (ctx, request) => {
         razorpayOrderId: orderId,
         razorpayPaymentId: paymentId,
         razorpayTransferId: transferId,
+        // The captured amount/currency is verified against the server-created
+        // payment row before the order is activated.
+        amount:
+          typeof event.payload.payment.entity.amount === "number"
+            ? event.payload.payment.entity.amount
+            : undefined,
+        currency:
+          typeof event.payload.payment.entity.currency === "string"
+            ? event.payload.payment.entity.currency
+            : undefined,
       });
+    }
+
+    if (event.event === "payment.failed") {
+      const entity = event.payload?.payment?.entity;
+      if (entity?.order_id) {
+        await ctx.runMutation(internal.payments.markAsFailed, {
+          razorpayOrderId: entity.order_id,
+          razorpayPaymentId:
+            typeof entity.id === "string" ? entity.id : undefined,
+          reason:
+            typeof entity.error_description === "string"
+              ? entity.error_description
+              : undefined,
+        });
+      }
+    }
+
+    // Refunds and transfers may also be started from the Razorpay dashboard.
+    // Mapping them onto the local ledger keeps the app from believing money is
+    // still held in escrow when it has already moved.
+    if (
+      event.event === "refund.created" ||
+      event.event === "refund.processed" ||
+      event.event === "refund.failed"
+    ) {
+      const entity = event.payload?.refund?.entity;
+      const providerPaymentId =
+        typeof entity?.payment_id === "string" ? entity.payment_id : null;
+
+      if (event.event === "refund.failed") {
+        await ctx.scheduler.runAfter(0, internal.email.sendAdminAlert, {
+          subject: "Razorpay refund failed",
+          summary: `Refund ${entity?.id ?? "(unknown)"} failed for Razorpay payment ${providerPaymentId ?? "(unknown)"}.`,
+          details: "Check the payment in Razorpay and retry the settlement if appropriate.",
+        });
+      } else if (providerPaymentId) {
+        const outcome = await ctx.runMutation(
+          internal.payments.applyProviderRefund,
+          {
+            razorpayPaymentId: providerPaymentId,
+            refundId: typeof entity.id === "string" ? entity.id : undefined,
+            refundedAmount: Math.round(
+              (typeof entity.amount === "number" ? entity.amount : 0) / 100
+            ),
+          }
+        );
+
+        if (outcome === "conflict") {
+          await ctx.scheduler.runAfter(0, internal.email.sendAdminAlert, {
+            subject: "Refund conflicts with a settled payout",
+            summary: `A refund for Razorpay payment ${providerPaymentId} arrived after the payment was released or split.`,
+            details: "Reconcile the refund against the transfer in Razorpay; the local ledger was left unchanged.",
+          });
+        }
+      }
+    }
+
+    if (
+      event.event === "transfer.processed" ||
+      event.event === "transfer.failed" ||
+      event.event === "transfer.reversed"
+    ) {
+      const entity = event.payload?.transfer?.entity;
+      const providerPaymentId =
+        typeof entity?.source === "string"
+          ? entity.source
+          : typeof entity?.payment_id === "string"
+            ? entity.payment_id
+            : null;
+
+      if (providerPaymentId) {
+        const payment = await ctx.runQuery(
+          internal.payments.getPaymentByRazorpayPaymentId,
+          { razorpayPaymentId: providerPaymentId }
+        );
+
+        if (payment && event.event === "transfer.processed") {
+          if (payment.status === "releasing") {
+            await ctx.runMutation(internal.payments.markAsReleased, {
+              paymentId: payment._id,
+              razorpayTransferId:
+                typeof entity.id === "string" ? entity.id : undefined,
+            });
+          }
+        } else if (payment && payment.status === "releasing") {
+          // The payout never landed: release the claim so it can be retried.
+          await ctx.runMutation(internal.payments.revertEscrowClaim, {
+            paymentId: payment._id,
+            from: "releasing",
+          });
+          await ctx.scheduler.runAfter(0, internal.email.sendAdminAlert, {
+            subject: "Razorpay transfer failed",
+            summary: `Transfer for Razorpay payment ${providerPaymentId} ${event.event === "transfer.reversed" ? "was reversed" : "failed"}.`,
+            details: `Payment ${payment._id} was returned to "funded" so the payout can be retried.`,
+          });
+        } else if (payment && payment.status === "released") {
+          await ctx.scheduler.runAfter(0, internal.email.sendAdminAlert, {
+            subject: "Transfer reversed after release",
+            summary: `Transfer for Razorpay payment ${providerPaymentId} was reversed after the payment was marked released.`,
+            details: `Payment ${payment._id} needs manual reconciliation in Razorpay.`,
+          });
+        }
+      }
     }
 
     if (event.event === "account.activated") {

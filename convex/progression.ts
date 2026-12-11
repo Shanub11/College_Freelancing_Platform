@@ -316,20 +316,6 @@ export const getPublicProfileBySlug = query({
   },
 });
 
-// ─── Public Query: Get Public Profile by UserId ────────────────────────────────
-export const getPublicProfileByUserId = query({
-  args: { userId: v.id("users") },
-  handler: async (ctx, args) => {
-    const profile = await ctx.db
-      .query("profiles")
-      .withIndex("by_user", (q) => q.eq("userId", args.userId))
-      .unique();
-
-    if (!profile) return null;
-    return buildPublicProfile(ctx, profile);
-  },
-});
-
 // ─── Helper: Build Public Profile Object ─────────────────────────────────────
 async function buildPublicProfile(ctx: QueryCtx, profile: Doc<"profiles">) {
   const privacy = profile.privacySettings ?? { showEarnings: false, anonymizeClients: false };
@@ -589,10 +575,4 @@ export const getMyProgression = query({
   },
 });
 
-// ─── Query: Get All Badge Definitions (for display) ──────────────────────────
-export const getBadgeDefinitions = query({
-  args: {},
-  handler: async () => {
-    return BADGE_RULES.map((r) => r.type);
-  },
-});
+

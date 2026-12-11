@@ -134,8 +134,8 @@ const applicationTables = {
     title: v.string(),
     description: v.string(),
     category: v.string(),
-    // Temporarily accepts legacy { min, max } budget objects until
-    // migrations:fixBudgets has normalized all rows to a single number.
+    // Accepts legacy { min, max } budget objects alongside the normalized
+    // single-number form.
     budget: v.optional(
       v.union(
         v.number(),
@@ -314,7 +314,9 @@ const applicationTables = {
     .index("by_user", ["userId"])
     .index("by_status", ["status"]),
 
-  // Email verifications for OTP
+  // Email verifications for OTP. `otp` holds the SHA-256 hex digest of the
+  // emailed 6-digit code; the plaintext code only ever exists in the email and
+  // in the request that submits it, so a database read cannot recover one.
   emailVerifications: defineTable({
     email: v.string(),
     otp: v.string(),
@@ -357,7 +359,10 @@ const applicationTables = {
       v.literal("open"),
       v.literal("resolved_refund"),
       v.literal("resolved_release"),
-      v.literal("resolved_general")
+      v.literal("resolved_general"),
+      // Escrow split: part refunded to the client, the rest released to the
+      // freelancer. The exact amounts live on the payment row.
+      v.literal("resolved_partial")
     ),
     resolutionNotes: v.optional(v.string()),
     resolvedBy: v.optional(v.id("users")),
@@ -379,17 +384,44 @@ const applicationTables = {
     amount: v.number(),
     status: v.union(
       v.literal("pending"),    // Client needs to pay
+      v.literal("failed"),     // Checkout attempt failed; a retry is allowed
       v.literal("funded"),     // Payment held in escrow
       v.literal("releasing"),  // Claimed by one release worker; transfer in flight
       v.literal("released"),   // Paid out to freelancer
       v.literal("refunding"),  // Claimed by one refund worker; refund in flight
-      v.literal("refunded")    // Refunded to client
+      v.literal("refunded"),   // Refunded to client
+      // Dispute split: `refundedAmount` went back to the client and
+      // `releasedAmount` went to the freelancer's payout account.
+      v.literal("partially_settled"),
+      // A partial refund initiated outside this app (e.g. the Razorpay
+      // dashboard). No escrow remains, but nothing was released.
+      v.literal("partially_refunded")
     ),
+    // Set every time the status changes so stale in-flight rows can be found.
+    statusUpdatedAt: v.optional(v.number()),
+    // What the in-flight `releasing`/`refunding` claim is trying to do. Used
+    // by the admin reconciliation tool to finish or reverse a stuck payment.
+    settlementIntent: v.optional(
+      v.union(
+        v.literal("release"),
+        v.literal("refund"),
+        v.literal("partial"),
+        v.literal("unapplied_capture")
+      )
+    ),
+    // Amounts the in-flight settlement intends to refund/release (rupees).
+    pendingRefundedAmount: v.optional(v.number()),
+    pendingReleasedAmount: v.optional(v.number()),
+    // Ledger of a partial settlement (rupees). Unset on full refund/release.
+    refundedAmount: v.optional(v.number()),
+    releasedAmount: v.optional(v.number()),
     // Soft delete — never hard-delete payment records.
     deletedAt: v.optional(v.number()),
   })
     .index("by_orderId", ["orderId"])
-    .index("by_razorpayOrderId", ["razorpayOrderId"]),
+    .index("by_razorpayOrderId", ["razorpayOrderId"])
+    .index("by_razorpayPaymentId", ["razorpayPaymentId"])
+    .index("by_status", ["status"]),
 
   razorpayWebhookEvents: defineTable({
     eventId: v.string(),

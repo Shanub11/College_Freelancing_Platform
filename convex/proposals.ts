@@ -7,6 +7,7 @@ import { assertNotSuspended } from "./lib/accountStatus";
 import { Id } from "./_generated/dataModel";
 import { computeFreelancerPayout, computePlatformFee } from "./lib/fees";
 import { isEmailVerified } from "./lib/emailVerification";
+import { PENDING_PAYMENT_TIMEOUT_MS } from "./lib/orderTimeouts";
 
 export const getNotifications = query({
   handler: async (ctx) => {
@@ -155,6 +156,15 @@ export const acceptProposal = mutation({
       link: "/dashboard?tab=orders",
       isRead: false,
     });
+
+    // An abandoned checkout must not block this project forever: the expired
+    // order is cancelled, the proposal returns to `pending`, and the client can
+    // accept again. The job is a no-op once payment lands.
+    await ctx.scheduler.runAfter(
+      PENDING_PAYMENT_TIMEOUT_MS,
+      internal.projects.expirePendingPaymentOrder,
+      { orderId }
+    );
 
     // Log activity
     await ctx.db.insert("activityLogs", {

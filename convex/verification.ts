@@ -5,6 +5,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id } from "./_generated/dataModel";
 import { enforceRateLimit, getRateLimitCount } from "./rateLimiter";
 import { escapeHtml, FROM_EMAIL, FROM_NAME } from "./lib/brevo";
+import { hashOtp, otpMatches } from "./lib/otp";
 
 declare const process: any;
 
@@ -80,97 +81,6 @@ export const submitVerification = mutation({
   },
 });
 
-export const getMyVerificationStatus = query({
-  args: {},
-  handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) return null;
-
-    const request = await ctx.db
-      .query("verificationRequests")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .order("desc")
-      .first();
-
-    return request;
-  },
-});
-
-// Admin functions
-export const getPendingVerifications = query({
-  args: {},
-  handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new Error("Not authenticated");
-
-    const isAdmin = await ctx.runQuery(internal.adminHelpers.checkIsAdminById, { userId });
-    if (!isAdmin) {
-      throw new Error("Access denied: Admin privileges required");
-    }
-
-    const requests = await ctx.db
-      .query("verificationRequests")
-      .withIndex("by_status", (q) => q.eq("status", "pending"))
-      .take(100);
-
-    // Get user profiles for each request
-    const requestsWithProfiles = await Promise.all(
-      requests.map(async (request) => {
-        const profile = await ctx.db
-          .query("profiles")
-          .withIndex("by_user", (q) => q.eq("userId", request.userId))
-          .unique();
-        
-        const user = await ctx.db.get(request.userId);
-        
-        return {
-          ...request,
-          profile,
-          user,
-        };
-      })
-    );
-
-    return requestsWithProfiles;
-  },
-});
-
-export const getVerificationDetails = query({
-  args: { requestId: v.id("verificationRequests") },
-  handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new Error("Not authenticated");
-
-    const isAdmin = await ctx.runQuery(internal.adminHelpers.checkIsAdminById, { userId });
-    if (!isAdmin) {
-      throw new Error("Access denied: Admin privileges required");
-    }
-
-    const request = await ctx.db.get(args.requestId);
-    if (!request) return null;
-
-    // Get the student ID file URL if it exists
-    let studentIdUrl = null;
-    if (request.studentId) {
-      studentIdUrl = await ctx.storage.getUrl(request.studentId);
-    }
-
-    const profile = await ctx.db
-      .query("profiles")
-      .withIndex("by_user", (q) => q.eq("userId", request.userId))
-      .unique();
-
-    const user_data = await ctx.db.get(request.userId);
-
-    return {
-      ...request,
-      studentIdUrl,
-      profile,
-      user: user_data,
-    };
-  },
-});
-
 export const sendOtpEmail = action({
   args: { email: v.string() },
   handler: async (ctx, args) => {
@@ -235,7 +145,8 @@ export const saveOtp = internalMutation({
     }
     await ctx.db.insert("emailVerifications", {
       email: args.email,
-      otp: args.otp,
+      // Only the digest is persisted; the plaintext code lives in the email.
+      otp: await hashOtp(args.otp),
       expiresAt: args.expiresAt,
       verified: false,
     });
@@ -267,7 +178,7 @@ export const verifyOtp = mutation({
 
     if (!record) throw new Error("No OTP requested for this email.");
     if (Date.now() > record.expiresAt) throw new Error("OTP has expired.");
-    if (record.otp !== args.otp) {
+    if (!(await otpMatches(record.otp, args.otp))) {
       const attempts = await getRateLimitCount(
         ctx,
         userId as Id<"users">,
@@ -281,10 +192,10 @@ export const verifyOtp = mutation({
       throw new Error("Invalid OTP.");
     }
 
-    // Mark email as verified. The record is consumed (deleted) when the
-    // user submits their full verification request, ensuring the OTP token
-    // can only be used once and stale rows don't accumulate.
-    await ctx.db.patch(record._id, { verified: true });
+    // Mark email as verified and burn the digest: the row itself has to stay
+    // until `submitForVerification` reads the `verified` flag, but the code can
+    // never be presented again because there is nothing left to match.
+    await ctx.db.patch(record._id, { verified: true, otp: "" });
     return true;
   },
 });
@@ -327,7 +238,7 @@ export const verifyClientEmail = mutation({
 
     if (!record) throw new Error("No OTP requested for this email.");
     if (Date.now() > record.expiresAt) throw new Error("OTP has expired. Please request a new one.");
-    if (record.otp !== args.otp) {
+    if (!(await otpMatches(record.otp, args.otp))) {
       throw new Error("Invalid OTP.");
     }
 

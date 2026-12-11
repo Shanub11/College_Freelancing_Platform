@@ -2,7 +2,7 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Scrypt } from "lucia";
 import schema from "../convex/schema";
-import { api } from "../convex/_generated/api";
+import { api, internal } from "../convex/_generated/api";
 import { hashResetToken } from "../convex/lib/resetTokenCrypto";
 
 /**
@@ -416,6 +416,111 @@ describe("password reset actions against real Convex Auth accounts", () => {
 
     // Sessions are dropped so a stolen one cannot outlive the reset.
     expect(await sessionsFor(t, userId)).toEqual({ sessions: 0, refreshTokens: 0 });
+  });
+
+  /**
+   * The reset must leave a credential the sign-in flow actually accepts. This
+   * asks Convex Auth to verify the password exactly as the `Password` provider
+   * does on sign-in (`retrieveAccountWithCredentials`), so a hash written in a
+   * format the provider cannot read would fail here.
+   */
+  it("signs in with the new password after a reset, and not with the old one", async () => {
+    const t = convexTest(schema, modules);
+    const email = "signin-after-reset@college.edu";
+    const userId = await seedUser(t, email);
+    await addPasswordAccount(t, userId, email, OLD_PASSWORD);
+
+    const verifyCredential = async (password: string) =>
+      await t.mutation(internal.auth.store, {
+        args: {
+          type: "retrieveAccountWithCredentials",
+          provider: "password",
+          account: { id: email, secret: password },
+        },
+      } as any);
+
+    const before = (await verifyCredential(OLD_PASSWORD)) as any;
+    expect(before.user._id).toBe(userId);
+    expect(await verifyCredential("NotThePassword!1")).toBe("InvalidSecret");
+
+    const token = await requestToken(t, email);
+    await t.action(api.password.resetPassword, {
+      token: token!,
+      newPassword: NEW_PASSWORD,
+    });
+
+    const after = (await verifyCredential(NEW_PASSWORD)) as any;
+    expect(after.user._id).toBe(userId);
+    expect(await verifyCredential(OLD_PASSWORD)).toBe("InvalidSecret");
+    await drainScheduled(t);
+  });
+
+  it("refuses missing, malformed and unknown tokens without touching the password", async () => {
+    const t = convexTest(schema, modules);
+    const email = "malformed@college.edu";
+    const userId = await seedUser(t, email);
+    const originalSecret = await addPasswordAccount(t, userId, email, OLD_PASSWORD);
+
+    const token = await requestToken(t, email);
+    expect(token).toBeTruthy();
+
+    // The stored record is a hash of the emailed token with a real 30 minute
+    // window and no use yet; the raw token never appears in the row.
+    const [record] = await resetTokensFor(t, userId);
+    expect(record.tokenHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(record).not.toHaveProperty("token");
+    expect(record.expiresAt).toBeGreaterThan(Date.now());
+    expect(record.expiresAt).toBeLessThanOrEqual(Date.now() + 30 * 60 * 1000);
+    expect(record.usedAt).toBeUndefined();
+
+    const assertRefusedWithoutChange = async (
+      candidate: string,
+      reason: RegExp
+    ) => {
+      await expect(
+        t.action(api.password.resetPassword, {
+          token: candidate,
+          newPassword: "Another!2027",
+        })
+      ).rejects.toThrow(reason);
+      const account = await passwordAccountFor(t, userId);
+      expect(account!.secret).toBe(originalSecret);
+      expect(await scrypt.verify(account!.secret!, OLD_PASSWORD)).toBe(true);
+      expect(await scrypt.verify(account!.secret!, "Another!2027")).toBe(false);
+    };
+
+    // Empty, whitespace-only and fabricated tokens never reach the store.
+    await assertRefusedWithoutChange("", /invalid/i);
+    await assertRefusedWithoutChange("   ", /invalid/i);
+    await assertRefusedWithoutChange("not-a-real-token", /invalid/i);
+
+    // A correctly signed link past its window is refused as expired.
+    await t.run((ctx) => ctx.db.patch(record._id, { expiresAt: Date.now() - 1 }));
+    await assertRefusedWithoutChange(token!, /expired/i);
+    const [expired] = await resetTokensFor(t, userId);
+    expect(expired.usedAt).toBeUndefined();
+
+    // Restoring the window makes the same token work exactly once; a second
+    // redemption is refused and leaves the freshly set password in place.
+    await t.run((ctx) =>
+      ctx.db.patch(record._id, { expiresAt: Date.now() + 60_000 })
+    );
+    await t.action(api.password.resetPassword, {
+      token: token!,
+      newPassword: NEW_PASSWORD,
+    });
+    const afterReset = (await passwordAccountFor(t, userId))!.secret;
+    await expect(
+      t.action(api.password.resetPassword, {
+        token: token!,
+        newPassword: "Another!2027",
+      })
+    ).rejects.toThrow(/already been used|invalid/i);
+    const afterReuse = (await passwordAccountFor(t, userId))!.secret;
+    expect(afterReuse).toBe(afterReset);
+    expect(await scrypt.verify(afterReuse, NEW_PASSWORD)).toBe(true);
+    expect(await scrypt.verify(afterReuse, OLD_PASSWORD)).toBe(false);
+    await drainScheduled(t);
   });
 
   it("still refuses a fabricated token for a Google-only account", async () => {

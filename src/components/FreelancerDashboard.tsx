@@ -1,5 +1,6 @@
 import { useState, useRef, Suspense, lazy } from "react";
 import { analyticsEvents, trackWhenSucceeded } from "../lib/analyticsEvents";
+import { DisputeNotice } from "./DisputeNotice";
 import { 
   Clock, 
   CheckCircle2, 
@@ -53,9 +54,16 @@ interface FreelancerDashboardProps {
   profile: any;
   activeTab: string;
   onOpenSupport?: (orderId?: string, projectId?: string) => void;
+  /** Sends the freelancer to Account Settings → Payouts (ConnectRazorpay). */
+  onOpenPayoutSetup?: () => void;
 }
 
-export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: FreelancerDashboardProps) {
+export function FreelancerDashboard({
+  profile,
+  activeTab,
+  onOpenSupport,
+  onOpenPayoutSetup,
+}: FreelancerDashboardProps) {
   const navigate = useNavigate();
   const myGigs = useQuery(api.gigs.getMyGigs);
   const { 
@@ -184,6 +192,24 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
           {/* Verification Status */}
           {!profile.isVerified && <VerificationUpload profile={profile} />}
 
+          {/* Payout readiness: without it every gig below is unbookable. */}
+          {!profile.isPayoutReady && (
+            <div className="alert-warning mb-4">
+              <p>
+                <strong className="font-semibold">Payouts are not set up yet.</strong>{" "}
+                Clients cannot hire you until Razorpay activates your bank
+                details, so these gigs stay visible but unbookable.
+              </p>
+              <button
+                type="button"
+                onClick={onOpenPayoutSetup}
+                className="btn-sm btn-secondary self-start border-[var(--warning-bd)] bg-transparent text-[var(--warning-fg)] hover:bg-[var(--warning-bg)] sm:self-auto"
+              >
+                Set up payouts
+              </button>
+            </div>
+          )}
+
           {(showCreateGig || editingGig) && (
             <CreateGigForm
               gigToEdit={editingGig}
@@ -308,6 +334,7 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
                     <p className="mt-0.5 text-[0.8125rem] font-semibold text-[var(--success-fg)]">Payout: ₹{order.freelancerPayout || Math.round(order.price * 0.9)}</p>
                   </div>
                 </div>
+                <DisputeNotice dispute={order.dispute} />
                 <div className="pt-1">
                   <OrderActionButtons order={order} role="freelancer" />
                 </div>
@@ -600,6 +627,7 @@ export function FreelancerDashboard({ profile, activeTab, onOpenSupport }: Freel
                   <span className={viewOrder.status === 'completed' ? 'badge-success' : viewOrder.status === 'disputed' ? 'badge-danger' : 'badge-warning'}>{viewOrder.status}</span>
                 </div>
               </div>
+              <DisputeNotice dispute={viewOrder.dispute} />
             </div>
           </div>
         </div>

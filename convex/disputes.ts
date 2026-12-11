@@ -237,38 +237,6 @@ export const openDispute = mutation({
   },
 });
 
-export const getOpenDisputes = query({
-  handler: async (ctx) => {
-    await requireAdmin(ctx);
-
-    const disputes = await ctx.db
-      .query("disputes")
-      .withIndex("by_status", (q) => q.eq("status", "open"))
-      .take(100);
-
-    return Promise.all(disputes.map(async (d) => {
-      let project = null;
-      let order = null;
-      if (d.projectId) {
-        project = await ctx.db.get(d.projectId);
-      }
-      if (d.orderId) {
-        order = await ctx.db.get(d.orderId);
-      }
-      const creatorProfile = await ctx.db
-        .query("profiles")
-        .withIndex("by_user", (q) => q.eq("userId", d.creatorId))
-        .unique();
-      return { 
-        ...d, 
-        project, 
-        order,
-        creatorName: creatorProfile ? `${creatorProfile.firstName} ${creatorProfile.lastName}` : "Unknown"
-      };
-    }));
-  }
-});
-
 export const getOpenTickets = query({
   args: {},
   handler: async (ctx) => {
@@ -303,14 +271,58 @@ export const getOpenTickets = query({
     const messages = await ctx.db.query("contactMessages").order("desc").take(200);
     const supportTickets = messages.filter((message) => message.status === "open");
 
-    return { disputes: disputeTickets, support: supportTickets };
+    // Resolve the order/project a support message was opened from so the admin
+    // can act without turning an opaque id into a manual lookup. The form
+    // stores these as free-form strings, so an id that does not normalize is
+    // treated as a reference only.
+    const supportWithContext = await Promise.all(
+      supportTickets.map(async (message) => {
+        const orderId = message.orderId
+          ? ctx.db.normalizeId("orders", message.orderId)
+          : null;
+        const projectId = message.projectId
+          ? ctx.db.normalizeId("projectRequests", message.projectId)
+          : null;
+
+        const order = orderId ? await ctx.db.get(orderId) : null;
+        const project = projectId ? await ctx.db.get(projectId) : null;
+
+        return {
+          ...message,
+          order: order
+            ? {
+                _id: order._id,
+                title: order.title,
+                status: order.status,
+                price: order.price,
+              }
+            : null,
+          project: project
+            ? {
+                _id: project._id,
+                title: project.title,
+                status: project.status,
+              }
+            : null,
+        };
+      })
+    );
+
+    return { disputes: disputeTickets, support: supportWithContext };
   },
 });
 
 export const resolveDispute = mutation({
   args: {
     disputeId: v.id("disputes"),
-    resolution: v.union(v.literal("resolved_refund"), v.literal("resolved_release"), v.literal("resolved_general")),
+    resolution: v.union(
+      v.literal("resolved_refund"),
+      v.literal("resolved_release"),
+      v.literal("resolved_general"),
+      // Refund the disputed portion and release the rest. `dispute.amount` is
+      // the refund; zero and >= the order total fall back to the full paths.
+      v.literal("resolved_partial")
+    ),
     notes: v.string(),
   },
   returns: v.id("disputes"),
@@ -322,23 +334,177 @@ export const resolveDispute = mutation({
 
     if (dispute.status !== "open") throw new Error("Dispute is already resolved");
 
+    // A partial settlement is a refund of `dispute.amount` plus a release of
+    // the rest through the existing claim/refund/transfer helpers. A zero
+    // amount is a full release and an amount at or above the order total is a
+    // full refund — neither is partial, so they reuse those paths exactly.
+    let resolution: typeof args.resolution = args.resolution;
+    let partialRefund = 0;
+    if (resolution === "resolved_partial") {
+      const disputedOrder = dispute.orderId ? await ctx.db.get(dispute.orderId) : null;
+      if (!disputedOrder) {
+        throw new Error("Only an order dispute can be settled partially.");
+      }
+
+      const requested = Math.round(dispute.amount ?? 0);
+      if (!Number.isFinite(requested) || requested >= disputedOrder.price) {
+        resolution = "resolved_refund";
+      } else if (requested <= 0) {
+        resolution = "resolved_release";
+      } else {
+        // Refuse to close the ticket unless the money can actually move: the
+        // action must not fail after the dispute has been marked resolved.
+        const payment = await ctx.runQuery(internal.payments.getPaymentByOrderId, {
+          orderId: disputedOrder._id,
+        });
+        if (
+          !payment ||
+          payment.status !== "funded" ||
+          !payment.razorpayPaymentId
+        ) {
+          throw new Error("This order's payment is not in a refundable state.");
+        }
+        const { freelancerProfile } = await ctx.runQuery(
+          internal.payments.getOrderAndFreelancer,
+          { orderId: disputedOrder._id }
+        );
+        if (
+          !freelancerProfile?.razorpayAccountId ||
+          !freelancerProfile.isPayoutReady
+        ) {
+          throw new Error(
+            "The freelancer's payout account is not ready for a split settlement."
+          );
+        }
+        partialRefund = requested;
+      }
+    }
+
+    // Money-moving resolutions are only meaningful for an order that has an
+    // escrow payment. Reject them before the ticket is closed, otherwise the
+    // dispute would read "resolved" while the refund/release action fails and
+    // no one can retry it.
+    if (
+      (resolution === "resolved_refund" || resolution === "resolved_release") &&
+      !dispute.orderId
+    ) {
+      throw new Error(
+        "This ticket has no escrow payment. Dismiss it to close it without moving money."
+      );
+    }
+
+    if (
+      (resolution === "resolved_refund" || resolution === "resolved_release") &&
+      dispute.orderId
+    ) {
+      const payment = await ctx.runQuery(internal.payments.getPaymentByOrderId, {
+        orderId: dispute.orderId,
+      });
+
+      if (payment) {
+        if (resolution === "resolved_refund") {
+          const refundable =
+            payment.status === "refunded" ||
+            payment.status === "partially_settled" ||
+            (payment.status === "funded" && Boolean(payment.razorpayPaymentId));
+          if (!refundable) {
+            throw new Error("This order's payment is not in a refundable state.");
+          }
+        } else {
+          const releasable =
+            payment.status === "funded" ||
+            payment.status === "releasing" ||
+            payment.status === "released";
+          if (!releasable) {
+            throw new Error("This order's payment is not in a releasable state.");
+          }
+          if (payment.status === "funded") {
+            const { freelancerProfile } = await ctx.runQuery(
+              internal.payments.getOrderAndFreelancer,
+              { orderId: dispute.orderId }
+            );
+            if (
+              !freelancerProfile?.razorpayAccountId ||
+              !freelancerProfile.isPayoutReady
+            ) {
+              throw new Error(
+                "The freelancer's payout account is not ready for a release."
+              );
+            }
+          }
+        }
+      }
+    }
+
     await ctx.db.patch(args.disputeId, {
-      status: args.resolution,
+      status: resolution,
       resolutionNotes: args.notes,
       resolvedBy: adminId,
       resolvedAt: Date.now(),
     });
 
-    if (args.resolution !== "resolved_general") {
+    if (resolution === "resolved_general") {
+      // The ticket is closed but escrow does not move, so the work must be able
+      // to continue: leaving the order at "disputed" would hide every action
+      // button (approve, revision, delivery) and strand the held funds forever.
+      // Restore the state the order was in when the dispute flipped it.
       if (dispute.projectId) {
-        const projectStatus = args.resolution === "resolved_refund" ? "cancelled" : "completed";
+        const project = await ctx.db.get(dispute.projectId);
+        if (project?.status === "disputed") {
+          await ctx.db.patch(dispute.projectId, { status: "in_progress" });
+        }
+      }
+      if (dispute.orderId) {
+        const disputedOrder = await ctx.db.get(dispute.orderId);
+        if (disputedOrder && disputedOrder.status === "disputed") {
+          const payments = await ctx.db
+            .query("payments")
+            .withIndex("by_orderId", (q) => q.eq("orderId", dispute.orderId!))
+            .collect();
+          const escrowFunded = payments.some(
+            (payment) =>
+              payment.status !== "pending" &&
+              payment.status !== "failed" &&
+              payment.status !== "refunded" &&
+              payment.status !== "partially_refunded"
+          );
+          const restoredStatus: "submitted" | "active" | "pending_payment" =
+            disputedOrder.deliveryMessage || disputedOrder.submittedAt
+              ? "submitted"
+              : escrowFunded
+                ? "active"
+                : "pending_payment";
+          await ctx.db.patch(dispute.orderId, {
+            status: restoredStatus,
+            // The old auto-complete job already fired (it skips disputed
+            // orders); clearing it keeps a stale id off the row.
+            autoCompleteJobId: undefined,
+          });
+        }
+      }
+    } else if (resolution === "resolved_partial") {
+      // The work stands and escrow is split, so the job ends completed.
+      if (dispute.projectId) {
+        await ctx.db.patch(dispute.projectId, { status: "completed" });
+      }
+      if (dispute.orderId) {
+        await ctx.db.patch(dispute.orderId, { status: "completed" });
+        await ctx.scheduler.runAfter(
+          0,
+          internal.paymentActions.settleDisputePartially,
+          { orderId: dispute.orderId, refundAmount: partialRefund }
+        );
+      }
+    } else {
+      if (dispute.projectId) {
+        const projectStatus = resolution === "resolved_refund" ? "cancelled" : "completed";
         await ctx.db.patch(dispute.projectId, { status: projectStatus });
       }
       if (dispute.orderId) {
-        const orderStatus = args.resolution === "resolved_refund" ? "cancelled" : "completed";
+        const orderStatus = resolution === "resolved_refund" ? "cancelled" : "completed";
         await ctx.db.patch(dispute.orderId, { status: orderStatus });
 
-        if (args.resolution === "resolved_release") {
+        if (resolution === "resolved_release") {
           await ctx.scheduler.runAfter(
             0,
             internal.paymentActions.releaseEscrowForDispute,
@@ -346,7 +512,7 @@ export const resolveDispute = mutation({
           );
         }
 
-        if (args.resolution === "resolved_refund") {
+        if (resolution === "resolved_refund") {
           await ctx.scheduler.runAfter(
             0,
             internal.paymentActions.refundPaymentForDispute,
@@ -367,11 +533,15 @@ export const resolveDispute = mutation({
       );
     }
     const outcomeLabel =
-      args.resolution === "resolved_refund"
+      resolution === "resolved_refund"
         ? "Refund issued to the client"
-        : args.resolution === "resolved_release"
+        : resolution === "resolved_release"
           ? "Funds released to the freelancer"
-          : "Ticket closed";
+          : resolution === "resolved_partial"
+            ? `₹${partialRefund.toLocaleString(
+                "en-IN"
+              )} refunded to the client and the rest released to the freelancer`
+            : "Ticket closed";
 
     for (const partyId of parties) {
       await ctx.db.insert("notifications", {
@@ -400,7 +570,9 @@ export const resolveDispute = mutation({
 
     await ctx.db.insert("activityLogs", {
       action: "Dispute Resolved",
-      details: `Dispute ${args.disputeId} resolved as ${args.resolution}. Notes: ${args.notes}`,
+      details: `Dispute ${args.disputeId} resolved as ${resolution}${
+        resolution === "resolved_partial" ? ` (refund ₹${partialRefund})` : ""
+      }. Notes: ${args.notes}`,
       userId: adminId,
       timestamp: Date.now(),
       relatedId: dispute.projectId || args.disputeId,

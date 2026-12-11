@@ -1,15 +1,17 @@
 "use node";
 
 import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
+import {
+  ENCRYPTED_PREFIX,
+  IV_BYTES,
+  parseCiphertext,
+} from "./messageFormat";
 
 declare const process: {
   env: Record<string, string | undefined>;
 };
 
 const ALGORITHM = "aes-256-gcm";
-const IV_LENGTH = 16;
-const SEPARATOR = ":";
-const ENCRYPTED_PREFIX = "enc:";
 
 function getKey(): Buffer {
   const hexKey = process.env.MESSAGE_ENCRYPTION_KEY;
@@ -38,7 +40,7 @@ function getKey(): Buffer {
 
 export function encrypt(plaintext: string): string {
   const key = getKey();
-  const iv = randomBytes(IV_LENGTH);
+  const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv(ALGORITHM, key, iv);
 
   const ciphertext = Buffer.concat([
@@ -47,38 +49,31 @@ export function encrypt(plaintext: string): string {
   ]);
   const authTag = cipher.getAuthTag();
 
-  return (
-    ENCRYPTED_PREFIX +
-    iv.toString("hex") +
-    SEPARATOR +
-    authTag.toString("hex") +
-    SEPARATOR +
-    ciphertext.toString("hex")
-  );
+  return `${ENCRYPTED_PREFIX}${iv.toString("hex")}:${authTag.toString(
+    "hex"
+  )}:${ciphertext.toString("hex")}`;
 }
 
+/**
+ * Decrypts a stored value. Anything not in the ciphertext format (a legacy
+ * plaintext row, or plaintext that happens to start with "enc:") is returned
+ * untouched, as is ciphertext that cannot be opened (wrong key, tampering).
+ * `isEncrypted` lets a caller tell the two apart.
+ */
 export function decrypt(value: string): string {
-  if (!value.startsWith(ENCRYPTED_PREFIX)) {
-    return value;
-  }
-
-  const parts = value.slice(ENCRYPTED_PREFIX.length).split(SEPARATOR);
-  if (parts.length !== 3) {
-    console.error("[Encryption] Invalid encrypted value format. Returning as-is.");
-    return value;
-  }
+  const parts = parseCiphertext(value);
+  if (!parts) return value;
 
   try {
-    const [ivHex, authTagHex, ciphertextHex] = parts;
     const decipher = createDecipheriv(
       ALGORITHM,
       getKey(),
-      Buffer.from(ivHex, "hex")
+      Buffer.from(parts.ivHex, "hex")
     );
-    decipher.setAuthTag(Buffer.from(authTagHex, "hex"));
+    decipher.setAuthTag(Buffer.from(parts.authTagHex, "hex"));
 
     const plaintext = Buffer.concat([
-      decipher.update(Buffer.from(ciphertextHex, "hex")),
+      decipher.update(Buffer.from(parts.ciphertextHex, "hex")),
       decipher.final(),
     ]);
     return plaintext.toString("utf8");
@@ -88,6 +83,7 @@ export function decrypt(value: string): string {
   }
 }
 
+/** True for a value in the ciphertext wire format (see `./messageFormat.ts`). */
 export function isEncrypted(value: string): boolean {
-  return value.startsWith(ENCRYPTED_PREFIX);
+  return parseCiphertext(value) !== null;
 }

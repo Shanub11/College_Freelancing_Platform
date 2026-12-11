@@ -19,6 +19,13 @@ export function AdminDashboard({ adminId, onOpenChat, profile }: { adminId?: Id<
   >("verifications");
   const contactMessages = useQuery(api.contact.getContactMessages);
   const openContactCount = (contactMessages ?? []).filter((m) => m.status === "open").length;
+  // Disputes raised from an order card land in the same queue as support
+  // messages, so the tab badge has to count both. Counting only contact
+  // messages left a freshly opened dispute invisible until an admin happened
+  // to click the tab.
+  const openTickets = useQuery(api.disputes.getOpenTickets);
+  const openTicketCount =
+    (openTickets?.disputes.length ?? 0) + (openTickets?.support.length ?? 0);
   const [expandedRequestId, setExpandedRequestId] = useState<Id<"verificationRequests"> | null>(null);
   const pendingVerifications = useQuery(api.profiles.getPendingVerifications) || [];
   const approve = useMutation(api.profiles.approveVerification);
@@ -91,6 +98,11 @@ export function AdminDashboard({ adminId, onOpenChat, profile }: { adminId?: Id<
                 aria-current={activeTab === id ? "page" : undefined}
               >
                 {label}
+                {id === "tickets" && openTicketCount > 0 && (
+                  <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-accent px-1 py-0.5 font-mono text-[10px] leading-none text-white">
+                    {openTicketCount}
+                  </span>
+                )}
                 {id === "contact" && openContactCount > 0 && (
                   <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-accent px-1 py-0.5 font-mono text-[10px] leading-none text-white">
                     {openContactCount}
@@ -241,7 +253,7 @@ function PanelLoader() {
   );
 }
 
-function TicketsList({ adminId, onOpenChat }: { adminId?: Id<"users">, onOpenChat?: (data: ChatOpenData) => void }) {
+export function TicketsList({ adminId, onOpenChat }: { adminId?: Id<"users">, onOpenChat?: (data: ChatOpenData) => void }) {
   const tickets = useQuery(api.disputes.getOpenTickets);
   const disputes = tickets?.disputes ?? [];
   const supportTickets = tickets?.support ?? [];
@@ -250,7 +262,14 @@ function TicketsList({ adminId, onOpenChat }: { adminId?: Id<"users">, onOpenCha
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [resolutionNotes, setResolutionNotes] = useState("");
 
-  const handleResolve = async (disputeId: Id<"disputes">, resolution: "resolved_refund" | "resolved_release") => {
+  const handleResolve = async (
+    disputeId: Id<"disputes">,
+    resolution:
+      | "resolved_refund"
+      | "resolved_release"
+      | "resolved_general"
+      | "resolved_partial"
+  ) => {
     if (!resolutionNotes.trim()) {
       toast.error("Please provide resolution notes");
       return;
@@ -298,12 +317,31 @@ function TicketsList({ adminId, onOpenChat }: { adminId?: Id<"users">, onOpenCha
                   <p className="mt-0.5 text-[0.8125rem] text-ink-500 dark:text-ink-400">
                     From <span className="font-medium text-ink-700 dark:text-ink-200">{ticket.name}</span> · {ticket.email}
                   </p>
-                  {(ticket.projectId || ticket.orderId) && (
-                    <p className="mt-0.5 font-mono text-[11px] text-ink-500 dark:text-ink-400">
-                      {ticket.projectId ? `Project: ${ticket.projectId}` : ""}
-                      {ticket.projectId && ticket.orderId ? " · " : ""}
-                      {ticket.orderId ? `Order: ${ticket.orderId}` : ""}
-                    </p>
+                  {(ticket.order || ticket.project || ticket.projectId || ticket.orderId) && (
+                    <div className="mt-1 space-y-0.5">
+                      {(ticket.order || ticket.orderId) && (
+                        <p className="text-[0.75rem] text-ink-600 dark:text-ink-300">
+                          <span className="font-medium">Order:</span>{" "}
+                          {ticket.order?.title ?? "linked order"}{" "}
+                          {ticket.order?.status && (
+                            <span className="badge-neutral ml-1 align-middle">
+                              {ticket.order.status}
+                            </span>
+                          )}
+                        </p>
+                      )}
+                      {(ticket.project || ticket.projectId) && (
+                        <p className="text-[0.75rem] text-ink-600 dark:text-ink-300">
+                          <span className="font-medium">Project:</span>{" "}
+                          {ticket.project?.title ?? ticket.projectId}
+                        </p>
+                      )}
+                      <p className="font-mono text-[10px] text-ink-500 dark:text-ink-400">
+                        {ticket.orderId ? `order ${ticket.orderId}` : ""}
+                        {ticket.orderId && ticket.projectId ? " · " : ""}
+                        {ticket.projectId ? `project ${ticket.projectId}` : ""}
+                      </p>
+                    </div>
                   )}
                 </div>
                 <span className="badge-neutral">Support</span>
@@ -337,7 +375,9 @@ function TicketsList({ adminId, onOpenChat }: { adminId?: Id<"users">, onOpenCha
               <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">
-                    {dispute.project?.title}
+                    {/* A dispute opened from an order card has no project, so
+                        the order is the only human-readable reference. */}
+                    {dispute.project?.title || dispute.order?.title || "Order dispute"}
                   </h3>
                   <p className="mt-0.5 text-[0.8125rem] text-ink-500 dark:text-ink-400">
                     Opened by <span className="font-medium text-ink-700 dark:text-ink-200">{dispute.creatorName}</span>
@@ -369,12 +409,36 @@ function TicketsList({ adminId, onOpenChat }: { adminId?: Id<"users">, onOpenCha
                     />
                     <div className="flex flex-wrap justify-end gap-2">
                       <button onClick={() => setResolvingId(null)} className="btn-ghost">Cancel</button>
-                      <button onClick={() => handleResolve(dispute._id, "resolved_refund")} className="btn-secondary">
-                        Refund client
+                      {/* Escrow neither refunded nor released: the parties made
+                          up or the complaint was unfounded. The order returns
+                          to its working state so it can be finished. */}
+                      <button onClick={() => handleResolve(dispute._id, "resolved_general")} className="btn-secondary">
+                        Dismiss, keep escrow
                       </button>
-                      <button onClick={() => handleResolve(dispute._id, "resolved_release")} className="btn-primary">
-                        Release to freelancer
-                      </button>
+                      {/* Split escrow: refund the disputed portion, release the
+                          rest. Only offered when a disputed amount exists. */}
+                      {typeof dispute.amount === "number" &&
+                        dispute.amount > 0 &&
+                        dispute.orderId && (
+                          <button
+                            onClick={() => handleResolve(dispute._id, "resolved_partial")}
+                            className="btn-secondary"
+                          >
+                            Refund ₹{dispute.amount}, release rest
+                          </button>
+                        )}
+                      {/* Money can only move for a dispute tied to an order
+                          with escrow; the backend rejects the rest. */}
+                      {dispute.orderId && (
+                        <>
+                          <button onClick={() => handleResolve(dispute._id, "resolved_refund")} className="btn-secondary">
+                            Refund client
+                          </button>
+                          <button onClick={() => handleResolve(dispute._id, "resolved_release")} className="btn-primary">
+                            Release to freelancer
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 ) : (

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { api } from "../convex/_generated/api";
 import { analyticsEvents, trackWhenSucceeded } from "./lib/analyticsEvents";
+import { describeSignInFailure } from "./lib/signInErrors";
 
 function GoogleMark() {
   return (
@@ -119,22 +120,12 @@ export function SignInForm() {
             ? trackWhenSucceeded(attempt, analyticsEvents.signedUp())
             : attempt
           ).catch((error) => {
-            const message = String(error?.message ?? "");
-            if (message.includes("Invalid password")) {
-              setFieldErrors({ password: "Incorrect password. Try again, or reset it below." });
-            } else if (message.includes("already exists")) {
-              setFieldErrors({
-                email: "An account with this email already exists. Sign in instead.",
-              });
-            } else if (message.includes("Could not verify")) {
-              setFormError("That email and password did not match an account.");
-            } else {
-              setFormError(
-                flow === "signIn"
-                  ? "Could not sign in. Check your details or create an account."
-                  : "Could not create the account. Check your details and try again."
-              );
-            }
+            // Say which half of the credentials was wrong. `InvalidAccountId`
+            // means no account exists for this email on this deployment, which
+            // is a different problem from a mistyped password.
+            const failure = describeSignInFailure(String(error?.message ?? ""), flow);
+            setFieldErrors({ email: failure.email, password: failure.password });
+            setFormError(failure.formError);
             setSubmitting(false);
           });
         }}

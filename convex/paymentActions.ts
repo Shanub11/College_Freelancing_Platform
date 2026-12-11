@@ -10,6 +10,7 @@ import type * as payments from "./payments";
 import type * as profiles from "./profiles";
 import type { InternalReference } from "./lib/functionRefs";
 import { SUSPENDED_ACCOUNT_MESSAGE } from "./lib/accountStatus";
+import { computeFreelancerPayout } from "./lib/fees";
 
 declare const process: any;
 
@@ -23,14 +24,22 @@ const internal = internalApi as unknown as {
   profiles: {
     getSuspensionState: InternalReference<typeof profiles.getSuspensionState>;
   };
+  paymentActions: {
+    // Self-references used by the admin reconciliation action.
+    refundPaymentForDispute: any;
+    settleDisputePartially: any;
+  };
   payments: {
     claimEscrowRefund: InternalReference<typeof payments.claimEscrowRefund>;
+    logSettlementReconcile: InternalReference<typeof payments.logSettlementReconcile>;
     claimEscrowRelease: InternalReference<typeof payments.claimEscrowRelease>;
     createPaymentRecord: InternalReference<typeof payments.createPaymentRecord>;
     getFreelancerPayoutProfile: InternalReference<typeof payments.getFreelancerPayoutProfile>;
     getOrderAndFreelancer: InternalReference<typeof payments.getOrderAndFreelancer>;
     getPayment: InternalReference<typeof payments.getPayment>;
     getPaymentByOrderId: InternalReference<typeof payments.getPaymentByOrderId>;
+    listPaymentsForOrder: InternalReference<typeof payments.listPaymentsForOrder>;
+    markAsPartiallySettled: InternalReference<typeof payments.markAsPartiallySettled>;
     markAsRefunded: InternalReference<typeof payments.markAsRefunded>;
     markAsReleased: InternalReference<typeof payments.markAsReleased>;
     revertEscrowClaim: InternalReference<typeof payments.revertEscrowClaim>;
@@ -96,6 +105,13 @@ async function doReleaseEscrow(ctx: any, paymentId: any) {
 
   if (!payment) throw new Error("Payment not found");
 
+  // A Razorpay Route transfer is always linked to the original payment, so a
+  // missing provider payment id means the escrow cannot be moved at all.
+  // Refuse before claiming, otherwise the row would sit in `releasing`.
+  if (!payment.razorpayPaymentId) {
+    throw new Error("Razorpay payment ID is missing; cannot transfer the escrow.");
+  }
+
   const { freelancerProfile, order } = await ctx.runQuery(internal.payments.getOrderAndFreelancer, {
     orderId: payment.orderId,
   });
@@ -139,12 +155,23 @@ async function doReleaseEscrow(ctx: any, paymentId: any) {
 
   let transferId: string | undefined;
   try {
-    const transfer: any = await razorpay.transfers.create({
-      account: freelancerProfile.razorpayAccountId,
-      amount: Math.round(order.freelancerPayout * 100),
-      currency: "INR",
-    });
-    transferId = transfer?.id;
+    // Razorpay Route requires transfers to be created *from the captured
+    // payment* (`POST /payments/:id/transfers`). The old `transfers.create`
+    // call used the direct-transfer endpoint without a payment id and would
+    // have failed every payout after the order was already completed.
+    const transfer: any = await razorpay.payments.transfer(
+      payment.razorpayPaymentId,
+      {
+        transfers: [
+          {
+            account: freelancerProfile.razorpayAccountId,
+            amount: Math.round(order.freelancerPayout * 100),
+            currency: "INR",
+          },
+        ],
+      }
+    );
+    transferId = transfer?.items?.[0]?.id;
   } catch (error: any) {
     // Definite provider failure: no money moved, so the claim is released for
     // a later retry and operators are told the payout failed.
@@ -201,6 +228,29 @@ export const createRazorpayOrder = action({
     // Only the client who owns this order may initiate payment.
     if (order.clientId !== callerId) {
       throw new Error("Unauthorized: only the order's client can initiate payment.");
+    }
+
+    if (order.deletedAt) throw new Error("This order has been deleted.");
+
+    // Only an order that is still waiting for its first payment may checkout.
+    // Without this a client could pay for an order that is already active,
+    // completed or refunded and create a second charge against it.
+    if (order.status !== "pending_payment") {
+      throw new Error("This order is not awaiting payment. Refresh the page to see its current state.");
+    }
+
+    // A retry may leave several `pending` checkout rows, but once any payment
+    // has been captured or is settling, a new checkout must be refused.
+    const existingPayments = await ctx.runQuery(
+      internal.payments.listPaymentsForOrder,
+      { orderId: args.orderId }
+    );
+    if (
+      existingPayments.some(
+        (row: any) => row.status !== "pending" && row.status !== "failed"
+      )
+    ) {
+      throw new Error("A payment for this order is already being processed.");
     }
 
     if (!freelancerProfile?.isPayoutReady) {
@@ -568,6 +618,8 @@ export const refundPaymentForDispute = internalAction({
     // Same single-claim protocol as release: `funded -> refunding -> refunded`.
     const claim = await ctx.runMutation(internal.payments.claimEscrowRefund, {
       paymentId: payment._id,
+      intent: "refund",
+      refundedAmount: payment.amount,
     });
 
     if (!claim.claimed) {
@@ -625,5 +677,447 @@ export const refundPaymentForDispute = internalAction({
     }
 
     return null;
+  },
+});
+
+/**
+ * DISPUTE PATH: split escrow.
+ *
+ * Refunds `refundAmount` rupees to the client and transfers the freelancer's
+ * share of the remaining value, using the same fee helper as a normal release
+ * (10% platform fee on the unrefunded part, never hardcoded here). Both legs
+ * reuse the existing single-claim protocol:
+ *
+ *   funded -> refunding -> partially_settled
+ *
+ * The claim blocks a second refund/transfer pair. The refund runs first; if the
+ * transfer then fails the payment deliberately stays in `refunding` (a retry
+ * would refund the client twice) and operators are alerted with the refund id
+ * so they can reconcile.
+ *
+ * The caller (`disputes.resolveDispute`) only schedules this for a strictly
+ * partial amount on a funded payment; zero and >= total are routed to the full
+ * release/refund paths instead.
+ */
+export const settleDisputePartially = internalAction({
+  args: { orderId: v.id("orders"), refundAmount: v.number() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const payment = await ctx.runQuery(internal.payments.getPaymentByOrderId, {
+      orderId: args.orderId,
+    });
+    if (!payment) throw new Error("Payment not found for order");
+    // Idempotent: the split was already executed for this payment.
+    if (payment.status === "partially_settled") return null;
+    if (!payment.razorpayPaymentId) {
+      throw new Error("Razorpay payment ID is missing; cannot issue refund");
+    }
+
+    const refundAmount = Math.round(args.refundAmount);
+    if (
+      !Number.isFinite(refundAmount) ||
+      refundAmount <= 0 ||
+      refundAmount >= payment.amount
+    ) {
+      throw new Error(
+        "A partial settlement needs a refund above zero and below the order total."
+      );
+    }
+
+    const { freelancerProfile, order } = await ctx.runQuery(
+      internal.payments.getOrderAndFreelancer,
+      { orderId: args.orderId }
+    );
+    if (!freelancerProfile?.razorpayAccountId) {
+      throw new Error("Freelancer has not connected a payout account");
+    }
+    if (!freelancerProfile.isPayoutReady) {
+      throw new Error("Freelancer payout account is still pending Razorpay approval");
+    }
+
+    const releasedAmount = computeFreelancerPayout(payment.amount - refundAmount);
+
+    const claim = await ctx.runMutation(internal.payments.claimEscrowRefund, {
+      paymentId: payment._id,
+      intent: "partial",
+      refundedAmount: refundAmount,
+      releasedAmount,
+    });
+    if (!claim.claimed) {
+      if (claim.reason === "refund_in_progress") {
+        await alertOps(
+          ctx,
+          "Partial settlement already in progress",
+          `Payment ${payment._id} (order ${args.orderId}) is already being refunded; a duplicate settlement was blocked.`
+        );
+        throw new Error(
+          "This settlement is already being processed. No second refund was issued."
+        );
+      }
+      throw new Error(
+        `Payment cannot be partially settled (${claim.reason ?? "unknown reason"}).`
+      );
+    }
+
+    const razorpay = createRazorpayClient();
+
+    // Order matters: Razorpay refuses to create a transfer once a refund has
+    // been initiated on that payment. Transfer the freelancer's share first,
+    // then refund the client from the platform balance.
+    let transferId: string | undefined;
+    try {
+      const transfer: any = await razorpay.payments.transfer(
+        payment.razorpayPaymentId,
+        {
+          transfers: [
+            {
+              account: freelancerProfile.razorpayAccountId,
+              amount: Math.round(releasedAmount * 100),
+              currency: "INR",
+            },
+          ],
+        }
+      );
+      transferId = transfer?.items?.[0]?.id;
+    } catch (error: any) {
+      // No money moved: release the claim so the settlement can be retried.
+      await ctx.runMutation(internal.payments.revertEscrowClaim, {
+        paymentId: payment._id,
+        from: "refunding",
+      });
+      await alertOps(
+        ctx,
+        "Dispute transfer failed",
+        `Razorpay transfer of ₹${releasedAmount} failed for order ${args.orderId} (payment ${payment._id}).`,
+        String(error?.error?.description ?? error?.message ?? error)
+      );
+      throw error;
+    }
+
+    let refundId: string | undefined;
+    try {
+      const refund: any = await razorpay.payments.refund(payment.razorpayPaymentId, {
+        amount: Math.round(refundAmount * 100),
+        // `reverse_all: 0` keeps the freelancer's transfer intact; the refund
+        // is paid from the platform balance (which retains the fee).
+        reverse_all: 0,
+      } as any);
+      refundId = refund?.id;
+    } catch (error: any) {
+      // The transfer already happened. Reverting to `funded` would let a retry
+      // transfer a second time, so the payment stays in `refunding` until a
+      // human reconciles it against Razorpay.
+      await alertOps(
+        ctx,
+        "Partial settlement transferred but refund failed",
+        `Transfer ${transferId ?? "(no id returned)"} of ₹${releasedAmount} succeeded for order ${order._id} but the refund of ₹${refundAmount} failed. Payment ${payment._id} is left in "refunding".`,
+        String(error?.error?.description ?? error?.message ?? error)
+      );
+      throw error;
+    }
+
+    try {
+      await ctx.runMutation(internal.payments.markAsPartiallySettled, {
+        paymentId: payment._id,
+        refundedAmount: refundAmount,
+        releasedAmount,
+        razorpayRefundId: refundId,
+        razorpayTransferId: transferId,
+      });
+    } catch (error) {
+      // Both Razorpay operations happened; leaving `refunding` blocks a retry.
+      await alertOps(
+        ctx,
+        "Partial settlement executed but not recorded",
+        `Refund ${refundId ?? "(no id)"} and transfer ${transferId ?? "(no id)"} were created for payment ${payment._id} but the row could not be marked partially settled.`,
+        String(error)
+      );
+      throw error;
+    }
+
+    return null;
+  },
+});
+
+/**
+ * Refunds a capture that must not be kept: a duplicate charge for an order
+ * that is already funded, or money taken for an order that was cancelled or
+ * expired before the webhook arrived.
+ *
+ * The caller (`payments.markAsFunded`) has already moved the row to
+ * `refunding`, which blocks both a release and a second refund. If Razorpay
+ * fails here the row deliberately stays in `refunding` and operators are
+ * alerted: retrying automatically could double-refund the client.
+ */
+export const refundUnappliedCapture = internalAction({
+  args: { paymentId: v.id("payments"), reason: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const payment = await ctx.runQuery(internal.payments.getPayment, {
+      paymentId: args.paymentId,
+    });
+    if (!payment) throw new Error("Payment not found");
+    if (payment.status === "refunded") return null;
+    if (payment.status !== "refunding") {
+      throw new Error(
+        `Payment ${args.paymentId} is not awaiting a capture refund (status: ${payment.status}).`
+      );
+    }
+    if (!payment.razorpayPaymentId) {
+      await alertOps(
+        ctx,
+        "Unapplied capture has no payment id",
+        `Payment ${args.paymentId} was flagged for refund (${args.reason}) but has no Razorpay payment id.`
+      );
+      throw new Error("Razorpay payment ID is missing; cannot refund the capture.");
+    }
+
+    const razorpay = createRazorpayClient();
+
+    let refundId: string | undefined;
+    try {
+      const refund: any = await razorpay.payments.refund(payment.razorpayPaymentId, {
+        amount: Math.round(payment.amount * 100),
+      } as any);
+      refundId = refund?.id;
+    } catch (error: any) {
+      // The row stays in `refunding` on purpose: no release and no second
+      // refund can run until a human reconciles this against Razorpay.
+      await alertOps(
+        ctx,
+        "Capture refund failed — manual reconciliation required",
+        `Payment ${args.paymentId} (${args.reason}) could not be refunded. Razorpay payment ${payment.razorpayPaymentId}.`,
+        String(error?.error?.description ?? error?.message ?? error)
+      );
+      throw error;
+    }
+
+    await ctx.runMutation(internal.payments.markAsRefunded, {
+      paymentId: payment._id,
+      razorpayRefundId: refundId,
+    });
+
+    await alertOps(
+      ctx,
+      "Duplicate/unapplied payment refunded",
+      `Payment ${args.paymentId} was refunded (${args.reason}). Refund ${refundId ?? "(no id returned)"}.`
+    );
+
+    return null;
+  },
+});
+
+/**
+ * A stuck settlement is only reconciled after this long, so an admin cannot
+ * race a call that is still in flight.
+ */
+const STUCK_RECONCILE_THRESHOLD_MS = 10 * 60 * 1000;
+
+async function razorpayGet(path: string): Promise<any> {
+  const keyId = process.env.RAZORPAY_KEY_ID;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  if (!keyId || !keySecret) {
+    throw new Error("Razorpay API keys are missing; cannot read provider state.");
+  }
+
+  const auth = btoa(`${keyId}:${keySecret}`);
+  const response = await fetch(`https://api.razorpay.com/v1${path}`, {
+    headers: { Authorization: `Basic ${auth}` },
+  });
+  if (!response.ok) {
+    throw new Error(
+      `Razorpay ${path} failed (${response.status}): ${await response.text()}`
+    );
+  }
+  return response.json();
+}
+
+/**
+ * Admin reconciliation for a payment stuck in `releasing` or `refunding`.
+ *
+ * The provider is the source of truth: an existing transfer/refund is recorded
+ * instead of repeating it, and only when nothing moved is the operation
+ * retried. A split settlement with exactly one leg already moved is left to a
+ * human, because Razorpay refuses transfers once a refund exists.
+ */
+export const adminReconcileStuckPayment = action({
+  args: {
+    paymentId: v.id("payments"),
+    // "complete" finishes the intended settlement; "reverse" refunds a stuck
+    // release instead, but only when no transfer actually reached Razorpay.
+    mode: v.optional(v.union(v.literal("complete"), v.literal("reverse"))),
+  },
+  returns: v.object({ outcome: v.string(), message: v.string() }),
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Unauthorized");
+
+    const isAdmin = await ctx.runQuery(
+      internal.adminHelpers.checkIsAdminById,
+      { userId }
+    );
+    if (!isAdmin) {
+      throw new Error("Access denied: admin privileges required.");
+    }
+
+    const payment = await ctx.runQuery(internal.payments.getPayment, {
+      paymentId: args.paymentId,
+    });
+    if (!payment) throw new Error("Payment not found");
+
+    const status = payment.status as string;
+    if (status !== "releasing" && status !== "refunding") {
+      return {
+        outcome: "nothing_to_do",
+        message: `Payment is ${status}; nothing is stuck.`,
+      };
+    }
+
+    const since = payment.statusUpdatedAt ?? payment._creationTime;
+    if (Date.now() - since < STUCK_RECONCILE_THRESHOLD_MS) {
+      return {
+        outcome: "too_recent",
+        message: "This settlement is still recent. Wait a few minutes before reconciling.",
+      };
+    }
+
+    if (!payment.razorpayPaymentId) {
+      await alertOps(
+        ctx,
+        "Stuck payment has no provider id",
+        `Payment ${payment._id} (${status}) has no Razorpay payment id and cannot be reconciled automatically.`
+      );
+      throw new Error("Razorpay payment ID is missing; reconcile this manually in Razorpay.");
+    }
+
+    const rzpPaymentId = payment.razorpayPaymentId;
+    let outcome = "no_change";
+    let message = "";
+
+    if (status === "releasing") {
+      const transfers = await razorpayGet(`/payments/${rzpPaymentId}/transfers`);
+      const existing = (transfers.items ?? []).find(
+        (transfer: any) =>
+          transfer.status !== "failed" && transfer.status !== "reversed"
+      );
+
+      if (existing) {
+        if (args.mode === "reverse") {
+          await alertOps(
+            ctx,
+            "Stuck release cannot be reversed automatically",
+            `Payment ${payment._id} already has transfer ${existing.id}; reverse it in the Razorpay dashboard.`
+          );
+          outcome = "manual_required";
+          message = `Transfer ${existing.id} already happened. Reverse it in Razorpay before refunding.`;
+        } else {
+          await ctx.runMutation(internal.payments.markAsReleased, {
+            paymentId: payment._id,
+            razorpayTransferId: existing.id,
+          });
+          outcome = "released";
+          message = `Transfer ${existing.id} already existed; the payment is now marked released.`;
+        }
+      } else if (args.mode === "reverse") {
+        await ctx.runMutation(internal.payments.revertEscrowClaim, {
+          paymentId: payment._id,
+          from: "releasing",
+        });
+        await ctx.runAction(internal.paymentActions.refundPaymentForDispute, {
+          orderId: payment.orderId,
+        });
+        outcome = "refunded_instead";
+        message = "No transfer existed; the escrow was refunded to the client instead.";
+      } else {
+        await ctx.runMutation(internal.payments.revertEscrowClaim, {
+          paymentId: payment._id,
+          from: "releasing",
+        });
+        await doReleaseEscrow(ctx, payment._id);
+        outcome = "release_retried";
+        message = "No transfer existed; the payout was retried.";
+      }
+    } else {
+      const refunds = await razorpayGet(`/payments/${rzpPaymentId}/refunds`);
+      const items: any[] = refunds.items ?? [];
+      const existingRefund = items.find(
+        (refund) => refund.status === "processed" || refund.status === "pending"
+      );
+
+      if (payment.settlementIntent === "partial") {
+        const refundAmount =
+          payment.pendingRefundedAmount ??
+          payment.refundedAmount ??
+          Math.round((existingRefund?.amount ?? 0) / 100);
+        const releasedAmount =
+          payment.pendingReleasedAmount ??
+          payment.releasedAmount ??
+          computeFreelancerPayout(payment.amount - refundAmount);
+
+        const transfers = await razorpayGet(`/payments/${rzpPaymentId}/transfers`);
+        const existingTransfer = (transfers.items ?? []).find(
+          (transfer: any) =>
+            transfer.status !== "failed" && transfer.status !== "reversed"
+        );
+
+        if (existingTransfer && existingRefund) {
+          await ctx.runMutation(internal.payments.markAsPartiallySettled, {
+            paymentId: payment._id,
+            refundedAmount: refundAmount,
+            releasedAmount,
+            razorpayRefundId: existingRefund.id,
+            razorpayTransferId: existingTransfer.id,
+          });
+          outcome = "partially_settled";
+          message = "Both legs already existed; the split settlement was recorded.";
+        } else if (!existingTransfer && !existingRefund) {
+          await ctx.runMutation(internal.payments.revertEscrowClaim, {
+            paymentId: payment._id,
+            from: "refunding",
+          });
+          await ctx.runAction(
+            internal.paymentActions.settleDisputePartially,
+            { orderId: payment.orderId, refundAmount }
+          );
+          outcome = "partial_retried";
+          message = "Neither leg existed; the split settlement was retried.";
+        } else {
+          await alertOps(
+            ctx,
+            "Partial settlement needs manual reconciliation",
+            `Payment ${payment._id} has ${existingTransfer ? "a transfer" : "no transfer"} and ${existingRefund ? "a refund" : "no refund"}. Razorpay refuses transfers after a refund, so finish this in the Razorpay dashboard.`
+          );
+          outcome = "manual_required";
+          message =
+            "Only one leg moved. Finish the missing leg in the Razorpay dashboard, then reconcile there.";
+        }
+      } else if (existingRefund) {
+        await ctx.runMutation(internal.payments.markAsRefunded, {
+          paymentId: payment._id,
+          razorpayRefundId: existingRefund.id,
+        });
+        outcome = "refunded";
+        message = `Refund ${existingRefund.id} already existed; the payment is now marked refunded.`;
+      } else {
+        await ctx.runMutation(internal.payments.revertEscrowClaim, {
+          paymentId: payment._id,
+          from: "refunding",
+        });
+        await ctx.runAction(internal.paymentActions.refundPaymentForDispute, {
+          orderId: payment.orderId,
+        });
+        outcome = "refund_retried";
+        message = "No refund existed; the refund was retried.";
+      }
+    }
+
+    await ctx.runMutation(internal.payments.logSettlementReconcile, {
+      adminId: userId,
+      paymentId: payment._id,
+      outcome,
+      details: message,
+    });
+
+    return { outcome, message };
   },
 });

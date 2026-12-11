@@ -44,8 +44,9 @@ export function DirectHireModal({ gig, onClose }: DirectHireModalProps) {
     if (!formData.title.trim()) nextErrors.title = "Give this order a title.";
     if (!formData.description.trim())
       nextErrors.description = "Describe what you need from the freelancer.";
-    if (!Number.isFinite(formData.price) || formData.price < 5)
-      nextErrors.price = "Enter an amount of at least Rs 5.";
+    // Matches the backend minimum in projects.createDirectOrder.
+    if (!Number.isFinite(formData.price) || formData.price < 50)
+      nextErrors.price = "Enter an amount of at least Rs 50.";
     if (!Number.isFinite(formData.deliveryTime) || formData.deliveryTime < 1)
       nextErrors.deliveryTime = "Delivery must be at least 1 day.";
     setErrors(nextErrors);
@@ -164,7 +165,7 @@ export function DirectHireModal({ gig, onClose }: DirectHireModalProps) {
                 id="direct-hire-price"
                 required
                 type="number"
-                min="5"
+                min="50"
                 value={formData.price}
                 aria-invalid={Boolean(errors.price)}
                 aria-describedby={errors.price ? "direct-hire-price-error" : undefined}

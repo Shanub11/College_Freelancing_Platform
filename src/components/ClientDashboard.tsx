@@ -9,6 +9,7 @@ import { compressImage } from "@/lib/imageUtils";
 import { analyticsEvents, trackWhenSucceeded } from "../lib/analyticsEvents";
 import { PayButton } from "./PayButton";
 import { OrderActionButtons } from "./OrderActionButtons";
+import { DisputeNotice } from "./DisputeNotice";
 import { Helmet } from "react-helmet-async";
 import { getProfilePictureUrl, getStorageUrl } from "@/lib/storageHelpers";
 import LoadingState from "./LoadingState";
@@ -410,6 +411,7 @@ function OrderList({ orders, onOpenSupport }: { orders: any[], onOpenSupport?: (
               <p className="text-[0.8125rem] font-medium text-ink-500 dark:text-ink-400">Price ₹{order.price}</p>
             </div>
           </div>
+          <DisputeNotice dispute={order.dispute} />
           <div className="pt-1">
             <OrderActionButtons order={order} role="client" />
           </div>
@@ -485,6 +487,7 @@ function OrderList({ orders, onOpenSupport }: { orders: any[], onOpenSupport?: (
                   <div className="mt-1">{getStatusChip(viewOrder.status)}</div>
                 </div>
               </div>
+              <DisputeNotice dispute={viewOrder.dispute} />
             </div>
           </div>
         </div>
@@ -1192,7 +1195,7 @@ function DirectHireModal({ gig, onClose }: { gig: any, onClose: () => void }) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (formData.price < 5) return toast.error("Minimum order price is ₹5");
+    if (formData.price < 50) return toast.error("Minimum order price is ₹50");
 
     setIsLoading(true);
     try {
@@ -1267,7 +1270,7 @@ function DirectHireModal({ gig, onClose }: { gig: any, onClose: () => void }) {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="field-label">Price (₹)</label>
-              <input required type="number" min="5" value={formData.price} onChange={(e) => setFormData(prev => ({...prev, price: parseInt(e.target.value) || 0}))} className="input-field" />
+              <input required type="number" min="50" value={formData.price} onChange={(e) => setFormData(prev => ({...prev, price: parseInt(e.target.value) || 0}))} className="input-field" />
             </div>
             <div>
               <label className="field-label">Delivery (days)</label>

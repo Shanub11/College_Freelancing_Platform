@@ -30,14 +30,24 @@ export const exportMyData = action({
 
     // Messages are stored encrypted; hand the user their plaintext.
     for (const entry of data.conversations ?? []) {
+      // The conversation-list preview is message text as well.
+      if (typeof entry.conversation?.lastMessage === "string") {
+        const preview = decrypt(entry.conversation.lastMessage);
+        entry.conversation.lastMessage = isEncrypted(preview)
+          ? "[unable to decrypt this message]"
+          : preview;
+      }
+
       for (const message of entry.messages ?? []) {
-        if (message.isEncrypted && typeof message.text === "string") {
-          const plaintext = decrypt(message.text);
-          // decrypt() fails safe by returning the ciphertext unchanged.
-          message.text = isEncrypted(plaintext)
-            ? "[unable to decrypt this message]"
-            : plaintext;
-        }
+        if (typeof message.text !== "string") continue;
+        // Decrypt by value, not by the stored flag: a legacy row or a row whose
+        // flag drifted must never hand the user ciphertext, and `decrypt`
+        // returns plaintext unchanged.
+        const plaintext = decrypt(message.text);
+        // decrypt() fails safe by returning the ciphertext unchanged.
+        message.text = isEncrypted(plaintext)
+          ? "[unable to decrypt this message]"
+          : plaintext;
       }
     }
 

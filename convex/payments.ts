@@ -1,6 +1,7 @@
 import { v } from "convex/values";
-import { mutation, internalMutation, internalQuery } from "./_generated/server";
+import { query, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { requireAdmin } from "./adminHelpers";
 
 export const claimRazorpayWebhookEvent = internalMutation({
   args: {
@@ -63,6 +64,10 @@ export const markAsFunded = internalMutation({
     razorpayOrderId: v.string(),
     razorpayPaymentId: v.optional(v.string()),
     razorpayTransferId: v.optional(v.string()),
+    // Amount in paise and currency from the provider webhook, checked against
+    // the server-created payment row before any money is treated as escrow.
+    amount: v.optional(v.number()),
+    currency: v.optional(v.string()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -82,9 +87,18 @@ export const markAsFunded = internalMutation({
       return null;
     }
 
-    // IDEMPOTENCY CHECK: If already funded, this is a duplicate webhook.
-    // Do nothing and return success so Razorpay stops retrying.
-    if (payment.status === "funded" || payment.status === "released") {
+    // IDEMPOTENCY CHECK: If the payment has already moved on, this is a
+    // duplicate webhook. Do nothing and return success so Razorpay stops
+    // retrying — including when the money was already released or refunded.
+    if (
+      payment.status === "funded" ||
+      payment.status === "releasing" ||
+      payment.status === "released" ||
+      payment.status === "refunding" ||
+      payment.status === "refunded" ||
+      payment.status === "partially_settled" ||
+      payment.status === "partially_refunded"
+    ) {
       console.log(
         `[Webhook] Payment ${payment._id} already has status "${payment.status}". ` +
         `Duplicate webhook for Razorpay Order ID: ${args.razorpayOrderId}. Skipping.`
@@ -92,12 +106,91 @@ export const markAsFunded = internalMutation({
       return null;
     }
 
-    // Only process if currently in "pending" status
-    if (payment.status !== "pending") {
+    // Only process if currently awaiting payment (a `failed` attempt can still
+    // be captured if the provider eventually confirms it).
+    if (payment.status !== "pending" && payment.status !== "failed") {
       console.warn(
         `[Webhook] Payment ${payment._id} has unexpected status "${payment.status}" ` +
         `for Razorpay Order ID: ${args.razorpayOrderId}. Skipping.`
       );
+      return null;
+    }
+
+    const order = await ctx.db.get(payment.orderId);
+    if (!order) {
+      console.warn(
+        `[Webhook] Order ${payment.orderId} for payment ${payment._id} no longer exists. Skipping.`
+      );
+      return null;
+    }
+
+    // Never treat money as escrow for a different amount than the order:
+    // the price is server-controlled and must match the captured payment.
+    if (args.amount !== undefined && args.amount !== Math.round(payment.amount * 100)) {
+      console.error(
+        `[Webhook] Amount mismatch for payment ${payment._id}: captured ${args.amount} paise, expected ${Math.round(payment.amount * 100)}.`
+      );
+      try {
+        await ctx.scheduler.runAfter(0, internal.email.sendAdminAlert, {
+          subject: "Payment amount mismatch",
+          summary: `Razorpay captured ${args.amount} paise for order ${order._id} but the payment row expects ${Math.round(payment.amount * 100)} paise.`,
+          details: `Razorpay payment ${args.razorpayPaymentId ?? "(unknown)"}. The order was NOT activated.`,
+        });
+      } catch (error) {
+        console.error("[Webhook] could not alert on amount mismatch:", error);
+      }
+      return null;
+    }
+    if (args.currency !== undefined && args.currency.toUpperCase() !== "INR") {
+      console.error(`[Webhook] Unexpected currency ${args.currency} for payment ${payment._id}.`);
+      return null;
+    }
+
+    // A second capture for the same order (two checkouts completed, or a slow
+    // payment arriving after the order left pending_payment) must not be kept:
+    // refund it instead of leaving the client charged with no escrow.
+    const siblingPayments = await ctx.db
+      .query("payments")
+      .withIndex("by_orderId", (q) => q.eq("orderId", payment.orderId))
+      .collect();
+    const alreadyApplied = siblingPayments.find(
+      (row) =>
+        row._id !== payment._id &&
+        (row.status === "funded" ||
+          row.status === "releasing" ||
+          row.status === "released" ||
+          row.status === "refunding" ||
+          row.status === "partially_settled")
+    );
+    const orderStillPayable =
+      !order.deletedAt && order.status === "pending_payment";
+
+    if (alreadyApplied || !orderStillPayable) {
+      // Flag first so no release/refund path can touch this row meanwhile.
+      await ctx.db.patch(payment._id, {
+        status: "refunding",
+        razorpayPaymentId: args.razorpayPaymentId,
+        statusUpdatedAt: Date.now(),
+        settlementIntent: "unapplied_capture",
+        pendingRefundedAmount: payment.amount,
+      });
+      await ctx.scheduler.runAfter(0, internal.paymentActions.refundUnappliedCapture, {
+        paymentId: payment._id,
+        reason: alreadyApplied
+          ? "duplicate_capture"
+          : `order_status_${order.status}`,
+      });
+      try {
+        await ctx.scheduler.runAfter(0, internal.email.sendAdminAlert, {
+          subject: alreadyApplied
+            ? "Duplicate payment captured — refunding"
+            : "Payment captured for a closed order — refunding",
+          summary: `Payment ${payment._id} for order ${order._id} (${order.status}) will be refunded.`,
+          details: `Razorpay payment ${args.razorpayPaymentId ?? "(unknown)"}. No escrow was created.`,
+        });
+      } catch (error) {
+        console.error("[Webhook] could not alert on unapplied capture:", error);
+      }
       return null;
     }
 
@@ -106,14 +199,22 @@ export const markAsFunded = internalMutation({
       status: "funded",
       razorpayPaymentId: args.razorpayPaymentId,
       razorpayTransferId: args.razorpayTransferId,
+      statusUpdatedAt: Date.now(),
+      settlementIntent: undefined,
     });
 
-    // Update order status
+    // Update order status. The delivery deadline starts when the money is
+    // actually captured — until now no order ever had a deadline, so late
+    // delivery, on-time bonuses and late cancellation could never trigger.
     await ctx.db.patch(payment.orderId, {
       status: "active",
+      ...(order.deadline
+        ? {}
+        : {
+            deadline:
+              Date.now() + Math.max(1, order.deliveryTime) * 24 * 60 * 60 * 1000,
+          }),
     });
-
-    const order = await ctx.db.get(payment.orderId);
 
     // Tell the freelancer they can start working.
     if (order) {
@@ -222,6 +323,16 @@ export const createPaymentRecord = internalMutation({
     amount: v.number(),
   },
   handler: async (ctx, args) => {
+    // Defence in depth: the action already refuses, but a second payment row
+    // for an order that is funded/settling would create an unrefunded charge.
+    const existing = await ctx.db
+      .query("payments")
+      .withIndex("by_orderId", (q) => q.eq("orderId", args.orderId))
+      .collect();
+    if (existing.some((row) => row.status !== "pending" && row.status !== "failed")) {
+      throw new Error("This order already has a payment that is being processed.");
+    }
+
     await ctx.db.insert("payments", {
       orderId: args.orderId,
       status: "pending",
@@ -402,13 +513,55 @@ export const getPayment = internalQuery({
   },
 });
 
-export const getPaymentByOrderId = internalQuery({
+export const listPaymentsForOrder = internalQuery({
   args: { orderId: v.id("orders") },
   handler: async (ctx, args) => {
     return await ctx.db
       .query("payments")
       .withIndex("by_orderId", (q) => q.eq("orderId", args.orderId))
-      .first();
+      .collect();
+  },
+});
+
+/**
+ * The settlement path must always see the payment that actually holds the
+ * money. A client can retry checkout several times, leaving one `pending` row
+ * per attempt; returning an arbitrary row (the old `.first()`) could make a
+ * release or refund fail on an abandoned checkout while a funded row exists.
+ */
+export const getPaymentByOrderId = internalQuery({
+  args: { orderId: v.id("orders") },
+  handler: async (ctx, args) => {
+    const payments = await ctx.db
+      .query("payments")
+      .withIndex("by_orderId", (q) => q.eq("orderId", args.orderId))
+      .collect();
+
+    if (payments.length === 0) return null;
+
+    const rank = (status: string): number => {
+      switch (status) {
+        case "funded":
+          return 0;
+        case "releasing":
+        case "refunding":
+          return 1;
+        case "released":
+        case "partially_settled":
+          return 2;
+        case "refunded":
+        case "partially_refunded":
+          return 3;
+        case "failed":
+          return 5;
+        default:
+          return 4; // pending
+      }
+    };
+
+    return [...payments].sort(
+      (a, b) => rank(a.status) - rank(b.status) || b._creationTime - a._creationTime
+    )[0];
   },
 });
 
@@ -441,13 +594,31 @@ export const claimEscrowRelease = internalMutation({
       return { claimed: false, reason: `not_funded:${payment.status}` };
     }
 
-    await ctx.db.patch(args.paymentId, { status: "releasing" });
+    await ctx.db.patch(args.paymentId, {
+      status: "releasing",
+      statusUpdatedAt: Date.now(),
+      settlementIntent: "release",
+      pendingRefundedAmount: undefined,
+      pendingReleasedAmount: undefined,
+    });
     return { claimed: true };
   },
 });
 
 export const claimEscrowRefund = internalMutation({
-  args: { paymentId: v.id("payments") },
+  args: {
+    paymentId: v.id("payments"),
+    // What the caller is about to do, stored so a stuck row can be reconciled.
+    intent: v.optional(
+      v.union(
+        v.literal("refund"),
+        v.literal("partial"),
+        v.literal("unapplied_capture")
+      )
+    ),
+    refundedAmount: v.optional(v.number()),
+    releasedAmount: v.optional(v.number()),
+  },
   returns: v.object({ claimed: v.boolean(), reason: v.optional(v.string()) }),
   handler: async (ctx, args) => {
     const payment = await ctx.db.get(args.paymentId);
@@ -462,7 +633,13 @@ export const claimEscrowRefund = internalMutation({
       return { claimed: false, reason: `not_funded:${payment.status}` };
     }
 
-    await ctx.db.patch(args.paymentId, { status: "refunding" });
+    await ctx.db.patch(args.paymentId, {
+      status: "refunding",
+      statusUpdatedAt: Date.now(),
+      settlementIntent: args.intent ?? "refund",
+      pendingRefundedAmount: args.refundedAmount,
+      pendingReleasedAmount: args.releasedAmount,
+    });
     return { claimed: true };
   },
 });
@@ -481,7 +658,13 @@ export const revertEscrowClaim = internalMutation({
   handler: async (ctx, args) => {
     const payment = await ctx.db.get(args.paymentId);
     if (payment && payment.status === args.from) {
-      await ctx.db.patch(args.paymentId, { status: "funded" });
+      await ctx.db.patch(args.paymentId, {
+        status: "funded",
+        statusUpdatedAt: Date.now(),
+        settlementIntent: undefined,
+        pendingRefundedAmount: undefined,
+        pendingReleasedAmount: undefined,
+      });
     }
     return null;
   },
@@ -506,6 +689,10 @@ export const markAsReleased = internalMutation({
     await ctx.db.patch(args.paymentId, {
       status: "released",
       razorpayTransferId: args.razorpayTransferId ?? payment.razorpayTransferId,
+      statusUpdatedAt: Date.now(),
+      settlementIntent: undefined,
+      pendingRefundedAmount: undefined,
+      pendingReleasedAmount: undefined,
     });
 
     // Payment-state notification lives here, not in each caller, so every path
@@ -562,6 +749,10 @@ export const markAsRefunded = internalMutation({
     await ctx.db.patch(args.paymentId, {
       status: "refunded",
       razorpayRefundId: args.razorpayRefundId,
+      statusUpdatedAt: Date.now(),
+      settlementIntent: undefined,
+      pendingRefundedAmount: undefined,
+      pendingReleasedAmount: undefined,
     });
 
     // The refund recipient (the client) is the only person told about the
@@ -584,6 +775,297 @@ export const markAsRefunded = internalMutation({
   },
 });
 
+/**
+ * Records a dispute settled across both sides: `refundedAmount` rupees went
+ * back to the client and `releasedAmount` rupees were transferred to the
+ * freelancer. The action that performs both Razorpay calls claims the payment
+ * through `claimEscrowRefund` first (funded -> refunding), so this mutation
+ * only ever accepts the in-flight state or the finished one.
+ */
+export const markAsPartiallySettled = internalMutation({
+  args: {
+    paymentId: v.id("payments"),
+    refundedAmount: v.number(),
+    releasedAmount: v.number(),
+    razorpayRefundId: v.optional(v.string()),
+    razorpayTransferId: v.optional(v.string()),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const payment = await ctx.db.get(args.paymentId);
+    if (!payment) throw new Error("Payment not found");
+    // Idempotent: a duplicate settle must not add a second notification pair.
+    if (payment.status === "partially_settled") return null;
+    if (payment.status !== "refunding") {
+      throw new Error(
+        `Cannot mark payment as partially settled from status "${payment.status}".`
+      );
+    }
+
+    await ctx.db.patch(args.paymentId, {
+      status: "partially_settled",
+      refundedAmount: args.refundedAmount,
+      releasedAmount: args.releasedAmount,
+      razorpayRefundId: args.razorpayRefundId,
+      razorpayTransferId: args.razorpayTransferId,
+      statusUpdatedAt: Date.now(),
+      settlementIntent: undefined,
+      pendingRefundedAmount: undefined,
+      pendingReleasedAmount: undefined,
+    });
+
+    const order = await ctx.db.get(payment.orderId);
+    if (order) {
+      await ctx.db.insert("notifications", {
+        userId: order.clientId,
+        type: "refund_processed",
+        message: `₹${args.refundedAmount.toLocaleString(
+          "en-IN"
+        )} for "${order.title}" has been refunded to your original payment method as part of the dispute settlement.`,
+        isRead: false,
+        link: "/dashboard?tab=orders",
+      });
+      await ctx.db.insert("notifications", {
+        userId: order.freelancerId,
+        type: "funds_released",
+        message: `₹${args.releasedAmount.toLocaleString(
+          "en-IN"
+        )} for "${order.title}" has been released to your payout account as part of the dispute settlement.`,
+        isRead: false,
+        link: "/dashboard?tab=earnings",
+      });
+    }
+
+    return null;
+  },
+});
+
+export const getPaymentByRazorpayPaymentId = internalQuery({
+  args: { razorpayPaymentId: v.string() },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("payments")
+      .withIndex("by_razorpayPaymentId", (q) =>
+        q.eq("razorpayPaymentId", args.razorpayPaymentId)
+      )
+      .first();
+  },
+});
+
+/**
+ * `payment.failed`: the attempt produced no money. Recording the failure lets
+ * the client see it and start a fresh checkout, which `createRazorpayOrder`
+ * permits again because `failed` rows do not block a retry.
+ */
+export const markAsFailed = internalMutation({
+  args: {
+    razorpayOrderId: v.string(),
+    razorpayPaymentId: v.optional(v.string()),
+    reason: v.optional(v.string()),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const payment = await ctx.db
+      .query("payments")
+      .withIndex("by_razorpayOrderId", (q) =>
+        q.eq("razorpayOrderId", args.razorpayOrderId)
+      )
+      .unique();
+
+    // Only a still-unpaid attempt may be marked failed. A late failure event
+    // must never overwrite a capture or a settlement.
+    if (!payment || payment.status !== "pending") return null;
+
+    await ctx.db.patch(payment._id, {
+      status: "failed",
+      razorpayPaymentId: args.razorpayPaymentId ?? payment.razorpayPaymentId,
+      statusUpdatedAt: Date.now(),
+      settlementIntent: undefined,
+    });
+
+    const order = await ctx.db.get(payment.orderId);
+    if (order) {
+      await ctx.db.insert("notifications", {
+        userId: order.clientId,
+        type: "payment_failed",
+        message: `Your payment attempt for "${order.title}" failed. Nothing was charged — you can try again.`,
+        isRead: false,
+        link: "/dashboard?tab=orders",
+      });
+    }
+    return null;
+  },
+});
+
+/**
+ * Applies a refund that was created outside this app (Razorpay dashboard,
+ * support tooling) to the local ledger. Full refunds close the order; partial
+ * refunds mark that no escrow remains without pretending the rest was paid out.
+ * Returns an outcome string so the webhook can log/alert on conflicts.
+ */
+export const applyProviderRefund = internalMutation({
+  args: {
+    razorpayPaymentId: v.string(),
+    refundId: v.optional(v.string()),
+    refundedAmount: v.number(),
+  },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const payment = await ctx.db
+      .query("payments")
+      .withIndex("by_razorpayPaymentId", (q) =>
+        q.eq("razorpayPaymentId", args.razorpayPaymentId)
+      )
+      .first();
+
+    if (!payment) return "not_found";
+    if (payment.status === "refunded" || payment.status === "partially_refunded") {
+      return "already";
+    }
+
+    // A partial split settlement owns its refund leg; let the in-flight action
+    // record both amounts instead of overwriting the state here.
+    if (payment.status === "refunding" && payment.settlementIntent === "partial") {
+      return "in_flight";
+    }
+    if (payment.status === "releasing") return "conflict";
+
+    const refundedAmount = Math.round(args.refundedAmount);
+    if (!Number.isFinite(refundedAmount) || refundedAmount <= 0) return "ignored";
+
+    const order = await ctx.db.get(payment.orderId);
+
+    if (refundedAmount >= payment.amount) {
+      // Money already left to the freelancer: a provider refund here has to be
+      // reconciled by a human, not by rewriting the ledger.
+      if (payment.status === "released" || payment.status === "partially_settled") {
+        return "conflict";
+      }
+
+      await ctx.db.patch(payment._id, {
+        status: "refunded",
+        razorpayRefundId: args.refundId ?? payment.razorpayRefundId,
+        refundedAmount,
+        statusUpdatedAt: Date.now(),
+        settlementIntent: undefined,
+        pendingRefundedAmount: undefined,
+        pendingReleasedAmount: undefined,
+      });
+
+      if (order) {
+        if (order.status !== "completed" && order.status !== "cancelled") {
+          await ctx.db.patch(order._id, { status: "cancelled" });
+          if (order.projectId) {
+            await ctx.db.patch(order.projectId, { status: "cancelled" });
+          }
+        }
+        await ctx.db.insert("notifications", {
+          userId: order.clientId,
+          type: "refund_processed",
+          message: `₹${payment.amount.toLocaleString(
+            "en-IN"
+          )} for "${order.title}" has been refunded to your original payment method.`,
+          isRead: false,
+          link: "/dashboard?tab=orders",
+        });
+      }
+      return "full";
+    }
+
+    await ctx.db.patch(payment._id, {
+      status: "partially_refunded",
+      refundedAmount,
+      razorpayRefundId: args.refundId ?? payment.razorpayRefundId,
+      statusUpdatedAt: Date.now(),
+      settlementIntent: undefined,
+      pendingRefundedAmount: undefined,
+      pendingReleasedAmount: undefined,
+    });
+
+    if (order) {
+      await ctx.db.insert("notifications", {
+        userId: order.clientId,
+        type: "refund_processed",
+        message: `₹${refundedAmount.toLocaleString(
+          "en-IN"
+        )} for "${order.title}" has been refunded to your original payment method.`,
+        isRead: false,
+        link: "/dashboard?tab=orders",
+      });
+    }
+    return "partial";
+  },
+});
+
+/**
+ * Admin tooling: payments that have been claimed for a release/refund but never
+ * reached a terminal state. Provider calls are retried only after a human looks
+ * at them, because an ambiguous transfer/refund must never be repeated blindly.
+ */
+export const getStuckPayments = query({
+  args: { olderThanMinutes: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+
+    const thresholdMs =
+      Math.max(1, args.olderThanMinutes ?? 10) * 60 * 1000;
+    const cutoff = Date.now() - thresholdMs;
+
+    const [releasing, refunding] = await Promise.all([
+      ctx.db
+        .query("payments")
+        .withIndex("by_status", (q) => q.eq("status", "releasing"))
+        .take(100),
+      ctx.db
+        .query("payments")
+        .withIndex("by_status", (q) => q.eq("status", "refunding"))
+        .take(100),
+    ]);
+
+    const stuck = [...releasing, ...refunding].filter(
+      (payment) =>
+        (payment.statusUpdatedAt ?? payment._creationTime) <= cutoff
+    );
+
+    return await Promise.all(
+      stuck.map(async (payment) => {
+        const order = await ctx.db.get(payment.orderId);
+        const client = order ? await ctx.db.get(order.clientId) : null;
+        const freelancer = order ? await ctx.db.get(order.freelancerId) : null;
+        const since = payment.statusUpdatedAt ?? payment._creationTime;
+        return {
+          ...payment,
+          orderTitle: order?.title ?? "(deleted order)",
+          orderStatus: order?.status ?? null,
+          clientEmail: client?.email ?? null,
+          freelancerEmail: freelancer?.email ?? null,
+          stuckForMs: Date.now() - since,
+        };
+      })
+    );
+  },
+});
+
+/** Audit trail for an admin reconciliation, written by the action. */
+export const logSettlementReconcile = internalMutation({
+  args: {
+    adminId: v.id("users"),
+    paymentId: v.id("payments"),
+    outcome: v.string(),
+    details: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await ctx.db.insert("activityLogs", {
+      action: "Stuck Payment Reconciled",
+      details: `${args.outcome} — ${args.details}`,
+      userId: args.adminId,
+      timestamp: Date.now(),
+      relatedId: args.paymentId,
+    });
+    return null;
+  },
+});
 
 // devSetFreelancerPayoutReady was removed — it had NO auth check and could be
 // called by any logged-in user to bypass Razorpay payout onboarding for any profile.

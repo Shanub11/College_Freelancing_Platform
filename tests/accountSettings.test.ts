@@ -2,7 +2,8 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { Scrypt } from "lucia";
 import schema from "../convex/schema";
-import { api } from "../convex/_generated/api";
+import { api, internal } from "../convex/_generated/api";
+import { hashOtp } from "../convex/lib/otp";
 
 /**
  * Account settings against real rows: change email (password required, both
@@ -183,10 +184,29 @@ describe("account settings", () => {
           .first()
       );
       expect(otpRow).not.toBeNull();
+      // The row holds a digest, never the emailed code.
+      expect(otpRow!.otp).toMatch(/^[0-9a-f]{64}$/);
+
+      // Re-issue a code we know so the confirmation half can be exercised.
+      const code = "418205";
+      await t.mutation(internal.accounts.saveEmailChangeOtp, {
+        email: newEmail,
+        otp: code,
+        expiresAt: Date.now() + 15 * 60 * 1000,
+        userId,
+      });
+      const stored = await t.run((ctx) =>
+        ctx.db
+          .query("emailVerifications")
+          .withIndex("by_email", (q) => q.eq("email", newEmail))
+          .first()
+      );
+      expect(stored!.otp).toBe(await hashOtp(code));
+      expect(stored!.otp).not.toContain(code);
 
       await asUser.mutation(api.accounts.confirmEmailChange, {
         newEmail,
-        otp: otpRow!.otp,
+        otp: code,
       });
 
       const user = await t.run((ctx) => ctx.db.get(userId));
@@ -235,6 +255,69 @@ describe("account settings", () => {
       expect(otps).toHaveLength(0);
     });
 
+    it("expires a confirmation code and consumes it once", async () => {
+      const t = convexTest(schema, modules);
+      const oldEmail = "otp-old@college.edu";
+      const newEmail = "otp-new@college.edu";
+      const userId = await seedUserWithPassword(t, oldEmail);
+      const asUser = t.withIdentity({ subject: `${userId}|test-session` });
+
+      const otpRow = async () =>
+        await t.run((ctx) =>
+          ctx.db
+            .query("emailVerifications")
+            .withIndex("by_email", (q) => q.eq("email", newEmail))
+            .first()
+        );
+
+      const expiredCode = "551042";
+      await t.mutation(internal.accounts.saveEmailChangeOtp, {
+        email: newEmail,
+        otp: expiredCode,
+        expiresAt: Date.now() + 15 * 60 * 1000,
+        userId,
+      });
+      const first = await otpRow();
+      expect(first!.otp).toBe(await hashOtp(expiredCode));
+      expect(first!.otp).not.toContain(expiredCode);
+      await t.run((ctx) => ctx.db.patch(first!._id, { expiresAt: Date.now() - 1 }));
+
+      await expect(
+        asUser.mutation(api.accounts.confirmEmailChange, { newEmail, otp: expiredCode })
+      ).rejects.toThrow(/expired/i);
+      // Nothing about the account moved; the code cannot be redeemed.
+      expect((await t.run((ctx) => ctx.db.get(userId)))!.email).toBe(oldEmail);
+
+      const liveCode = "774913";
+      await t.mutation(internal.accounts.saveEmailChangeOtp, {
+        email: newEmail,
+        otp: liveCode,
+        expiresAt: Date.now() + 15 * 60 * 1000,
+        userId,
+      });
+      // The superseded code can no longer be used…
+      await expect(
+        asUser.mutation(api.accounts.confirmEmailChange, { newEmail, otp: expiredCode })
+      ).rejects.toThrow(/invalid/i);
+      // …nor can a wrong one.
+      await expect(
+        asUser.mutation(api.accounts.confirmEmailChange, { newEmail, otp: "000000" })
+      ).rejects.toThrow(/invalid/i);
+      expect((await t.run((ctx) => ctx.db.get(userId)))!.email).toBe(oldEmail);
+
+      await asUser.mutation(api.accounts.confirmEmailChange, {
+        newEmail,
+        otp: liveCode,
+      });
+      expect((await t.run((ctx) => ctx.db.get(userId)))!.email).toBe(newEmail);
+
+      // Single use: the code row is gone, so a replay cannot move the email back.
+      await expect(
+        asUser.mutation(api.accounts.confirmEmailChange, { newEmail, otp: liveCode })
+      ).rejects.toThrow(/no confirmation code/i);
+      await drainScheduled(t);
+    });
+
     it("requires the typed current email for a Google-only account", async () => {
       const t = convexTest(schema, modules);
       const oldEmail = "googleold@college.edu";
@@ -274,10 +357,19 @@ describe("account settings", () => {
       const [otpRow] = await otpRows();
       expect(otpRow).toBeTruthy();
       expect(otpRow.email).toBe(newEmail);
+      expect(otpRow.otp).toMatch(/^[0-9a-f]{64}$/);
+
+      const code = "309671";
+      await t.mutation(internal.accounts.saveEmailChangeOtp, {
+        email: newEmail,
+        otp: code,
+        expiresAt: Date.now() + 15 * 60 * 1000,
+        userId,
+      });
 
       await asUser.mutation(api.accounts.confirmEmailChange, {
         newEmail,
-        otp: otpRow.otp,
+        otp: code,
       });
 
       expect((await t.run((ctx) => ctx.db.get(userId)))!.email).toBe(newEmail);
@@ -395,6 +487,49 @@ describe("account settings", () => {
         ctx.db.query("activityLogs").withIndex("by_user", (q) => q.eq("userId", userId)).collect()
       );
       expect(audit.some((row) => row.action === "Account Deleted")).toBe(true);
+    });
+
+    it("refuses to delete while an order is in progress, then succeeds once it is closed", async () => {
+      const t = convexTest(schema, modules);
+      const email = "delete-active@college.edu";
+      const userId = await seedUserWithPassword(t, email);
+      await seedProfile(t, userId);
+      const asUser = t.withIdentity({ subject: `${userId}|test-session` });
+
+      const orderId = await t.run((ctx) =>
+        ctx.db.insert("orders", {
+          clientId: userId,
+          freelancerId: userId,
+          title: "Work in flight",
+          description: "Still running",
+          price: 1000,
+          deliveryTime: 2,
+          status: "active",
+        })
+      );
+
+      await expect(
+        asUser.action(api.accounts.deleteAccount, {
+          confirmation: "DELETE",
+          password: PASSWORD,
+        })
+      ).rejects.toThrow(/in progress/i);
+
+      // A refused deletion changes nothing.
+      expect((await t.run((ctx) => ctx.db.get(userId)))!.email).toBe(email);
+      expect(await count(t, "authAccounts", userId)).toHaveLength(1);
+
+      await t.run((ctx) => ctx.db.patch(orderId, { status: "completed" }));
+
+      await asUser.action(api.accounts.deleteAccount, {
+        confirmation: "DELETE",
+        password: PASSWORD,
+      });
+
+      expect((await t.run((ctx) => ctx.db.get(userId)))!.email).toMatch(/^deleted\+/);
+      expect(await count(t, "authAccounts", userId)).toHaveLength(0);
+      // The closed order survives as financial history.
+      expect(await t.run((ctx) => ctx.db.get(orderId))).not.toBeNull();
     });
 
     it("requires the account email for a Google-only account", async () => {

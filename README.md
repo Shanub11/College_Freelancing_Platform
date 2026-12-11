@@ -47,6 +47,32 @@ See [`.env.example`](./.env.example). Two scopes:
 
 `MESSAGE_ENCRYPTION_KEY` must be a 64-character hex string. Chat sends fail loudly without it.
 
+## Encrypting existing chat history
+
+Chat messages and the conversation-list preview are stored AES-256-GCM encrypted by
+`convex/lib/messageCipher.ts` (`enc:<iv>:<auth tag>:<ciphertext>`). Message rows written before
+the send path encrypted them are still plaintext, so run the internal backfill once on each
+deployment that has chat history. It is idempotent: rows that are already ciphertext are
+skipped byte-for-byte, each row is encrypted and flagged in a single patch, and a failed batch
+(for example a missing `MESSAGE_ENCRYPTION_KEY`) rolls back instead of leaving a row half
+written. Re-running it is safe at any time.
+
+```bash
+# 1. Message text. Repeat, passing the previous call's continueCursor,
+#    until it returns "isDone": true.
+npx convex run chatBackfill:encryptExistingMessages --prod
+npx convex run chatBackfill:encryptExistingMessages '{"cursor":"<continueCursor>"}' --prod
+
+# 2. Conversation-list previews (same repeat-until-done behaviour).
+npx convex run chatBackfill:encryptConversationPreviews --prod
+```
+
+Drop `--prod` to run against the dev deployment. Each call reads at most `limit` documents
+(default 100, maximum 500), so a large table is converted over several runs. Both functions
+are `internalMutation`s — reachable from the Convex CLI and dashboard only, never from the app
+or a public route. Keep `MESSAGE_ENCRYPTION_KEY` stable: rotating it without re-encrypting
+existing rows makes those messages undecryptable.
+
 ## Transactional email (Brevo)
 
 All mail — signup/verification OTP, password reset, email change, order and payment
@@ -124,15 +150,9 @@ which triggers the OTP path) and check Brevo → **Transactional → Logs** for 
 5. **Frontend** — deploy to Vercel with `VITE_CONVEX_URL`, `VITE_RAZORPAY_KEY_ID`,
    `VITE_SENTRY_DSN`, `VITE_POSTHOG_KEY`. `vercel.json` already provides the SPA rewrite,
    CSP and security headers.
-6. **Migrations** — sign in as an admin and run these once from the Convex dashboard
-   (`migrations.*`):
-   - `fixBudgets` — normalises legacy `{min,max}` project budgets to a number.
-   - `normalizeOrderStatus` — converts legacy `in_progress` orders to `active`.
-   - `backfillConversationUnreadCounts`
-   - `encryptExistingMessages` — repeat until it reports 0 remaining.
-
-   Only after `fixBudgets` returns 0 remaining can `projectRequests.budget` be tightened from
-   the current `number | {min,max}` union to a plain number in `convex/schema.ts`.
+6. **Legacy data** — `projectRequests.budget` still accepts the legacy `{min,max}` object so
+   rows written before the single-number form keep rendering. New writes are numbers; the
+   field can be tightened to a plain number once no legacy rows remain.
 
 ## Feature map
 
@@ -145,7 +165,7 @@ which triggers the OTP path) and check Brevo → **Transactional → Logs** for 
 | Payments & escrow | `convex/payments.ts`, `convex/paymentActions.ts`, `convex/razorpay.ts` |
 | Disputes | `convex/disputes.ts`, `src/components/OrderActionButtons.tsx` |
 | Admin | `src/components/AdminDashboard.tsx`, `src/pages/admin/*`, `convex/adminOps.ts` |
-| Chat (AES-GCM encrypted) | `convex/chat.ts`, `convex/lib/encryption.ts`, `src/components/Chat.tsx` |
+| Chat (AES-GCM encrypted) | `convex/chat.ts`, `convex/lib/messageCipher.ts` (send/read), `convex/lib/encryption.ts` (data export), `src/components/Chat.tsx` |
 | Progression (XP/badges) | `convex/progression.ts` |
 | Legal | `/terms`, `/privacy`, `/refunds` |
 
@@ -158,9 +178,9 @@ ledger must agree.
 ## Testing
 
 `npm run test` runs the Vitest suites in `tests/`: fee math, password policy, rate-limit
-windows, chat-message encryption, Razorpay webhook idempotency (via `convex-test`, no
-deployment needed) and a guard that every notification `link` resolves to a real route or
-dashboard tab.
+windows, chat-message encryption at rest (the stored row is ciphertext, readers get
+plaintext), Razorpay webhook idempotency (via `convex-test`, no deployment needed) and a
+guard that every notification `link` resolves to a real route or dashboard tab.
 CI (`.github/workflows/ci.yml`) runs typecheck, tests and a frontend build on every push and
 pull request — it never deploys functions.
 

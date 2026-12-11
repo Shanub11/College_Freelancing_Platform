@@ -157,20 +157,4 @@ export const updateContactStatus = mutation({
   },
 });
 
-// ─── Authenticated User Query ───────────────────────────────────────────────
 
-export const getMyContactMessages = query({
-  args: {},
-  handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new ConvexError("Unauthorized");
-
-    const messages = await ctx.db
-      .query("contactMessages")
-      .withIndex("by_userId", (q) => q.eq("userId", userId))
-      .order("desc")
-      .take(50);
-
-    return messages;
-  },
-});

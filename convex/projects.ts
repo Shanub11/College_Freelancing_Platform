@@ -9,6 +9,10 @@ import { computeFreelancerPayout, computePlatformFee } from "./lib/fees";
 import { isEmailVerified } from "./lib/emailVerification";
 import { enforceModerationOnFields } from "./moderation";
 import { paginationOptsValidator } from "convex/server";
+import {
+  PENDING_PAYMENT_TIMEOUT_HOURS,
+  PENDING_PAYMENT_TIMEOUT_MS,
+} from "./lib/orderTimeouts";
 
 type ProfilePortfolioItem = NonNullable<Doc<"profiles">["portfolioItems"]>[number];
 
@@ -294,11 +298,26 @@ export const getMyClientOrders = query({
           .first();
         if (review) hasReviewed = true;
 
+        // The disputing party needs to see the ticket's own state, not just
+        // the order status the dispute flipped.
+        const dispute = await ctx.db
+          .query("disputes")
+          .withIndex("by_orderId", (q) => q.eq("orderId", order._id))
+          .order("desc")
+          .first();
+
         return {
           ...order,
           freelancer: freelancerProfile,
           orderId: order._id,
           hasReviewed,
+          dispute: dispute
+            ? {
+                status: dispute.status,
+                amount: dispute.amount ?? null,
+                resolvedAt: dispute.resolvedAt ?? null,
+              }
+            : null,
         };
       })
     );
@@ -339,11 +358,26 @@ export const getMyFreelancerOrders = query({
           .first();
         if (review) hasReviewed = true;
 
+        // The disputing party needs to see the ticket's own state, not just
+        // the order status the dispute flipped.
+        const dispute = await ctx.db
+          .query("disputes")
+          .withIndex("by_orderId", (q) => q.eq("orderId", order._id))
+          .order("desc")
+          .first();
+
         return {
           ...order,
           client: clientProfile,
           orderId: order._id,
           hasReviewed,
+          dispute: dispute
+            ? {
+                status: dispute.status,
+                amount: dispute.amount ?? null,
+                resolvedAt: dispute.resolvedAt ?? null,
+              }
+            : null,
         };
       })
     );
@@ -574,49 +608,6 @@ export const getClientPublicProfile = query({
   },
 });
 
-export const markOrderPaid = internalMutation({
-  args: { orderId: v.id("orders") },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const order = await ctx.db.get(args.orderId);
-    if (!order) throw new Error("Order not found");
-    
-    const deadline = Date.now() + (order.deliveryTime * 24 * 60 * 60 * 1000);
-
-    await ctx.db.patch(args.orderId, { status: "active", deadline, revisionCount: 0 });
-
-    if (order.projectId) {
-      await ctx.db.patch(order.projectId, { 
-        status: "in_progress",
-        selectedFreelancer: order.freelancerId,
-      });
-
-      const winningProposal = await ctx.db
-        .query("proposals")
-        .withIndex("by_project_and_freelancer", (q) => 
-          q.eq("projectId", order.projectId!).eq("freelancerId", order.freelancerId)
-        )
-        .first();
-      
-      if (winningProposal) {
-        await ctx.db.patch(winningProposal._id, { status: "accepted" });
-      }
-
-      const otherProposals = await ctx.db
-        .query("proposals")
-        .withIndex("by_projectId", (q) => q.eq("projectId", order.projectId!))
-        .filter((q) => q.neq(q.field("freelancerId"), order.freelancerId))
-        .collect();
-
-      for (const proposal of otherProposals) {
-        await ctx.db.patch(proposal._id, { status: "rejected" });
-      }
-    }
-
-    return null;
-  },
-});
-
 export const completeOrderAndReleaseFunds = mutation({
   args: { orderId: v.id("orders") },
   returns: v.null(),
@@ -635,6 +626,14 @@ export const completeOrderAndReleaseFunds = mutation({
     // Settling money is never blocked for suspended accounts; releasing twice
     // is a no-op rather than a second payout.
     if (order.status === "completed") return null;
+
+    // Approval releases escrow, so it is only valid once work was actually
+    // delivered. Without this, a client could complete an order that was still
+    // active (or never paid) and the refund/release action would fail after the
+    // order was already marked completed.
+    if (order.status !== "submitted" && order.status !== "delivered") {
+      throw new Error("Only a delivered order can be approved and released.");
+    }
 
     const freelancerProfile = await ctx.db
       .query("profiles")
@@ -800,6 +799,14 @@ export const createDirectOrder = mutation({
       timestamp: Date.now(),
       relatedId: orderId,
     });
+
+    // An abandoned checkout must not block the gig forever. The job is a no-op
+    // once the order is paid or otherwise moved on (see the mutation below).
+    await ctx.scheduler.runAfter(
+      PENDING_PAYMENT_TIMEOUT_MS,
+      internal.projects.expirePendingPaymentOrder,
+      { orderId }
+    );
 
     return orderId;
   },
@@ -1002,6 +1009,13 @@ export const cancelLateOrder = mutation({
 
     await assertNotSuspended(ctx, userId as Id<"users">);
 
+    // Late cancellation returns the client's money, so it may only interrupt
+    // work that is still in progress. A delivered, disputed or finalised order
+    // has to go through approval or support instead of a unilateral refund.
+    if (order.status !== "active" && order.status !== "revision_requested") {
+      throw new Error("Only an in-progress order can be cancelled for lateness.");
+    }
+
     const gracePeriodEnd = (order.deadline || 0) + (24 * 60 * 60 * 1000);
     if (Date.now() < gracePeriodEnd) {
       throw new Error("Grace period (24h) has not ended yet. Cannot cancel.");
@@ -1049,6 +1063,83 @@ export const cancelLateOrder = mutation({
 
     return null;
   }
+});
+
+/**
+ * Cancels an order whose checkout was never completed.
+ *
+ * Scheduled when the order is created. It is deliberately idempotent and
+ * deferential: it only touches an order that is still `pending_payment` and has
+ * no money attached, so a late/slow payment, a deleted order, or any order that
+ * has moved on to active/completed/disputed/cancelled is left exactly as is.
+ */
+export const expirePendingPaymentOrder = internalMutation({
+  args: { orderId: v.id("orders") },
+  returns: v.union(v.literal("expired"), v.literal("skipped")),
+  handler: async (ctx, args) => {
+    const order = await ctx.db.get(args.orderId);
+    if (!order || order.deletedAt || order.status !== "pending_payment") {
+      return "skipped" as const;
+    }
+
+    // Belt and braces for a payment that landed as the job fired: a captured
+    // payment id or any funded/releasing/released row means the client paid and
+    // the order must never be cancelled out from under the escrow.
+    const payments = await ctx.db
+      .query("payments")
+      .withIndex("by_orderId", (q) => q.eq("orderId", order._id))
+      .collect();
+    if (
+      payments.some(
+        (payment) =>
+          (payment.status !== "pending" && payment.status !== "failed") ||
+          (payment.status !== "failed" && Boolean(payment.razorpayPaymentId))
+      )
+    ) {
+      return "skipped" as const;
+    }
+
+    await ctx.db.patch(order._id, { status: "cancelled" });
+
+    // Free the held proposal: the client can accept it (or another one) again
+    // instead of the project being permanently blocked by the cancelled order.
+    if (order.projectId) {
+      const proposal = await ctx.db
+        .query("proposals")
+        .withIndex("by_project_and_freelancer", (q) =>
+          q.eq("projectId", order.projectId!).eq("freelancerId", order.freelancerId)
+        )
+        .first();
+      if (proposal?.status === "payment_pending") {
+        await ctx.db.patch(proposal._id, { status: "pending" });
+      }
+    }
+
+    await ctx.db.insert("notifications", {
+      userId: order.clientId,
+      type: "order_expired",
+      message: `Payment for "${order.title}" was not completed within ${PENDING_PAYMENT_TIMEOUT_HOURS} hours, so the order was cancelled. Accept a proposal again when you are ready to pay.`,
+      isRead: false,
+      link: "/dashboard?tab=orders",
+    });
+    await ctx.db.insert("notifications", {
+      userId: order.freelancerId,
+      type: "order_expired",
+      message: `Order "${order.title}" was cancelled because the client did not complete payment within ${PENDING_PAYMENT_TIMEOUT_HOURS} hours. Nothing was charged and you can be hired again.`,
+      isRead: false,
+      link: "/dashboard?tab=orders",
+    });
+
+    await ctx.db.insert("activityLogs", {
+      action: "Order Expired",
+      details: `Unpaid order ${order._id} cancelled after ${PENDING_PAYMENT_TIMEOUT_HOURS} hours.`,
+      userId: order.clientId,
+      timestamp: Date.now(),
+      relatedId: order._id,
+    });
+
+    return "expired" as const;
+  },
 });
 
 export const autoCompleteOrder = internalMutation({

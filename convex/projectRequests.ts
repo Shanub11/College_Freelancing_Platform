@@ -52,8 +52,7 @@ const projectRequestShape = {
   title: v.string(),
   description: v.string(),
   category: v.string(),
-  // TODO: Change back to v.optional(v.number()) after migrations:fixBudgets
-  // returns 0 legacy rows in every deployment.
+  // Legacy rows may still hold { min, max } budgets, so both shapes are read.
   budget: v.optional(
     v.union(
       v.number(),

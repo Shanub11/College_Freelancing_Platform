@@ -329,4 +329,78 @@ describe("signup email verification", () => {
     expect(await tokensFor(t, userId)).toHaveLength(3);
     expect(verificationEmails(await scheduledJobs(t))).toHaveLength(3);
   });
+
+  it("blocks accepting a proposal until the client verifies, then allows it", async () => {
+    const t = convexTest(schema, modules);
+
+    const clientEmail = "proposal-gate-client@college.edu";
+    const clientId = await seedUser(t, clientEmail);
+    await addPasswordAccount(t, clientId, clientEmail);
+    const clientProfileId = await addProfile(t, clientId, false);
+    // A signup link exists, so this account is in the verification flow.
+    await t.run((ctx) =>
+      ctx.db.insert("emailVerificationTokens", {
+        userId: clientId,
+        tokenHash: hashResetToken("proposal-gate-pending"),
+        createdAt: Date.now(),
+        expiresAt: Date.now() + 60_000,
+      })
+    );
+
+    const freelancerEmail = "proposal-gate-freelancer@college.edu";
+    const freelancerId = await seedUser(t, freelancerEmail);
+    await addPasswordAccount(t, freelancerId, freelancerEmail);
+    await t.run((ctx) =>
+      ctx.db.insert("profiles", {
+        userId: freelancerId,
+        userType: "freelancer",
+        firstName: "Free",
+        lastName: "Lancer",
+        isVerified: true,
+        totalReviews: 0,
+        isPayoutReady: true,
+        razorpayAccountId: "acc_proposal_gate",
+        payoutOnboardingStatus: "activated",
+      })
+    );
+
+    const projectId = await t.run((ctx) =>
+      ctx.db.insert("projectRequests", {
+        clientId,
+        title: "Build a landing page",
+        description: "A long enough description for the test project",
+        category: "dev",
+        deadline: Date.now() + 7 * 24 * 60 * 60 * 1000,
+        skills: [],
+        status: "open",
+        proposalCount: 1,
+      })
+    );
+    const proposalId = await t.run((ctx) =>
+      ctx.db.insert("proposals", {
+        projectId,
+        freelancerId,
+        coverLetter: "I can build this landing page for you.",
+        proposedPrice: 800,
+        deliveryTime: 4,
+        status: "pending",
+      })
+    );
+
+    const asClient = t.withIdentity({ subject: `${clientId}|gate-session` });
+
+    await expect(
+      asClient.mutation(api.proposals.acceptProposal, { proposalId })
+    ).rejects.toThrow(/verify your email/i);
+
+    // Nothing moved: the proposal is still pending and no order exists.
+    expect((await t.run((ctx) => ctx.db.get(proposalId)))!.status).toBe("pending");
+    expect(await t.run((ctx) => ctx.db.query("orders").collect())).toHaveLength(0);
+
+    await t.run((ctx) => ctx.db.patch(clientProfileId, { emailVerified: true }));
+
+    await asClient.mutation(api.proposals.acceptProposal, { proposalId });
+    expect((await t.run((ctx) => ctx.db.get(proposalId)))!.status).toBe("payment_pending");
+    await drain(t);
+  });
 });

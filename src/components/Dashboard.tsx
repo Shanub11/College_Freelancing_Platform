@@ -574,7 +574,13 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
                 {profile.userType === "freelancer" && (
                   <>
                     {activeTab === "verification" && <VerificationUpload profile={profile} />}
-                    {activeTab === "my-gigs" && <FreelancerDashboard profile={profile} activeTab="gigs" />}
+                    {activeTab === "my-gigs" && (
+                      <FreelancerDashboard
+                        profile={profile}
+                        activeTab="gigs"
+                        onOpenPayoutSetup={() => setActiveTab("settings")}
+                      />
+                    )}
                     {activeTab === "orders" && <FreelancerDashboard profile={profile} activeTab="orders" onOpenSupport={handleOpenSupport} />}
                     {activeTab === "earnings" && <FreelancerDashboard profile={profile} activeTab="earnings" />}
                     {activeTab === "progression" && <ProfileProgressionTab />}

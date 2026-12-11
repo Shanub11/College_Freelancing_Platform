@@ -108,7 +108,9 @@ notifications, XP/badges/skills, rate limits and reset tokens, verification
 documents, profile/gig/project/proposal/message attachments, and the user's own
 chat messages. Messages sent by the other party are retained (they are that
 person's data and may be needed for an open order or dispute), and the
-conversation's plaintext `lastMessage` preview is cleared. Order deliverables and
+conversation's `lastMessage` preview is cleared. Message text and the preview are
+stored AES-256-GCM encrypted; `MESSAGE_ENCRYPTION_KEY` must be identical for
+every deployment that reads a conversation. Order deliverables and
 payment records are retained as financial/contract history, keyed to the
 anonymized identity. Accounts with an in-progress order cannot be deleted.
 
@@ -129,3 +131,17 @@ npm run build
 3. After deploying, check a function responds on production:
    `npx convex run profiles:checkIsAdmin --prod` (returns `false`, not an auth/config error).
 4. Open the deployed site and confirm the network calls go to `combative-rooster-745.convex.cloud`.
+5. Encrypt any chat history that predates the encrypted send path (idempotent; safe to
+   re-run, and unnecessary on a deployment with no chat rows yet):
+
+   ```
+   npx convex run chatBackfill:encryptExistingMessages --prod
+   # repeat with '{"cursor":"<continueCursor>"}' until the output says "isDone": true
+   npx convex run chatBackfill:encryptConversationPreviews --prod
+   ```
+
+   Both are internal mutations, so the app cannot call them. Each row is encrypted and
+   flagged in one patch; a batch that fails (for example because `MESSAGE_ENCRYPTION_KEY`
+   is unset) rolls back rather than storing a half-encrypted row. Verify with
+   `npx convex run chatBackfill:encryptExistingMessages --prod` once more: it must report
+   `"encrypted": 0`.

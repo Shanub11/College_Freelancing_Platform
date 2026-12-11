@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query, MutationCtx } from "./_generated/server";
+import { mutation, MutationCtx } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
@@ -222,44 +222,4 @@ async function updateGigRating(ctx: MutationCtx, gigId: Id<"gigs">) {
   }
 }
 
-export const getOrderReviews = query({
-  args: { orderId: v.id("orders") },
-  returns: v.array(
-    v.object({
-      _id: v.id("reviews"),
-      _creationTime: v.number(),
-      orderId: v.id("orders"),
-      reviewerId: v.id("users"),
-      revieweeId: v.id("users"),
-      rating: v.number(),
-      comment: v.string(),
-      isPublic: v.boolean(),
-    })
-  ),
-  handler: async (ctx, args) => {
-    // Require authentication. Reviews reveal order participants.
-    // Public review display (e.g. freelancer profile page) should use
-    // getPublicReviewsForUser instead, which only returns isPublic: true rows.
-    const userId = await getAuthUserId(ctx) as Id<"users"> | null;
-    if (!userId) return [];
 
-    const reviews = await ctx.db
-      .query("reviews")
-      .withIndex("by_order", (q) => q.eq("orderId", args.orderId))
-      .collect();
-
-    // Only participants of this order may view its reviews.
-    // Fetch the order to check — if it doesn't exist, return empty.
-    const order = await ctx.db.get(args.orderId);
-    if (!order) return [];
-    if (order.clientId !== userId && order.freelancerId !== userId) {
-      return [];
-    }
-
-    // Safe retrieval: Hide content for other's non-public review
-    return reviews.map((r) => {
-      if (r.isPublic || r.reviewerId === userId) return r;
-      return { ...r, rating: 0, comment: "Hidden until both parties review.", isHidden: true };
-    });
-  },
-});

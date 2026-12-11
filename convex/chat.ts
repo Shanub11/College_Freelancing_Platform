@@ -5,6 +5,8 @@ import { paginationOptsValidator } from "convex/server";
 import { enforceModeration } from "./moderation";
 import { enforceRateLimit } from "./rateLimiter";
 import { assertNotSuspended } from "./lib/accountStatus";
+import { decryptMessage, encryptMessage } from "./lib/messageCipher";
+import { signedFileUrl } from "./lib/fileAccess";
 import { Id } from "./_generated/dataModel";
 
 export const getOrCreateConversation = mutation({
@@ -132,13 +134,19 @@ export const sendMessage = mutation({
 
     await enforceModeration(ctx, userId, args.text, "chat");
 
+    // Encrypt before the row exists: a send can never persist plaintext. This
+    // throws if MESSAGE_ENCRYPTION_KEY is missing, which fails the mutation
+    // instead of quietly writing an unencrypted message.
+    const encryptedText = await encryptMessage(args.text);
+
     await ctx.db.insert("messages", {
       conversationId: args.conversationId,
       senderId: userId,
-      text: args.text,
+      text: encryptedText,
       createdAt: Date.now(),
       seen: false,
       attachment: args.attachment,
+      isEncrypted: true,
     });
 
     let clientUnreadCount = conversation.clientUnreadCount || 0;
@@ -151,7 +159,9 @@ export const sendMessage = mutation({
     }
 
     await ctx.db.patch(args.conversationId, {
-      lastMessage: args.text,
+      // The preview shown in the conversation list is message text, so it is
+      // stored encrypted too and rendered by `getConversations`.
+      lastMessage: encryptedText,
       updatedAt: Date.now(),
       clientUnreadCount,
       freelancerUnreadCount,
@@ -225,8 +235,13 @@ export const getMessages = query({
     return await Promise.all(messages.map(async (msg) => {
       return {
         ...msg,
+        // Plaintext for the participants; legacy plaintext rows pass through.
+        text: await decryptMessage(msg.text),
+        // The attachment is private: only a signed, short-lived link for a
+        // conversation participant is returned, never the permanent storage
+        // URL. The caller was checked above.
         attachmentUrl: msg.attachment
-          ? await ctx.storage.getUrl(msg.attachment)
+          ? await signedFileUrl(msg.attachment)
           : null,
       };
     }));
@@ -331,7 +346,10 @@ export const getConversations = query({
             ? `${profile.firstName} ${profile.lastName}`
             : "Unknown User",
           otherUserPicture: profile?.profilePicture,
-          lastMessage: c.lastMessage,
+          lastMessage:
+            c.lastMessage === undefined
+              ? undefined
+              : await decryptMessage(c.lastMessage),
           updatedAt: c.updatedAt,
           unreadCount,
         };

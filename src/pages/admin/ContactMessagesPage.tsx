@@ -176,9 +176,11 @@ export default function ContactMessagesPage() {
                             : "From Landing Page"}
                         </span>
                       </div>
-                      {msg.projectId && (
+                      {(msg.projectId || msg.orderId) && (
                         <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-500 dark:text-ink-400">
-                          Project {msg.projectId}
+                          {msg.orderId ? `Order ${msg.orderId}` : ""}
+                          {msg.orderId && msg.projectId ? " · " : ""}
+                          {msg.projectId ? `Project ${msg.projectId}` : ""}
                         </p>
                       )}
                       {!isExpanded && (

@@ -28,6 +28,7 @@ import {
 import { Doc, Id } from "./_generated/dataModel";
 import { enforceRateLimit, throttleKeyForEmail } from "./rateLimiter";
 import { isEmailVerified } from "./lib/emailVerification";
+import { hashOtp, otpMatches } from "./lib/otp";
 
 /**
  * Account lifecycle: change password, change email, delete account.
@@ -498,7 +499,8 @@ export const saveEmailChangeOtp = internalMutation({
     }
     await ctx.db.insert("emailVerifications", {
       email: args.email,
-      otp: args.otp,
+      // Only the digest is persisted; the plaintext code lives in the email.
+      otp: await hashOtp(args.otp),
       expiresAt: args.expiresAt,
       verified: false,
     });
@@ -534,7 +536,9 @@ export const confirmEmailChange = mutation({
       await ctx.db.delete(record._id);
       throw new Error("The confirmation code has expired. Request a new one.");
     }
-    if (record.otp !== args.otp) throw new Error("Invalid confirmation code.");
+    if (!(await otpMatches(record.otp, args.otp))) {
+      throw new Error("Invalid confirmation code.");
+    }
 
     const duplicate = await ctx.db
       .query("users")
@@ -788,8 +792,8 @@ export const performAccountDeletion = internalMutation({
     // The deleted account's own messages and their attachments are erased.
     // The other party's messages are kept: they are that person's data and may
     // still be needed for an open order or dispute. The conversation's
-    // `lastMessage` column holds message text in plaintext, so it is cleared
-    // whenever the account was a participant.
+    // `lastMessage` column holds message text (encrypted by `chat.sendMessage`),
+    // so it is cleared whenever the account was a participant.
     const asClientConversations = await ctx.db
       .query("conversations")
       .withIndex("by_client", (q) => q.eq("clientId", userId))

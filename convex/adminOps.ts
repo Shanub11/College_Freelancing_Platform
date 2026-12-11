@@ -139,7 +139,12 @@ export const getAdminOrders = query({
           .query("payments")
           .withIndex("by_orderId", (q) => q.eq("orderId", order._id))
           .collect();
-        const payment = payments[payments.length - 1];
+        // Prefer the row that actually holds the money; a retried checkout can
+        // leave several abandoned `pending` rows behind.
+        const payment =
+          payments.find((row) => row.status === "funded") ??
+          payments.find((row) => row.status !== "pending") ??
+          payments[payments.length - 1];
 
         return {
           ...order,
@@ -167,18 +172,32 @@ export const adminResolveOrder = mutation({
     const order = await ctx.db.get(args.orderId);
     if (!order) throw new Error("Order not found.");
     if (order.deletedAt) throw new Error("This order has been deleted.");
-    if (order.status === "completed" || order.status === "cancelled") {
-      throw new Error("This order is already finalised.");
-    }
 
     const payments = await ctx.db
       .query("payments")
       .withIndex("by_orderId", (q) => q.eq("orderId", args.orderId))
       .collect();
-    const payment = payments[payments.length - 1];
+    const payment =
+      payments.find((row) => row.status === "funded") ??
+      payments.find((row) => row.status !== "pending") ??
+      payments[payments.length - 1];
 
-    if (!payment || (payment.status !== "funded" && payment.status !== "pending")) {
+    // Only money that is actually held in escrow can be settled. An unpaid
+    // (`pending`) order must never be marked refunded/released.
+    if (!payment || payment.status !== "funded" || !payment.razorpayPaymentId) {
       throw new Error("This order has no funded escrow payment to settle.");
+    }
+
+    if (order.status === "completed" || order.status === "cancelled") {
+      // The order already reached the state this action targets but the money
+      // never moved (a failed Razorpay call). Allow the desk to retry exactly
+      // that settlement instead of leaving the escrow stuck forever.
+      const isRetry =
+        (args.action === "refund" && order.status === "cancelled") ||
+        (args.action === "release" && order.status === "completed");
+      if (!isRetry) {
+        throw new Error("This order is already finalised.");
+      }
     }
 
     if (args.action === "refund") {

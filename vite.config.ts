@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "path";
 
@@ -11,6 +11,11 @@ export default defineConfig(({ mode }) => ({
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
+  },
+  test: {
+    // Chat writes are encrypted, and Convex functions read the key from the
+    // environment; this keeps every suite independent of a local .env file.
+    setupFiles: ["./tests/setupEnv.ts"],
   },
   // This is to prevent the CSP error from happening in development.
   build: {

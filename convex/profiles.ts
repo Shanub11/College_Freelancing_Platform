@@ -2,12 +2,12 @@ import { v } from "convex/values";
 import { query, mutation, internalQuery } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { MutationCtx, QueryCtx } from "./_generated/server";
-import { paginationOptsValidator } from "convex/server";
 import { enforceRateLimit } from "./rateLimiter";
 import { Doc, Id } from "./_generated/dataModel";
 import { enforceModerationOnFields } from "./moderation";
 import { internal } from "./_generated/api";
 import { isBootstrapAdminEmail } from "./lib/adminBootstrap";
+import { signedFileUrl } from "./lib/fileAccess";
 
 
 type ProfilePortfolioItem = NonNullable<Doc<"profiles">["portfolioItems"]>[number];
@@ -433,54 +433,6 @@ export const saveBankDetails = mutation({
   },
 });
 
-export const getFreelancers = query({
-  args: {
-    college: v.optional(v.string()),
-    skills: v.optional(v.array(v.string())),
-    paginationOpts: paginationOptsValidator,
-  },
-  handler: async (ctx, args) => {
-    // Perform full-text database search if skills are provided
-    if (args.skills && args.skills.length > 0) {
-      const searchTerm = args.skills.join(" ");
-
-      return await ctx.db
-        .query("profiles")
-        .withSearchIndex("search_skills", (q) => {
-          const search = q.search("skills", searchTerm)
-            .eq("userType", "freelancer")
-            .eq("isVerified", true);
-
-          if (args.college) {
-            return search.eq("collegeName", args.college);
-          }
-          return search;
-        })
-        .paginate(args.paginationOpts);
-    }
-
-    // Fallback to standard indexes if no skills are searched
-    let query = ctx.db
-      .query("profiles")
-      .withIndex("by_type", (q) => q.eq("userType", "freelancer"));
-
-    if (args.college) {
-      query = ctx.db
-        .query("profiles")
-        .withIndex("by_college", (q) => q.eq("collegeName", args.college));
-    }
-
-    return await query
-      .filter((q) =>
-        q.and(
-          q.eq(q.field("isVerified"), true),
-          q.eq(q.field("userType"), "freelancer") // Ensure we restrict to freelancers even if we used by_college index
-        )
-      )
-      .paginate(args.paginationOpts);
-  },
-});
-
 export const checkIsAdmin = query({
   args: {},
   handler: async (ctx) => {
@@ -512,11 +464,14 @@ export const getPendingVerifications = query({
           .withIndex("by_user", (q) => q.eq("userId", request.userId))
           .unique();
 
+        // KYC documents are private: the admin above is the only caller, and
+        // even they get a short-lived signed link instead of the permanent
+        // storage URL.
         const studentIdUrl = request.studentId
-          ? await ctx.storage.getUrl(request.studentId)
+          ? await signedFileUrl(request.studentId)
           : null;
         const govtIdUrl = request.govtId
-          ? await ctx.storage.getUrl(request.govtId)
+          ? await signedFileUrl(request.govtId)
           : null;
 
         return {
@@ -611,8 +566,30 @@ export const rejectVerification = mutation({
       throw new Error("You are not authorized to perform this action.");
     }
 
-    // Update request status
-    await ctx.db.patch(requestId, { status: "rejected", adminNotes });
+    const existing = await ctx.db.get(requestId);
+    if (!existing) throw new Error("Verification request not found.");
+    if (existing.status !== "pending") {
+      throw new Error("This verification request has already been reviewed.");
+    }
+
+    // A rejection ends the KYC review: the uploaded IDs are deleted from
+    // storage instead of lingering behind a (formerly permanent) URL. The
+    // applicant re-uploads on their next attempt.
+    await ctx.db.patch(requestId, {
+      status: "rejected",
+      adminNotes,
+      studentId: undefined,
+      govtId: undefined,
+    });
+    for (const storageId of [existing.studentId, existing.govtId]) {
+      if (!storageId) continue;
+      try {
+        await ctx.storage.delete(storageId);
+      } catch (error) {
+        // The review outcome must not fail because a file was already gone.
+        console.error("[verification] could not delete rejected document:", error);
+      }
+    }
 
     const rejected = await ctx.db.get(requestId);
     if (rejected) {
