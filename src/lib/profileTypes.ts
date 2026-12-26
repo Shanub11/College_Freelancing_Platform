@@ -25,6 +25,7 @@ export interface AppProfile {
   skills?: string[];
   portfolioItems?: PortfolioItem[];
   isVerified?: boolean;
+  emailVerified?: boolean;
   isAdmin?: boolean;
   averageRating?: number;
   totalReviews?: number;

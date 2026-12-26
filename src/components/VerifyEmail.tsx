@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useMutation } from "convex/react";
+import { useAction } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { Helmet } from "react-helmet-async";
 
@@ -12,7 +12,7 @@ import { Helmet } from "react-helmet-async";
  */
 export function VerifyEmail() {
   const [searchParams] = useSearchParams();
-  const verifyEmailToken = useMutation(api.emailVerificationActions.verifyEmailToken);
+  const verifyEmailToken = useAction(api.emailVerificationActions.verifyEmailToken);
   const token = searchParams.get("token")?.trim() ?? "";
 
   const [state, setState] = useState<"verifying" | "done" | "error">(

@@ -40,26 +40,27 @@ export function sanitizeText(text: string | null | undefined): string {
  * @returns New object with sanitized fields
  */
 export function sanitizeObject<T>(data: T, fields?: (keyof T)[]): T {
-  const newData = { ...data };
+  const newData: Record<string, unknown> = { ...(data as Record<string, unknown>) };
 
   if (!fields) {
     // Sanitize all string fields if no specific fields provided
     Object.keys(newData).forEach(key => {
-      const value = newData[key as keyof T];
+      const value = newData[key];
       if (typeof value === 'string') {
-        newData[key as keyof T] = sanitizeHTML(value);
+        newData[key] = sanitizeHTML(value);
       }
     });
   } else {
     fields.forEach(field => {
-      const value = newData[field];
+      const key = String(field);
+      const value = newData[key];
       if (typeof value === 'string') {
-        newData[field] = sanitizeHTML(value);
+        newData[key] = sanitizeHTML(value);
       }
     });
   }
 
-  return newData;
+  return newData as T;
 }
 
 /**
@@ -84,9 +85,10 @@ export function sanitizeArray<T>(data: T[], fields: (keyof T)[]): T[] {
  */
 export function createSanitizedProps<T, U>(data: T, mapFields: { [K in keyof U]?: keyof T }): U {
   const sanitized: Partial<Record<keyof U, string>> = {};
+  const source = data as Record<string, unknown>;
   for (const [sanitizedKey, sourceKey] of Object.entries(mapFields)) {
-    if (sourceKey && data[sourceKey] !== undefined) {
-      sanitized[sanitizedKey as keyof U] = sanitizeHTML(String(data[sourceKey]));
+    if (sourceKey && source[String(sourceKey)] !== undefined) {
+      sanitized[sanitizedKey as keyof U] = sanitizeHTML(String(source[String(sourceKey)]));
     }
   }
   return sanitized as unknown as U;

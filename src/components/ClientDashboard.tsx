@@ -7,6 +7,7 @@ import { ProposalActions } from "./ProposalActions";
 import { GigBrowser } from "./GigBrowser";
 import { compressImage } from "@/lib/imageUtils";
 import { analyticsEvents, trackWhenSucceeded } from "../lib/analyticsEvents";
+import { track } from "../lib/analytics";
 import { PayButton } from "./PayButton";
 import { OrderActionButtons } from "./OrderActionButtons";
 import { DisputeNotice } from "./DisputeNotice";
