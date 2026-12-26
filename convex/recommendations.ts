@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { toPublicProfile } from "./lib/publicProfile";
 
 // Helper: Calculate Jaccard Similarity for skills (0 to 1)
 function calculateSkillMatch(required: string[], available: string[]) {
@@ -24,8 +25,12 @@ function calculateSkillMatch(required: string[], available: string[]) {
 export const getRecommendedFreelancers = query({
   args: { projectId: v.id("projectRequests") },
   handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return [];
+
     const project = await ctx.db.get(args.projectId);
     if (!project) return [];
+    if (project.clientId !== userId) return [];
 
     // Get client profile for college matching
     const clientProfile = await ctx.db
@@ -86,7 +91,7 @@ export const getRecommendedFreelancers = query({
         (experienceScore * 5) +      // Platform experience
         (collegeMatch * 5);          // Alumni connection
 
-      return { ...f, score: totalScore };
+      return { ...toPublicProfile(f), score: totalScore };
     }));
 
     // Return top 5 matches

@@ -3,6 +3,7 @@ import { query, mutation, internalMutation } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id, Doc } from "./_generated/dataModel";
 import { MutationCtx, QueryCtx } from "./_generated/server";
+import { toPublicProfile } from "./lib/publicProfile";
 
 // ─── XP Curve Constants ──────────────────────────────────────────────────────
 // XP required to reach level N: XP_LEVEL_BASE * (XP_LEVEL_MULTIPLIER ^ (N-1))
@@ -453,22 +454,10 @@ async function buildPublicProfile(ctx: QueryCtx, profile: Doc<"profiles">) {
     activityMap[dateStr] = (activityMap[dateStr] || 0) + 1;
   }
 
-  // Strip sensitive fields — never expose financial data on public profile
-  const {
-    razorpayAccountId: _ra,
-    razorpayStakeholderId: _rs,
-    razorpayProductId: _rp,
-    bankAccountHolderName: _bahn,
-    bankIfsc: _bi,
-    bankAccountLast4: _bl,
-    payoutOnboardingStatus: _pos,
-    bankDetailsUpdatedAt: _bdu,
-    paypalMerchantId: _pm,
-    ...safeProfile
-  } = profile;
-
+  // Public allow-list only — never expose private, financial or moderation
+  // fields on the public profile.
   return {
-    profile: { ...safeProfile, profilePictureUrl },
+    profile: { ...toPublicProfile(profile), profilePictureUrl },
     levelData: { ...levelData, totalXp },
     badges,
     skills: skills.sort((a, b) => b.proficiencyScore - a.proficiencyScore),

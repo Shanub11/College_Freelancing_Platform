@@ -13,6 +13,7 @@ import {
   PENDING_PAYMENT_TIMEOUT_HOURS,
   PENDING_PAYMENT_TIMEOUT_MS,
 } from "./lib/orderTimeouts";
+import { toPublicProfile } from "./lib/publicProfile";
 
 type ProfilePortfolioItem = NonNullable<Doc<"profiles">["portfolioItems"]>[number];
 
@@ -208,7 +209,7 @@ export const getProjectById = query({
 
     return {
       ...project,
-      client: { ...clientProfile, profilePictureUrl },
+      client: { ...toPublicProfile(clientProfile), profilePictureUrl },
       proposalCount: project.proposalCount,
     };
   },
@@ -308,7 +309,7 @@ export const getMyClientOrders = query({
 
         return {
           ...order,
-          freelancer: freelancerProfile,
+          freelancer: freelancerProfile ? toPublicProfile(freelancerProfile) : null,
           orderId: order._id,
           hasReviewed,
           dispute: dispute
@@ -368,7 +369,7 @@ export const getMyFreelancerOrders = query({
 
         return {
           ...order,
-          client: clientProfile,
+          client: clientProfile ? toPublicProfile(clientProfile) : null,
           orderId: order._id,
           hasReviewed,
           dispute: dispute
@@ -404,37 +405,10 @@ export const getFreelancerPublicProfile = query({
     }))) : [];
     
     // SECURITY: this query is reachable by any signed-in user (and by the
-    // public profile route), so return an explicit allow-list of fields.
-    // Spreading the document would leak collegeEmail, studentId, the Razorpay
-    // account/stakeholder ids and bank details to every visitor.
+    // public profile route), so return only the shared public allow-list.
     const profileWithPortfolio = {
-      userId: profile.userId,
-      userType: profile.userType,
-      firstName: profile.firstName,
-      lastName: profile.lastName,
-      profilePicture: profile.profilePicture,
-      bio: profile.bio,
-      tagline: profile.tagline,
-      collegeName: profile.collegeName,
-      graduationYear: profile.graduationYear,
-      isVerified: profile.isVerified,
-      skills: profile.skills,
+      ...toPublicProfile(profile),
       portfolioItems,
-      company: profile.company,
-      identity: profile.identity,
-      hiringPreferences: profile.hiringPreferences,
-      preferredCommunication: profile.preferredCommunication,
-      website: profile.website,
-      linkedin: profile.linkedin,
-      industry: profile.industry,
-      teamSize: profile.teamSize,
-      averageRating: profile.averageRating,
-      totalReviews: profile.totalReviews,
-      tier: profile.tier,
-      isPayoutReady: profile.isPayoutReady,
-      publicSlug: profile.publicSlug,
-      isPublicProfile: profile.isPublicProfile,
-      privacySettings: profile.privacySettings,
     };
 
     // Use the by_freelancer_and_status index to count completed orders
@@ -579,25 +553,7 @@ export const getClientPublicProfile = query({
     // SECURITY: allow-list public fields only. This query is callable by any
     // signed-in user, so returning the raw profile document would expose
     // collegeEmail, studentId and payout/bank identifiers.
-    const publicProfile = {
-      userId: profile.userId,
-      userType: profile.userType,
-      firstName: profile.firstName,
-      lastName: profile.lastName,
-      profilePicture: profile.profilePicture,
-      bio: profile.bio,
-      tagline: profile.tagline,
-      company: profile.company,
-      identity: profile.identity,
-      industry: profile.industry,
-      teamSize: profile.teamSize,
-      website: profile.website,
-      linkedin: profile.linkedin,
-      hiringPreferences: profile.hiringPreferences,
-      isVerified: profile.isVerified,
-      averageRating: profile.averageRating,
-      totalReviews: profile.totalReviews,
-    };
+    const publicProfile = toPublicProfile(profile);
 
     return {
       profile: publicProfile,

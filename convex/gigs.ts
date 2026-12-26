@@ -5,6 +5,7 @@ import { enforceRateLimit } from "./rateLimiter";
 import { assertNotSuspended } from "./lib/accountStatus";
 import { Id } from "./_generated/dataModel";
 import { enforceModerationOnFields } from "./moderation";
+import { publicProfileValidator, toPublicProfile } from "./lib/publicProfile";
 
 const gigShape = {
   _id: v.id("gigs"),
@@ -30,74 +31,6 @@ const gigShape = {
   averageRating: v.optional(v.number()),
 };
 
-const profileShape = {
-  _id: v.id("profiles"),
-  _creationTime: v.number(),
-  userId: v.id("users"),
-  userType: v.union(v.literal("freelancer"), v.literal("client"), v.literal("admin")),
-  firstName: v.string(),
-  lastName: v.string(),
-  profilePicture: v.optional(v.id("_storage")),
-  bio: v.optional(v.string()),
-  tagline: v.optional(v.string()),
-  collegeName: v.optional(v.string()),
-  collegeEmail: v.optional(v.string()),
-  graduationYear: v.optional(v.number()),
-  studentId: v.optional(v.id("_storage")),
-  isVerified: v.boolean(),
-  skills: v.optional(v.array(v.string())),
-  portfolioItems: v.optional(v.array(v.object({
-    id: v.string(),
-    title: v.string(),
-    description: v.string(),
-    image: v.optional(v.id("_storage")),
-    link: v.optional(v.string())
-  }))),
-  paypalMerchantId: v.optional(v.string()),
-  razorpayAccountId: v.optional(v.string()),
-  razorpayStakeholderId: v.optional(v.string()),
-  razorpayProductId: v.optional(v.string()),
-  isPayoutReady: v.optional(v.boolean()),
-  payoutOnboardingStatus: v.optional(v.union(
-    v.literal("not_started"),
-    v.literal("pending"),
-    v.literal("activated"),
-    v.literal("failed")
-  )),
-  bankAccountHolderName: v.optional(v.string()),
-  bankIfsc: v.optional(v.string()),
-  bankAccountLast4: v.optional(v.string()),
-  bankDetailsUpdatedAt: v.optional(v.number()),
-  company: v.optional(v.string()),
-  identity: v.optional(v.string()),
-  hiringPreferences: v.optional(v.array(v.string())),
-  preferredCommunication: v.optional(v.string()),
-  website: v.optional(v.string()),
-  linkedin: v.optional(v.string()),
-  industry: v.optional(v.string()),
-  teamSize: v.optional(v.string()),
-  paymentVerified: v.optional(v.boolean()),
-  isAdmin: v.optional(v.boolean()),
-  emailVerified: v.optional(v.boolean()),
-  averageRating: v.optional(v.number()),
-  totalReviews: v.number(),
-  // === Progression System fields ===
-  xp: v.optional(v.number()),
-  level: v.optional(v.number()),
-  tier: v.optional(v.union(
-    v.literal("Newcomer"),
-    v.literal("Rising Talent"),
-    v.literal("Pro"),
-    v.literal("Expert"),
-    v.literal("Elite")
-  )),
-  publicSlug: v.optional(v.string()),
-  isPublicProfile: v.optional(v.boolean()),
-  privacySettings: v.optional(v.object({
-    showEarnings: v.boolean(),
-    anonymizeClients: v.boolean(),
-  })),
-};
 
 export const createGig = mutation({
   args: {
@@ -197,7 +130,7 @@ export const getGigs = query({
     maxPrice: v.optional(v.number()),
     limit: v.optional(v.number()),
   },
-  returns: v.array(v.object({ ...gigShape, freelancer: v.union(v.null(), v.object(profileShape)) })),
+  returns: v.array(v.object({ ...gigShape, freelancer: v.union(v.null(), publicProfileValidator) })),
   handler: async (ctx, args) => {
     let gigs;
 
@@ -252,7 +185,7 @@ export const getGigs = query({
           .query("profiles")
           .withIndex("by_user", (q) => q.eq("userId", gig.freelancerId))
           .unique();
-        return { ...gig, freelancer };
+        return { ...gig, freelancer: freelancer ? toPublicProfile(freelancer) : null };
       })
     );
 
@@ -262,7 +195,7 @@ export const getGigs = query({
 
 export const getGig = query({
   args: { gigId: v.id("gigs") },
-  returns: v.union(v.null(), v.object({ ...gigShape, freelancer: v.union(v.null(), v.object(profileShape)) })),
+  returns: v.union(v.null(), v.object({ ...gigShape, freelancer: v.union(v.null(), publicProfileValidator) })),
   handler: async (ctx, args) => {
     const gig = await ctx.db.get(args.gigId);
     if (!gig) return null;
@@ -272,7 +205,7 @@ export const getGig = query({
       .withIndex("by_user", (q) => q.eq("userId", gig.freelancerId))
       .unique();
 
-    return { ...gig, freelancer };
+    return { ...gig, freelancer: freelancer ? toPublicProfile(freelancer) : null };
   },
 });
 
