@@ -39,6 +39,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
   const updateProfile = useMutation(api.profiles.updateProfile);
   const startPayoutOnboarding = useAction(api.paymentActions.saveBankDetailsAndStartRouteOnboarding);
   const generateUploadUrl = useMutation(api.profiles.generateUploadUrl);
+  const validateUpload = useMutation(api.storage.validateUpload);
   const [bankAccountHolderName, setBankAccountHolderName] = useState(profile.bankAccountHolderName || "");
   const [bankIfsc, setBankIfsc] = useState(profile.bankIfsc || "");
   const [bankAccountNumber, setBankAccountNumber] = useState("");
@@ -448,8 +449,12 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
                                 body: compressedFile,
                               });
                               const { storageId } = await result.json();
+                              const validatedId = await validateUpload({
+                                storageId,
+                                category: "profile_image",
+                              });
                               const objectUrl = URL.createObjectURL(file);
-                              setNewPortfolioItem(prev => ({ ...prev, image: storageId, imageUrl: objectUrl }));
+                              setNewPortfolioItem(prev => ({ ...prev, image: validatedId, imageUrl: objectUrl }));
                             } catch (err) {
                               toast.error("Failed to upload image");
                             } finally {

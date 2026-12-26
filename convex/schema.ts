@@ -3,6 +3,16 @@ import { v } from "convex/values";
 import { authTables } from "@convex-dev/auth/server";
 
 const applicationTables = {
+  // Ownership record for uploaded files. Whenever a mutation saves a
+  // `v.id("_storage")` value, the caller must own the matching row here.
+  uploads: defineTable({
+    storageId: v.id("_storage"),
+    ownerId: v.id("users"),
+    category: v.string(),
+  })
+    .index("by_storageId", ["storageId"])
+    .index("by_owner", ["ownerId"]),
+
   // User profiles extending auth
   profiles: defineTable({
     userId: v.id("users"),

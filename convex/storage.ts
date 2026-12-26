@@ -3,6 +3,10 @@ import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id } from "./_generated/dataModel";
 import { enforceRateLimit } from "./rateLimiter";
+import { getUploadRecord } from "./lib/uploads";
+
+// An unowned upload can only be claimed in this window after it was created.
+const UPLOAD_CLAIM_WINDOW_MS = 15 * 60 * 1000;
 
 // File size limits in bytes
 const MAX_PROFILE_IMAGE_SIZE = 5 * 1024 * 1024;   // 5MB
@@ -90,6 +94,29 @@ export const validateUpload = mutation({
       throw new Error("File not found in storage. Upload may have failed.");
     }
 
+    // Ownership check FIRST: nobody may claim a file another user owns, and a
+    // file nobody owns can only be claimed while it is freshly uploaded.
+    const existingUpload = await getUploadRecord(ctx, args.storageId);
+    if (existingUpload && existingUpload.ownerId !== userId) {
+      throw new Error("You do not own this file.");
+    }
+    if (!existingUpload) {
+      const age = Date.now() - metadata._creationTime;
+      if (age > UPLOAD_CLAIM_WINDOW_MS) {
+        throw new Error(
+          "This upload has expired. Please upload the file again."
+        );
+      }
+    }
+
+    // Only a file this caller owns may be deleted on a validation failure.
+    // (A thrown mutation also rolls back its writes in Convex.)
+    const deleteIfOwned = async () => {
+      if (existingUpload && existingUpload.ownerId === userId) {
+        await ctx.storage.delete(args.storageId);
+      }
+    };
+
     const contentType = metadata.contentType ?? "";
     const fileSize = metadata.size ?? 0;
 
@@ -114,14 +141,14 @@ export const validateUpload = mutation({
         allowedTypes = ALLOWED_IMAGE_TYPES;
         break;
       default:
-        await ctx.storage.delete(args.storageId);
+        await deleteIfOwned();
         throw new Error("Unknown file category");
     }
 
     // Check file type
     if (!allowedTypes.includes(contentType)) {
       // Delete the invalid file from storage immediately
-      await ctx.storage.delete(args.storageId);
+      await deleteIfOwned();
       throw new Error(
         `Invalid file type "${contentType}". ` +
         `Allowed types for ${args.category}: ${allowedTypes.join(", ")}`
@@ -131,14 +158,21 @@ export const validateUpload = mutation({
     // Check file size
     if (fileSize > maxSize) {
       // Delete the oversized file from storage immediately
-      await ctx.storage.delete(args.storageId);
+      await deleteIfOwned();
       throw new Error(
         `File size ${(fileSize / 1024 / 1024).toFixed(1)}MB exceeds ` +
         `the ${(maxSize / 1024 / 1024).toFixed(0)}MB limit for ${args.category}`
       );
     }
 
-    // Validation passed — return the storageId for saving
+    // Validation passed — record the owner, then return the storageId.
+    if (!existingUpload) {
+      await ctx.db.insert("uploads", {
+        storageId: args.storageId,
+        ownerId: userId,
+        category: args.category,
+      });
+    }
     return args.storageId;
   },
 });

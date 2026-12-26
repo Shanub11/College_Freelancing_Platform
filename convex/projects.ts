@@ -14,6 +14,7 @@ import {
   PENDING_PAYMENT_TIMEOUT_MS,
 } from "./lib/orderTimeouts";
 import { toPublicProfile } from "./lib/publicProfile";
+import { assertOwnsUpload } from "./lib/uploads";
 
 type ProfilePortfolioItem = NonNullable<Doc<"profiles">["portfolioItems"]>[number];
 
@@ -783,6 +784,15 @@ export const submitDelivery = mutation({
     if (!order || order.freelancerId !== userId) throw new Error("Unauthorized");
 
     await assertNotSuspended(ctx, userId as Id<"users">);
+
+    // An attachment already on this order stays valid; a new one must be owned
+    // by the freelancer.
+    if (
+      args.attachment &&
+      !(order.deliverables ?? []).includes(args.attachment)
+    ) {
+      await assertOwnsUpload(ctx, userId, args.attachment, "delivery_attachment");
+    }
 
     await enforceRateLimit(
       ctx,

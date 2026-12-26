@@ -8,6 +8,7 @@ import { enforceModerationOnFields } from "./moderation";
 import { internal } from "./_generated/api";
 import { isBootstrapAdminEmail } from "./lib/adminBootstrap";
 import { signedFileUrl } from "./lib/fileAccess";
+import { assertOwnsUpload } from "./lib/uploads";
 
 
 type ProfilePortfolioItem = NonNullable<Doc<"profiles">["portfolioItems"]>[number];
@@ -133,6 +134,16 @@ export const createProfile = mutation({
     // To grant admin access: go to Convex Dashboard → Data → profiles table →
     // find the user's profile document → manually set isAdmin: true and
     // userType: "admin" directly in the dashboard.
+    // Every saved file must belong to this user.
+    if (args.profilePicture) {
+      await assertOwnsUpload(ctx, userId, args.profilePicture, "profile_image");
+    }
+    for (const item of args.portfolioItems ?? []) {
+      if (item.image) {
+        await assertOwnsUpload(ctx, userId, item.image, "profile_image");
+      }
+    }
+
     const userType = args.userType;
 
     // Password sign-ups start unverified; the signup mail (scheduled by the
@@ -243,6 +254,29 @@ export const submitForVerification = mutation({
       throw new Error("You already have a pending verification request.");
     }
 
+    // IDs already saved on this user's profile or on an earlier verification
+    // request stay valid; every other document must be owned by this user.
+    const priorRequests = await ctx.db
+      .query("verificationRequests")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    const ownProfile = await ctx.db
+      .query("profiles")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique();
+    const keptDocs = new Set<string>();
+    if (ownProfile?.studentId) keptDocs.add(ownProfile.studentId);
+    for (const request of priorRequests) {
+      if (request.studentId) keptDocs.add(request.studentId);
+      if (request.govtId) keptDocs.add(request.govtId);
+    }
+    if (!keptDocs.has(args.studentId)) {
+      await assertOwnsUpload(ctx, userId, args.studentId, "verification_doc");
+    }
+    if (!keptDocs.has(args.govtId)) {
+      await assertOwnsUpload(ctx, userId, args.govtId, "verification_doc");
+    }
+
     const requestId = await ctx.db.insert("verificationRequests", {
       userId,
       status: "pending",
@@ -336,6 +370,27 @@ export const updateProfile = mutation({
         });
       }
     }
+    // Files already saved on this profile stay valid even if they predate the
+    // uploads table; any new file must be owned by this user.
+    if (
+      args.profilePicture !== undefined &&
+      args.profilePicture !== profile.profilePicture
+    ) {
+      await assertOwnsUpload(ctx, userId, args.profilePicture, "profile_image");
+    }
+    if (args.portfolioItems !== undefined) {
+      const keptImages = new Set<string>();
+      if (profile.profilePicture) keptImages.add(profile.profilePicture);
+      for (const item of profile.portfolioItems ?? []) {
+        if (item.image) keptImages.add(item.image);
+      }
+      for (const item of args.portfolioItems) {
+        if (item.image && !keptImages.has(item.image)) {
+          await assertOwnsUpload(ctx, userId, item.image, "profile_image");
+        }
+      }
+    }
+
     await enforceModerationOnFields(ctx, userId as Id<"users">, fieldsToCheck);
 
     const updates: Partial<Doc<"profiles">> = {};

@@ -8,6 +8,7 @@ import { assertNotSuspended } from "./lib/accountStatus";
 import { decryptMessage, encryptMessage } from "./lib/messageCipher";
 import { signedFileUrl } from "./lib/fileAccess";
 import { Id } from "./_generated/dataModel";
+import { assertOwnsUpload } from "./lib/uploads";
 
 export const getOrCreateConversation = mutation({
   args: {
@@ -115,6 +116,10 @@ export const sendMessage = mutation({
     }
 
     await assertNotSuspended(ctx, userId as Id<"users">);
+
+    if (args.attachment) {
+      await assertOwnsUpload(ctx, userId, args.attachment, "chat_attachment");
+    }
 
     // Server-side message length validation
     if (args.text.trim().length === 0) {

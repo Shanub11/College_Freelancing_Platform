@@ -6,6 +6,7 @@ import { assertNotSuspended } from "./lib/accountStatus";
 import { Id } from "./_generated/dataModel";
 import { enforceModerationOnFields } from "./moderation";
 import { publicProfileValidator, toPublicProfile } from "./lib/publicProfile";
+import { assertOwnsUpload } from "./lib/uploads";
 
 const gigShape = {
   _id: v.id("gigs"),
@@ -101,6 +102,10 @@ export const createGig = mutation({
     }
     if (args.tags.length > 10) {
       throw new Error("Maximum 10 tags allowed per gig.");
+    }
+
+    for (const image of args.images) {
+      await assertOwnsUpload(ctx, userId, image, "gig_image");
     }
 
     const gigId = await ctx.db.insert("gigs", {
