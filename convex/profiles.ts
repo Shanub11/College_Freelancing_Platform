@@ -6,7 +6,7 @@ import { enforceRateLimit } from "./rateLimiter";
 import { Doc, Id } from "./_generated/dataModel";
 import { enforceModerationOnFields } from "./moderation";
 import { internal } from "./_generated/api";
-import { isBootstrapAdminEmail } from "./lib/adminBootstrap";
+import { isBootstrapAdminUser } from "./lib/adminBootstrap";
 import { signedFileUrl } from "./lib/fileAccess";
 import { assertOwnsUpload } from "./lib/uploads";
 
@@ -21,7 +21,7 @@ async function isAdminByUserId(ctx: QueryCtx | MutationCtx, userId: Id<"users">)
   if (profile?.isAdmin === true) return true;
 
   const user = await ctx.db.get(userId);
-  return isBootstrapAdminEmail(user?.email);
+  return isBootstrapAdminUser(user);
 }
 
 export const getCurrentProfile = query({
@@ -234,13 +234,20 @@ export const submitForVerification = mutation({
       "You have already submitted a verification request recently. Please wait for it to be reviewed."
     );
 
-    // Verify email was actually verified via OTP
+    // Verify email was actually verified via OTP by this same user. Legacy
+    // rows have no userId, so they are treated as not verified.
     const emailRecord = await ctx.db
       .query("emailVerifications")
-      .withIndex("by_email", (q) => q.eq("email", args.collegeEmail))
+      .withIndex("by_email", (q) =>
+        q.eq("email", args.collegeEmail.trim().toLowerCase())
+      )
       .first();
 
-    if (!emailRecord || !emailRecord.verified) {
+    if (
+      !emailRecord ||
+      !emailRecord.verified ||
+      emailRecord.userId !== userId
+    ) {
       throw new Error("College email has not been verified via OTP yet.");
     }
 

@@ -3,11 +3,21 @@ import { query, mutation, internalMutation, action } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id } from "./_generated/dataModel";
-import { enforceRateLimit, getRateLimitCount } from "./rateLimiter";
+import { enforceRateLimit } from "./rateLimiter";
 import { escapeHtml, FROM_EMAIL, FROM_NAME } from "./lib/brevo";
-import { hashOtp, otpMatches } from "./lib/otp";
+import {
+  hashOtp,
+  MAX_OTP_ATTEMPTS,
+  otpMatches,
+  otpVerifyResultValidator,
+} from "./lib/otp";
 
 declare const process: any;
+
+/** Stored codes and their owners are matched case-insensitively. */
+function normaliseEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
 
 export const sendOtpEmail = action({
   args: { email: v.string() },
@@ -31,6 +41,7 @@ export const sendOtpEmail = action({
       email: args.email,
       otp,
       expiresAt,
+      userId: callerId,
     });
 
     const apiKey = process.env.BREVO_API_KEY;
@@ -61,22 +72,29 @@ export const sendOtpEmail = action({
 });
 
 export const saveOtp = internalMutation({
-  args: { email: v.string(), otp: v.string(), expiresAt: v.number() },
+  args: {
+    email: v.string(),
+    otp: v.string(),
+    expiresAt: v.number(),
+    userId: v.id("users"),
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
+    const email = normaliseEmail(args.email);
     const existing = await ctx.db
       .query("emailVerifications")
-      .withIndex("by_email", (q) => q.eq("email", args.email))
+      .withIndex("by_email", (q) => q.eq("email", email))
       .collect();
     for (const record of existing) {
       await ctx.db.delete(record._id);
     }
     await ctx.db.insert("emailVerifications", {
-      email: args.email,
+      email,
       // Only the digest is persisted; the plaintext code lives in the email.
       otp: await hashOtp(args.otp),
       expiresAt: args.expiresAt,
       verified: false,
+      userId: args.userId,
     });
 
     return null;
@@ -85,7 +103,7 @@ export const saveOtp = internalMutation({
 
 export const verifyOtp = mutation({
   args: { email: v.string(), otp: v.string() },
-  returns: v.boolean(),
+  returns: otpVerifyResultValidator,
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Not authenticated");
@@ -101,30 +119,33 @@ export const verifyOtp = mutation({
 
     const record = await ctx.db
       .query("emailVerifications")
-      .withIndex("by_email", (q) => q.eq("email", args.email))
+      .withIndex("by_email", (q) => q.eq("email", normaliseEmail(args.email)))
       .first();
 
-    if (!record) throw new Error("No OTP requested for this email.");
+    // Missing rows, rows owned by another user, and legacy rows with no
+    // userId all act like no code was requested so the user asks for a new one.
+    if (!record || record.userId !== userId) {
+      throw new Error("No OTP requested for this email.");
+    }
     if (Date.now() > record.expiresAt) throw new Error("OTP has expired.");
     if (!(await otpMatches(record.otp, args.otp))) {
-      const attempts = await getRateLimitCount(
-        ctx,
-        userId as Id<"users">,
-        "otp_verify",
-        15 * 60 * 1000
-      );
-      if (attempts >= 5) {
+      const attempts = (record.attempts ?? 0) + 1;
+      if (attempts >= MAX_OTP_ATTEMPTS) {
         await ctx.db.delete(record._id);
-        throw new Error("Too many incorrect OTP attempts. Please request a new code.");
+        return {
+          success: false,
+          error: "Too many incorrect OTP attempts. Please request a new code.",
+        };
       }
-      throw new Error("Invalid OTP.");
+      await ctx.db.patch(record._id, { attempts });
+      return { success: false, error: "Invalid OTP." };
     }
 
     // Mark email as verified and burn the digest: the row itself has to stay
     // until `submitForVerification` reads the `verified` flag, but the code can
     // never be presented again because there is nothing left to match.
     await ctx.db.patch(record._id, { verified: true, otp: "" });
-    return true;
+    return { success: true };
   },
 });
 
@@ -140,15 +161,23 @@ export const verifyOtp = mutation({
 //      (Reuses the same Brevo OTP action used for freelancer college email.)
 //   3. Client enters the 6-digit code.
 //   4. Frontend calls api.verification.verifyClientEmail({ email, otp }).
-//   5. On success, profile.emailVerified is set to true.
+//   5. On success, profile.emailVerified and users.emailVerificationTime are set.
 //   6. createDirectOrder checks emailVerified before allowing an order.
 
 export const verifyClientEmail = mutation({
   args: { email: v.string(), otp: v.string() },
-  returns: v.boolean(),
+  returns: otpVerifyResultValidator,
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Not authenticated");
+
+    // The code must be for the account's own address, not any inbox the caller
+    // can read. Comparison is case-insensitive.
+    const user = await ctx.db.get(userId);
+    const accountEmail = user?.email ? normaliseEmail(user.email) : "";
+    if (!accountEmail || normaliseEmail(args.email) !== accountEmail) {
+      throw new Error("This code was sent to a different email address.");
+    }
 
     await enforceRateLimit(
       ctx,
@@ -161,31 +190,43 @@ export const verifyClientEmail = mutation({
 
     const record = await ctx.db
       .query("emailVerifications")
-      .withIndex("by_email", (q) => q.eq("email", args.email))
+      .withIndex("by_email", (q) => q.eq("email", normaliseEmail(args.email)))
       .first();
 
-    if (!record) throw new Error("No OTP requested for this email.");
-    if (Date.now() > record.expiresAt) throw new Error("OTP has expired. Please request a new one.");
+    // Rows owned by another user or legacy rows without userId are treated as
+    // not verified, so the user requests a new code.
+    if (!record || record.userId !== userId) {
+      throw new Error("No OTP requested for this email.");
+    }
+    if (Date.now() > record.expiresAt) {
+      throw new Error("OTP has expired. Please request a new one.");
+    }
     if (!(await otpMatches(record.otp, args.otp))) {
-      throw new Error("Invalid OTP.");
+      const attempts = (record.attempts ?? 0) + 1;
+      if (attempts >= MAX_OTP_ATTEMPTS) {
+        await ctx.db.delete(record._id);
+        return {
+          success: false,
+          error: "Too many incorrect OTP attempts. Please request a new code.",
+        };
+      }
+      await ctx.db.patch(record._id, { attempts });
+      return { success: false, error: "Invalid OTP." };
     }
 
     // Consume the OTP record immediately — single-use.
     await ctx.db.delete(record._id);
 
-    // Mark the account as email-verified. Admins (and anyone who has not
-    // created a marketplace profile yet) have no profile row, so record the
-    // verification on the user document instead of failing the action.
+    // Prove the address on both documents: the auth user row (used by admin
+    // bootstrap) and the marketplace profile, when one exists.
+    await ctx.db.patch(userId, { emailVerificationTime: Date.now() });
     const profile = await ctx.db
       .query("profiles")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .unique();
-
     if (profile) {
       await ctx.db.patch(profile._id, { emailVerified: true });
-    } else {
-      await ctx.db.patch(userId, { emailVerificationTime: Date.now() });
     }
-    return true;
+    return { success: true };
   },
 });

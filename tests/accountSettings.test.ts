@@ -296,13 +296,19 @@ describe("account settings", () => {
         userId,
       });
       // The superseded code can no longer be used…
-      await expect(
-        asUser.mutation(api.accounts.confirmEmailChange, { newEmail, otp: expiredCode })
-      ).rejects.toThrow(/invalid/i);
+      const superseded = await asUser.mutation(api.accounts.confirmEmailChange, {
+        newEmail,
+        otp: expiredCode,
+      });
+      expect(superseded.success).toBe(false);
+      expect(superseded.error).toMatch(/invalid/i);
       // …nor can a wrong one.
-      await expect(
-        asUser.mutation(api.accounts.confirmEmailChange, { newEmail, otp: "000000" })
-      ).rejects.toThrow(/invalid/i);
+      const wrong = await asUser.mutation(api.accounts.confirmEmailChange, {
+        newEmail,
+        otp: "000000",
+      });
+      expect(wrong.success).toBe(false);
+      expect(wrong.error).toMatch(/invalid/i);
       expect((await t.run((ctx) => ctx.db.get(userId)))!.email).toBe(oldEmail);
 
       await asUser.mutation(api.accounts.confirmEmailChange, {

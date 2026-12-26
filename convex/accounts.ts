@@ -28,7 +28,12 @@ import {
 import { Doc, Id } from "./_generated/dataModel";
 import { enforceRateLimit, throttleKeyForEmail } from "./rateLimiter";
 import { isEmailVerified } from "./lib/emailVerification";
-import { hashOtp, otpMatches } from "./lib/otp";
+import {
+  hashOtp,
+  MAX_OTP_ATTEMPTS,
+  otpMatches,
+  otpVerifyResultValidator,
+} from "./lib/otp";
 
 /**
  * Account lifecycle: change password, change email, delete account.
@@ -498,11 +503,12 @@ export const saveEmailChangeOtp = internalMutation({
       await ctx.db.delete(record._id);
     }
     await ctx.db.insert("emailVerifications", {
-      email: args.email,
+      email: args.email.trim().toLowerCase(),
       // Only the digest is persisted; the plaintext code lives in the email.
       otp: await hashOtp(args.otp),
       expiresAt: args.expiresAt,
       verified: false,
+      userId: args.userId,
     });
 
     await ctx.db.insert("activityLogs", {
@@ -518,7 +524,7 @@ export const saveEmailChangeOtp = internalMutation({
 
 export const confirmEmailChange = mutation({
   args: { newEmail: v.string(), otp: v.string() },
-  returns: v.null(),
+  returns: otpVerifyResultValidator,
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("You must be signed in to change your email.");
@@ -531,13 +537,26 @@ export const confirmEmailChange = mutation({
       .withIndex("by_email", (q) => q.eq("email", newEmail))
       .first();
 
-    if (!record) throw new Error("No confirmation code was requested for this email.");
+    // Rows owned by another user or legacy rows without userId are treated as
+    // no code, so the user requests a new one.
+    if (!record || record.userId !== userId) {
+      throw new Error("No confirmation code was requested for this email.");
+    }
     if (Date.now() > record.expiresAt) {
       await ctx.db.delete(record._id);
       throw new Error("The confirmation code has expired. Request a new one.");
     }
     if (!(await otpMatches(record.otp, args.otp))) {
-      throw new Error("Invalid confirmation code.");
+      const attempts = (record.attempts ?? 0) + 1;
+      if (attempts >= MAX_OTP_ATTEMPTS) {
+        await ctx.db.delete(record._id);
+        return {
+          success: false,
+          error: "Too many incorrect confirmation codes. Please request a new one.",
+        };
+      }
+      await ctx.db.patch(record._id, { attempts });
+      return { success: false, error: "Invalid confirmation code." };
     }
 
     const duplicate = await ctx.db
@@ -609,7 +628,7 @@ export const confirmEmailChange = mutation({
       previousEmail: previousEmail ?? undefined,
     });
 
-    return null;
+    return { success: true };
   },
 });
 

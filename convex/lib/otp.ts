@@ -1,3 +1,14 @@
+import { v } from "convex/values";
+
+/** A code row is deleted after this many wrong guesses. */
+export const MAX_OTP_ATTEMPTS = 5;
+
+/** Return shape shared by the OTP-consuming mutations. */
+export const otpVerifyResultValidator = v.object({
+  success: v.boolean(),
+  error: v.optional(v.string()),
+});
+
 /**
  * One-way hashing for the 6-digit codes emailed during account flows.
  *

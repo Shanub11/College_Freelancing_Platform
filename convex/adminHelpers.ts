@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internalQuery, MutationCtx, QueryCtx } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id } from "./_generated/dataModel";
-import { isBootstrapAdminEmail } from "./lib/adminBootstrap";
+import { isBootstrapAdminUser } from "./lib/adminBootstrap";
 
 /**
  * Single admin check for the whole backend.
@@ -22,7 +22,7 @@ async function isAdminForUser(
   if (profile?.isAdmin === true) return true;
 
   const user = await ctx.db.get(userId);
-  return isBootstrapAdminEmail(user?.email);
+  return isBootstrapAdminUser(user);
 }
 
 export const checkIsAdminById = internalQuery({

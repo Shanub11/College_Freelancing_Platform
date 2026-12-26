@@ -366,7 +366,11 @@ function VerificationForm({
 
     try {
       setIsVerifying(true);
-      await verifyOtpMutation({ email: formData.collegeEmail, otp });
+      const result = await verifyOtpMutation({ email: formData.collegeEmail, otp });
+      if (!result.success) {
+        toast.error(result.error || "Invalid OTP");
+        return;
+      }
       toast.success("Email verified successfully!");
       setStep("details");
     } catch (err: any) {

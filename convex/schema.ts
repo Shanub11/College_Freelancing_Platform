@@ -332,6 +332,11 @@ const applicationTables = {
     otp: v.string(),
     expiresAt: v.number(),
     verified: v.boolean(),
+    // Wrong guesses made against this row. Optional so older rows stay valid.
+    attempts: v.optional(v.number()),
+    // The user who requested and proved this address. Old rows have no userId
+    // and are treated as not verified.
+    userId: v.optional(v.id("users")),
   }).index("by_email", ["email"]),
 
   // Single-use password reset links. Only the SHA-256 hash of the emailed

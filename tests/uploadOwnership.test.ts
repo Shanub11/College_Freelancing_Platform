@@ -69,13 +69,14 @@ async function uploadFor(
   return storageId;
 }
 
-async function seedVerifiedCollegeEmail(t: Harness, email: string) {
+async function seedVerifiedCollegeEmail(t: Harness, email: string, userId: any) {
   await t.run((ctx) =>
     ctx.db.insert("emailVerifications", {
       email,
       otp: "",
       expiresAt: Date.now() + 60_000,
       verified: true,
+      userId,
     })
   );
 }
@@ -223,8 +224,8 @@ describe("saved files must belong to the caller", () => {
     const userB = await seedUser(t, "kyc-b@college.edu");
     await seedProfile(t, userA);
     await seedProfile(t, userB);
-    await seedVerifiedCollegeEmail(t, "kyc-a@college.edu");
-    await seedVerifiedCollegeEmail(t, "kyc-b@college.edu");
+    await seedVerifiedCollegeEmail(t, "kyc-a@college.edu", userA);
+    await seedVerifiedCollegeEmail(t, "kyc-b@college.edu", userB);
 
     const studentId = await uploadFor(t, userA, "verification_doc");
     const govtId = await uploadFor(t, userA, "verification_doc", "application/pdf");

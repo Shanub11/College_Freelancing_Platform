@@ -45,8 +45,14 @@ async function storedOtp(t: Harness, email: string) {
   );
 }
 
-async function issueOtp(t: Harness, email: string, code: string, expiresAt = Date.now() + TTL) {
-  await t.mutation(internal.verification.saveOtp, { email, otp: code, expiresAt });
+async function issueOtp(
+  t: Harness,
+  email: string,
+  userId: any,
+  code: string,
+  expiresAt = Date.now() + TTL
+) {
+  await t.mutation(internal.verification.saveOtp, { email, otp: code, expiresAt, userId });
 }
 
 describe("emailed OTPs are hashed at rest", () => {
@@ -54,8 +60,9 @@ describe("emailed OTPs are hashed at rest", () => {
     const t = convexTest(schema, modules);
     const email = "hash-at-rest@college.edu";
     const code = "482913";
+    const userId = await seedUser(t, email);
 
-    await issueOtp(t, email, code);
+    await issueOtp(t, email, userId, code);
 
     const row = await storedOtp(t, email);
     expect(row).not.toBeNull();
@@ -75,12 +82,15 @@ describe("emailed OTPs are hashed at rest", () => {
     const asUser = t.withIdentity({ subject: `${userId}|otp-session` });
     const code = "135790";
 
-    await issueOtp(t, email, code);
+    await issueOtp(t, email, userId, code);
     await expect(
       asUser.mutation(api.verification.verifyClientEmail, { email, otp: code })
-    ).resolves.toBe(true);
+    ).resolves.toEqual({ success: true });
 
     expect((await t.run((ctx) => ctx.db.get(profileId)))!.emailVerified).toBe(true);
+    expect(
+      typeof (await t.run((ctx) => ctx.db.get(userId)))!.emailVerificationTime
+    ).toBe("number");
     expect(await storedOtp(t, email)).toBeNull();
 
     // Replaying the same code finds nothing to match.
@@ -96,18 +106,23 @@ describe("emailed OTPs are hashed at rest", () => {
     const profileId = await seedProfile(t, userId, "client");
     const asUser = t.withIdentity({ subject: `${userId}|otp-session` });
 
-    await issueOtp(t, email, "246802");
+    await issueOtp(t, email, userId, "246802");
 
-    await expect(
-      asUser.mutation(api.verification.verifyClientEmail, { email, otp: "246803" })
-    ).rejects.toThrow(/invalid otp/i);
+    const wrong = await asUser.mutation(api.verification.verifyClientEmail, {
+      email,
+      otp: "246803",
+    });
+    expect(wrong.success).toBe(false);
+    expect(wrong.error).toMatch(/invalid otp/i);
     expect((await t.run((ctx) => ctx.db.get(profileId)))!.emailVerified).toBe(false);
-    expect(await storedOtp(t, email)).not.toBeNull();
+    const afterWrong = await storedOtp(t, email);
+    expect(afterWrong).not.toBeNull();
+    expect(afterWrong!.attempts).toBe(1);
 
     // The correct code still works afterwards.
     await expect(
       asUser.mutation(api.verification.verifyClientEmail, { email, otp: "246802" })
-    ).resolves.toBe(true);
+    ).resolves.toEqual({ success: true });
     expect((await t.run((ctx) => ctx.db.get(profileId)))!.emailVerified).toBe(true);
   });
 
@@ -119,7 +134,7 @@ describe("emailed OTPs are hashed at rest", () => {
     const asUser = t.withIdentity({ subject: `${userId}|otp-session` });
     const code = "978310";
 
-    await issueOtp(t, email, code, Date.now() - 1);
+    await issueOtp(t, email, userId, code, Date.now() - 1);
     expect((await storedOtp(t, email))!.otp).toBe(await hashOtp(code));
 
     await expect(
@@ -135,20 +150,23 @@ describe("emailed OTPs are hashed at rest", () => {
     await seedProfile(t, userId, "client");
     const asUser = t.withIdentity({ subject: `${userId}|otp-session` });
 
-    await issueOtp(t, email, "111222");
-    await issueOtp(t, email, "333444");
+    await issueOtp(t, email, userId, "111222");
+    await issueOtp(t, email, userId, "333444");
 
     // Only one row exists, for the newest code.
     const rows = await t.run((ctx) => ctx.db.query("emailVerifications").collect());
     expect(rows).toHaveLength(1);
     expect(rows[0].otp).toBe(await hashOtp("333444"));
 
-    await expect(
-      asUser.mutation(api.verification.verifyClientEmail, { email, otp: "111222" })
-    ).rejects.toThrow(/invalid otp/i);
+    const superseded = await asUser.mutation(api.verification.verifyClientEmail, {
+      email,
+      otp: "111222",
+    });
+    expect(superseded.success).toBe(false);
+    expect(superseded.error).toMatch(/invalid otp/i);
     await expect(
       asUser.mutation(api.verification.verifyClientEmail, { email, otp: "333444" })
-    ).resolves.toBe(true);
+    ).resolves.toEqual({ success: true });
   });
 
   it("burns the freelancer college-email code but keeps the verified marker", async () => {
@@ -159,18 +177,21 @@ describe("emailed OTPs are hashed at rest", () => {
     const asUser = t.withIdentity({ subject: `${userId}|otp-session` });
     const code = "606060";
 
-    await issueOtp(t, email, code);
+    await issueOtp(t, email, userId, code);
     await expect(
       asUser.mutation(api.verification.verifyOtp, { email, otp: code })
-    ).resolves.toBe(true);
+    ).resolves.toEqual({ success: true });
 
     // The row survives because submitting a verification request checks
     // `verified`, but the digest is gone so the code cannot be presented again.
     const row = await storedOtp(t, email);
     expect(row!.verified).toBe(true);
     expect(row!.otp).toBe("");
-    await expect(
-      asUser.mutation(api.verification.verifyOtp, { email, otp: code })
-    ).rejects.toThrow(/invalid otp/i);
+    const replay = await asUser.mutation(api.verification.verifyOtp, {
+      email,
+      otp: code,
+    });
+    expect(replay.success).toBe(false);
+    expect(replay.error).toMatch(/invalid otp/i);
   });
 });

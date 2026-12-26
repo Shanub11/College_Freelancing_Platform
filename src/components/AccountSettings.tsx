@@ -74,7 +74,11 @@ export function AccountSettings({ profile }: { profile: any }) {
     if (!account?.email) return;
     setBusy("verify");
     try {
-      await verifyEmail({ email: account.email, otp: otp.trim() });
+      const result = await verifyEmail({ email: account.email, otp: otp.trim() });
+      if (!result.success) {
+        toast.error(result.error || "Invalid code.");
+        return;
+      }
       toast.success("Email verified!");
       setOtp("");
       setOtpSent(false);
@@ -123,7 +127,11 @@ export function AccountSettings({ profile }: { profile: any }) {
     e.preventDefault();
     setBusy("confirm-email");
     try {
-      await confirmEmailChange({ newEmail: newEmail.trim(), otp: emailOtp.trim() });
+      const result = await confirmEmailChange({ newEmail: newEmail.trim(), otp: emailOtp.trim() });
+      if (!result.success) {
+        toast.error(result.error || "Could not confirm the email change.");
+        return;
+      }
       toast.success("Email updated.");
       setNewEmail("");
       setEmailOtp("");
