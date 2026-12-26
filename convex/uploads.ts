@@ -11,10 +11,12 @@ import { internal } from "./_generated/api";
  *   npx convex run uploads:backfillUploads '{}'
  * (or run uploads:backfillUploads from the Convex dashboard).
  *
- * It processes each table in pages of `batchSize` rows and schedules the next
- * page until every table is done. Verification documents are processed first
- * and win any conflict where two users reference the same file; conflicts are
- * logged with console.warn.
+ * Each run processes one page of one table (the stage), then schedules the
+ * next page of the same table, or the first page of the next table when the
+ * current one is done. Real Convex allows only one paginated query per
+ * function, so the work is split across scheduled runs. Verification documents
+ * are processed first and win any conflict where two users reference the same
+ * file; conflicts are logged with console.warn.
  */
 
 const STAGES = [
@@ -30,18 +32,6 @@ const STAGES = [
 type Stage = (typeof STAGES)[number];
 
 const cursorValidator = v.optional(v.union(v.string(), v.null()));
-
-const cursorsValidator = v.optional(
-  v.object({
-    verificationRequests: cursorValidator,
-    profiles: cursorValidator,
-    gigs: cursorValidator,
-    orders: cursorValidator,
-    projectRequests: cursorValidator,
-    proposals: cursorValidator,
-    messages: cursorValidator,
-  })
-);
 
 async function recordUpload(
   ctx: MutationCtx,
@@ -120,40 +110,42 @@ async function backfillDocument(ctx: MutationCtx, stage: Stage, doc: any) {
 
 export const backfillUploads = internalMutation({
   args: {
-    cursors: cursorsValidator,
+    stage: v.optional(v.string()),
+    cursor: cursorValidator,
     batchSize: v.optional(v.number()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
     const batchSize = args.batchSize ?? 100;
-    const nextCursors: Record<string, string | null> = {};
-    let more = false;
+    const stageName = args.stage ?? STAGES[0];
+    const stageIndex = STAGES.indexOf(stageName as Stage);
+    if (stageIndex === -1) {
+      throw new Error(`Unknown backfill stage: ${stageName}`);
+    }
+    const stage = STAGES[stageIndex];
 
-    for (const stage of STAGES) {
-      const current = args.cursors?.[stage];
-      // null means this table was already finished in an earlier run.
-      if (current === null) {
-        nextCursors[stage] = null;
-        continue;
-      }
-      const page = await (ctx.db.query(stage) as any).paginate({
-        numItems: batchSize,
-        cursor: current ?? null,
-      });
-      for (const doc of page.page) {
-        await backfillDocument(ctx, stage, doc);
-      }
-      if (page.isDone) {
-        nextCursors[stage] = null;
-      } else {
-        nextCursors[stage] = page.continueCursor;
-        more = true;
-      }
+    const page = await (ctx.db.query(stage) as any).paginate({
+      numItems: batchSize,
+      cursor: args.cursor ?? null,
+    });
+    for (const doc of page.page) {
+      await backfillDocument(ctx, stage, doc);
     }
 
-    if (more) {
+    if (!page.isDone) {
       await ctx.scheduler.runAfter(0, internal.uploads.backfillUploads, {
-        cursors: nextCursors as any,
+        stage,
+        cursor: page.continueCursor,
+        batchSize,
+      });
+      return null;
+    }
+
+    const nextStage = STAGES[stageIndex + 1];
+    if (nextStage) {
+      await ctx.scheduler.runAfter(0, internal.uploads.backfillUploads, {
+        stage: nextStage,
+        cursor: null,
         batchSize,
       });
     }
