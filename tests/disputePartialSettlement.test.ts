@@ -153,15 +153,16 @@ async function seedDisputedOrder(t: Harness, opts: Scenario = {}) {
 }
 
 describe("partial dispute settlement", () => {
-  it("refunds the disputed part, releases the rest and records both amounts", async () => {
+  it("refunds the amount the admin enters, releases the rest and records both amounts", async () => {
     const t = convexTest(schema, modules);
     const adminId = await seedAdmin(t, "partial-admin@college.edu");
     const { clientId, freelancerId, orderId, paymentId, disputeId } =
-      await seedDisputedOrder(t, { orderPrice: 1000, disputeAmount: 300 });
+      await seedDisputedOrder(t, { orderPrice: 1000, disputeAmount: 900 });
 
     await asUser(t, adminId).mutation(api.disputes.resolveDispute, {
       disputeId,
       resolution: "resolved_partial",
+      refundAmount: 300,
       notes: "₹300 refunded for the missing section; the rest stands.",
     });
     await drain(t);
@@ -252,67 +253,69 @@ describe("partial dispute settlement", () => {
     );
   });
 
-  it("treats a zero amount as a full release", async () => {
+  it("rejects a zero or negative refund amount without moving money", async () => {
     const t = convexTest(schema, modules);
     const adminId = await seedAdmin(t, "zero-admin@college.edu");
     const { orderId, paymentId, disputeId } = await seedDisputedOrder(t, {
       orderPrice: 1000,
-      disputeAmount: 0,
+      disputeAmount: 300,
     });
 
-    await asUser(t, adminId).mutation(api.disputes.resolveDispute, {
-      disputeId,
-      resolution: "resolved_partial",
-      notes: "Nothing to refund; release the whole escrow.",
-    });
+    for (const refundAmount of [0, -50]) {
+      await expect(
+        asUser(t, adminId).mutation(api.disputes.resolveDispute, {
+          disputeId,
+          resolution: "resolved_partial",
+          refundAmount,
+          notes: "Not a valid partial refund.",
+        })
+      ).rejects.toThrow(/greater than zero/i);
+    }
+
     await drain(t);
-
-    expect((await t.run((ctx) => ctx.db.get(disputeId)))!.status).toBe(
-      "resolved_release"
-    );
     expect(razorpay.refund).not.toHaveBeenCalled();
-    expect(razorpay.transfer).toHaveBeenCalledTimes(1);
-    expect(razorpay.transfer).toHaveBeenCalledWith("pay_partial_1000", {
-      transfers: [
-        {
-          account: "acc_partial_test",
-          amount: 90_000,
-          currency: "INR",
-        },
-      ],
-    });
-    expect((await t.run((ctx) => ctx.db.get(paymentId)))!.status).toBe("released");
-    expect((await t.run((ctx) => ctx.db.get(orderId)))!.status).toBe("completed");
+    expect(razorpay.transfer).not.toHaveBeenCalled();
+    expect((await t.run((ctx) => ctx.db.get(disputeId)))!.status).toBe("open");
+    expect((await t.run((ctx) => ctx.db.get(orderId)))!.status).toBe("disputed");
+    expect((await t.run((ctx) => ctx.db.get(paymentId)))!.status).toBe("funded");
   });
 
-  it("routes an amount equal to the order total to the full refund path", async () => {
+  it("rejects a missing refund amount and one that is not below the order price", async () => {
     const t = convexTest(schema, modules);
     const adminId = await seedAdmin(t, "full-admin@college.edu");
     const { orderId, paymentId, disputeId } = await seedDisputedOrder(t, {
       orderPrice: 1000,
-      disputeAmount: 1000,
+      disputeAmount: 300,
     });
 
-    await asUser(t, adminId).mutation(api.disputes.resolveDispute, {
-      disputeId,
-      resolution: "resolved_partial",
-      notes: "The whole order is disputed; refund it in full.",
-    });
+    await expect(
+      asUser(t, adminId).mutation(api.disputes.resolveDispute, {
+        disputeId,
+        resolution: "resolved_partial",
+        notes: "No amount entered by the admin.",
+      })
+    ).rejects.toThrow(/refund amount/i);
+
+    for (const refundAmount of [1000, 1500]) {
+      await expect(
+        asUser(t, adminId).mutation(api.disputes.resolveDispute, {
+          disputeId,
+          resolution: "resolved_partial",
+          refundAmount,
+          notes: "The whole order or more is not a partial refund.",
+        })
+      ).rejects.toThrow(/less than the order price/i);
+    }
+
     await drain(t);
-
-    expect((await t.run((ctx) => ctx.db.get(disputeId)))!.status).toBe(
-      "resolved_refund"
-    );
-    expect(razorpay.refund).toHaveBeenCalledTimes(1);
-    expect(razorpay.refund).toHaveBeenCalledWith("pay_partial_1000", {
-      amount: 100_000,
-    });
+    expect(razorpay.refund).not.toHaveBeenCalled();
     expect(razorpay.transfer).not.toHaveBeenCalled();
-    expect((await t.run((ctx) => ctx.db.get(paymentId)))!.status).toBe("refunded");
-    expect((await t.run((ctx) => ctx.db.get(orderId)))!.status).toBe("cancelled");
+    expect((await t.run((ctx) => ctx.db.get(disputeId)))!.status).toBe("open");
+    expect((await t.run((ctx) => ctx.db.get(orderId)))!.status).toBe("disputed");
+    expect((await t.run((ctx) => ctx.db.get(paymentId)))!.status).toBe("funded");
   });
 
-  it("never over-refunds when the stored amount exceeds the order total", async () => {
+  it("uses the admin's refund amount and ignores the amount typed on the ticket", async () => {
     const t = convexTest(schema, modules);
     const adminId = await seedAdmin(t, "over-admin@college.edu");
     const { paymentId, disputeId } = await seedDisputedOrder(t, {
@@ -323,17 +326,20 @@ describe("partial dispute settlement", () => {
     await asUser(t, adminId).mutation(api.disputes.resolveDispute, {
       disputeId,
       resolution: "resolved_partial",
-      notes: "Stale/incorrect amount on the ticket; cap it.",
+      refundAmount: 300,
+      notes: "The ticket amount was wrong; the admin entered ₹300.",
     });
     await drain(t);
 
-    // Clamped to a single full refund of the payment amount, never more.
     expect(razorpay.refund).toHaveBeenCalledTimes(1);
     expect(razorpay.refund).toHaveBeenCalledWith("pay_partial_1000", {
-      amount: 100_000,
+      amount: 30_000,
+      reverse_all: 0,
     });
-    expect(razorpay.transfer).not.toHaveBeenCalled();
-    expect((await t.run((ctx) => ctx.db.get(paymentId)))!.status).toBe("refunded");
+    expect(razorpay.transfer).toHaveBeenCalledTimes(1);
+    const payment = (await t.run((ctx) => ctx.db.get(paymentId)))!;
+    expect(payment.status).toBe("partially_settled");
+    expect(payment.refundedAmount).toBe(300);
   });
 
   it("refuses to settle when the payment is not funded, changing nothing", async () => {
@@ -348,6 +354,7 @@ describe("partial dispute settlement", () => {
       asUser(t, adminId).mutation(api.disputes.resolveDispute, {
         disputeId,
         resolution: "resolved_partial",
+        refundAmount: 300,
         notes: "Try to split an unpaid order.",
       })
     ).rejects.toThrow(/not in a refundable state/i);
@@ -371,6 +378,7 @@ describe("partial dispute settlement", () => {
       asUser(t, adminId).mutation(api.disputes.resolveDispute, {
         disputeId: noPayment.disputeId,
         resolution: "resolved_partial",
+        refundAmount: 300,
         notes: "There is no payment for this order.",
       })
     ).rejects.toThrow(/not in a refundable state/i);
@@ -380,6 +388,7 @@ describe("partial dispute settlement", () => {
       asUser(t, withPayment.clientId).mutation(api.disputes.resolveDispute, {
         disputeId: withPayment.disputeId,
         resolution: "resolved_partial",
+        refundAmount: 300,
         notes: "A client trying to settle their own dispute.",
       })
     ).rejects.toThrow(/admin/i);

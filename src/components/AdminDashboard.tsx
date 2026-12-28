@@ -261,6 +261,7 @@ export function TicketsList({ adminId, onOpenChat }: { adminId?: Id<"users">, on
   const updateContactStatus = useMutation(api.contact.updateContactStatus);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [resolutionNotes, setResolutionNotes] = useState("");
+  const [partialRefundAmount, setPartialRefundAmount] = useState("");
 
   const handleResolve = async (
     disputeId: Id<"disputes">,
@@ -268,18 +269,42 @@ export function TicketsList({ adminId, onOpenChat }: { adminId?: Id<"users">, on
       | "resolved_refund"
       | "resolved_release"
       | "resolved_general"
-      | "resolved_partial"
+      | "resolved_partial",
+    orderPrice?: number
   ) => {
     if (!resolutionNotes.trim()) {
       toast.error("Please provide resolution notes");
       return;
     }
 
+    let refundAmount: number | undefined;
+    if (resolution === "resolved_partial") {
+      refundAmount = Number(partialRefundAmount);
+      if (
+        !partialRefundAmount.trim() ||
+        !Number.isFinite(refundAmount) ||
+        refundAmount <= 0
+      ) {
+        toast.error("Enter a partial refund amount greater than zero");
+        return;
+      }
+      if (orderPrice !== undefined && refundAmount >= orderPrice) {
+        toast.error("The partial refund amount must be less than the order price");
+        return;
+      }
+    }
+
     try {
-      await resolveDispute({ disputeId, resolution, notes: resolutionNotes });
+      await resolveDispute({
+        disputeId,
+        resolution,
+        notes: resolutionNotes,
+        ...(refundAmount !== undefined ? { refundAmount } : {}),
+      });
       toast.success("Ticket resolved successfully!");
       setResolvingId(null);
       setResolutionNotes("");
+      setPartialRefundAmount("");
     } catch (err: any) {
       toast.error(err.message || "Failed to resolve ticket");
     }
@@ -415,18 +440,41 @@ export function TicketsList({ adminId, onOpenChat }: { adminId?: Id<"users">, on
                       <button onClick={() => handleResolve(dispute._id, "resolved_general")} className="btn-secondary">
                         Dismiss, keep escrow
                       </button>
-                      {/* Split escrow: refund the disputed portion, release the
-                          rest. Only offered when a disputed amount exists. */}
-                      {typeof dispute.amount === "number" &&
-                        dispute.amount > 0 &&
-                        dispute.orderId && (
+                      {/* Split escrow: the admin enters the refund amount and
+                          the rest is released. The server validates it. */}
+                      {dispute.orderId && (
+                        <div className="flex flex-wrap items-end gap-2">
+                          <div>
+                            <label
+                              className="field-label"
+                              htmlFor={`partial-refund-${dispute._id}`}
+                            >
+                              Partial refund amount (₹)
+                            </label>
+                            <input
+                              id={`partial-refund-${dispute._id}`}
+                              type="number"
+                              min="1"
+                              value={partialRefundAmount}
+                              onChange={(e) => setPartialRefundAmount(e.target.value)}
+                              className="input-field w-32 !py-1.5 !text-sm"
+                              placeholder="Amount"
+                            />
+                          </div>
                           <button
-                            onClick={() => handleResolve(dispute._id, "resolved_partial")}
+                            onClick={() =>
+                              handleResolve(
+                                dispute._id,
+                                "resolved_partial",
+                                dispute.order?.price
+                              )
+                            }
                             className="btn-secondary"
                           >
-                            Refund ₹{dispute.amount}, release rest
+                            Refund entered amount, release rest
                           </button>
-                        )}
+                        </div>
+                      )}
                       {/* Money can only move for a dispute tied to an order
                           with escrow; the backend rejects the rest. */}
                       {dispute.orderId && (

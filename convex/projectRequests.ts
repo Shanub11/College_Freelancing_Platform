@@ -171,6 +171,11 @@ export const createProposal = mutation({
 
     }
 
+    // Proposals are only accepted while the project is still open for work.
+    if (project.status !== "open") {
+      throw new ConvexError("This project is not open for proposals.");
+    }
+
 
 
     const existingProposal = await ctx.db

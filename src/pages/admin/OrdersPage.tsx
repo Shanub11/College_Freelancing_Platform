@@ -58,22 +58,28 @@ function StuckSettlements() {
               </p>
             </div>
             <div className="flex shrink-0 gap-2">
-              {payment.status === "releasing" && (
-                <button
-                  disabled={busy === payment._id}
-                  onClick={() => run(payment._id, "reverse")}
-                  className="btn-ghost btn-sm text-[var(--warning-fg)]"
-                >
-                  Refund instead
-                </button>
+              {payment.status === "releasing" || payment.status === "refunding" ? (
+                <>
+                  {payment.status === "releasing" && (
+                    <button
+                      disabled={busy === payment._id}
+                      onClick={() => run(payment._id, "reverse")}
+                      className="btn-ghost btn-sm text-[var(--warning-fg)]"
+                    >
+                      Refund instead
+                    </button>
+                  )}
+                  <button
+                    disabled={busy === payment._id}
+                    onClick={() => run(payment._id)}
+                    className="btn-secondary btn-sm"
+                  >
+                    {busy === payment._id ? "Reconciling…" : "Reconcile"}
+                  </button>
+                </>
+              ) : (
+                <span className="badge-warning">Manual review</span>
               )}
-              <button
-                disabled={busy === payment._id}
-                onClick={() => run(payment._id)}
-                className="btn-secondary btn-sm"
-              >
-                {busy === payment._id ? "Reconciling…" : "Reconcile"}
-              </button>
             </div>
           </div>
         ))}

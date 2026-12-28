@@ -434,6 +434,54 @@ describe("disputes and support tickets", () => {
     await drain(t);
   });
 
+  it("ties an order dispute to the order's project, not a supplied projectId", async () => {
+    const t = convexTest(schema, modules);
+    const clientId = await seedUser(t, "project-tie-client@college.edu");
+    const freelancerId = await seedUser(t, "project-tie-freelancer@college.edu");
+    const makeProject = (title: string) =>
+      t.run((ctx) =>
+        ctx.db.insert("projectRequests", {
+          clientId,
+          title,
+          description: "A long enough project description for the test",
+          category: "dev",
+          deadline: Date.now() + 7 * 24 * 60 * 60 * 1000,
+          skills: [],
+          status: "open",
+          proposalCount: 0,
+        })
+      );
+    const orderProjectId = await makeProject("Order project");
+    const otherProjectId = await makeProject("Other project");
+    const orderId = await t.run((ctx) =>
+      ctx.db.insert("orders", {
+        clientId,
+        freelancerId,
+        projectId: orderProjectId,
+        title: "Landing page build",
+        description: "Build a marketing landing page",
+        price: 1000,
+        deliveryTime: 3,
+        status: "active",
+      })
+    );
+
+    const disputeId = await asUser(t, clientId).mutation(api.disputes.openDispute, {
+      orderId,
+      projectId: otherProjectId,
+      reason: "The delivered page does not match the order brief.",
+      amount: 300,
+    });
+    await drain(t);
+
+    const dispute = (await t.run((ctx) => ctx.db.get(disputeId)))!;
+    expect(dispute.projectId).toBe(orderProjectId);
+    expect((await t.run((ctx) => ctx.db.get(orderProjectId)))!.status).toBe(
+      "disputed"
+    );
+    expect((await t.run((ctx) => ctx.db.get(otherProjectId)))!.status).toBe("open");
+  });
+
   it("shows an order-originated support message in the same admin queue", async () => {
     const t = convexTest(schema, modules);
     const clientId = await seedUser(t, "client4@college.edu");

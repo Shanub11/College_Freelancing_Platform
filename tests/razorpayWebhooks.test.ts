@@ -83,15 +83,18 @@ function sign(body: string, secret = WEBHOOK_SECRET) {
 async function postEvent(
   t: Harness,
   event: Record<string, unknown>,
-  signature?: string
+  signature?: string,
+  eventId?: string
 ) {
   const body = JSON.stringify(event);
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+    "x-razorpay-signature": signature ?? sign(body),
+  };
+  if (eventId) headers["x-razorpay-event-id"] = eventId;
   return t.fetch("/razorpay", {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-razorpay-signature": signature ?? sign(body),
-    },
+    headers,
     body,
   });
 }
@@ -320,6 +323,146 @@ describe("razorpay webhook", () => {
       payload: {},
     });
     expect(response.status).toBe(200);
+    await drain(t);
+  });
+
+  it("processes two different events for one payment when each has its own event id header", async () => {
+    const t = convexTest(schema, modules);
+    const { paymentId } = await seedOrderAndPayment(t, {
+      status: "funded",
+      razorpayOrderId: "order_two_refunds",
+      razorpayPaymentId: "pay_two_refunds",
+    });
+
+    // Two refund events for the same payment. The body has no event id, so the
+    // x-razorpay-event-id header is what keeps them distinct.
+    const first = {
+      event: "refund.created",
+      payload: {
+        payment: { entity: { id: "pay_two_refunds" } },
+        refund: {
+          entity: {
+            id: "rfnd_first",
+            payment_id: "pay_two_refunds",
+            amount: 40_000,
+            status: "created",
+          },
+        },
+      },
+    };
+    const second = {
+      event: "refund.created",
+      payload: {
+        payment: { entity: { id: "pay_two_refunds" } },
+        refund: {
+          entity: {
+            id: "rfnd_second",
+            payment_id: "pay_two_refunds",
+            amount: 20_000,
+            status: "created",
+          },
+        },
+      },
+    };
+
+    expect((await postEvent(t, first, undefined, "evt_refund_first")).status).toBe(200);
+    expect((await postEvent(t, second, undefined, "evt_refund_second")).status).toBe(200);
+
+    const events = await t.run((ctx) =>
+      ctx.db.query("razorpayWebhookEvents").collect()
+    );
+    expect(events.map((row) => row.eventId).sort()).toEqual([
+      "evt_refund_first",
+      "evt_refund_second",
+    ]);
+    expect((await t.run((ctx) => ctx.db.get(paymentId)))!.status).toBe(
+      "partially_refunded"
+    );
+    await drain(t);
+  });
+
+  it("processes the same event twice only once using the event id header", async () => {
+    const t = convexTest(schema, modules);
+    const { clientId, paymentId } = await seedOrderAndPayment(t, {
+      status: "pending",
+      razorpayOrderId: "order_dup_header",
+    });
+
+    const event = {
+      event: "payment.failed",
+      payload: {
+        payment: {
+          entity: {
+            id: "pay_dup_header",
+            order_id: "order_dup_header",
+            error_description: "Card declined",
+          },
+        },
+      },
+    };
+
+    expect((await postEvent(t, event, undefined, "evt_dup_header")).status).toBe(200);
+    expect((await postEvent(t, event, undefined, "evt_dup_header")).status).toBe(200);
+
+    expect((await t.run((ctx) => ctx.db.get(paymentId)))!.status).toBe("failed");
+    const events = await t.run((ctx) =>
+      ctx.db.query("razorpayWebhookEvents").collect()
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0].eventId).toBe("evt_dup_header");
+    const notes = await t.run((ctx) =>
+      ctx.db
+        .query("notifications")
+        .withIndex("by_user", (q) => q.eq("userId", clientId))
+        .collect()
+    );
+    expect(notes.filter((row) => row.type === "payment_failed")).toHaveLength(1);
+    await drain(t);
+  });
+
+  it("falls back to event type and body hash when the event id header is missing", async () => {
+    const t = convexTest(schema, modules);
+    await seedOrderAndPayment(t, {
+      status: "pending",
+      razorpayOrderId: "order_body_hash",
+    });
+
+    const event = {
+      event: "payment.failed",
+      payload: {
+        payment: {
+          entity: {
+            id: "pay_body_hash",
+            order_id: "order_body_hash",
+            error_description: "Card declined",
+          },
+        },
+      },
+    };
+    const differentEvent = {
+      event: "payment.failed",
+      payload: {
+        payment: {
+          entity: {
+            id: "pay_body_hash",
+            order_id: "order_body_hash",
+            error_description: "Insufficient funds",
+          },
+        },
+      },
+    };
+
+    await postEvent(t, event);
+    await postEvent(t, event);
+    await postEvent(t, differentEvent);
+
+    const events = await t.run((ctx) =>
+      ctx.db.query("razorpayWebhookEvents").collect()
+    );
+    expect(events).toHaveLength(2);
+    expect(events.every((row) => row.eventId.startsWith("payment.failed:"))).toBe(
+      true
+    );
     await drain(t);
   });
 });

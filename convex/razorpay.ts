@@ -82,14 +82,15 @@ export const handleRazorpayWebhook = httpAction(async (ctx, request) => {
     const event = JSON.parse(body);
     const eventType = typeof event.event === "string" ? event.event : "unknown";
     const bodyHash = await sha256Hex(body);
+    // Razorpay sends a unique id per event in this header. The payment or
+    // account id in the body is not unique: two refund events for the same
+    // payment would collapse into one event id. Only fall back to the body
+    // hash when the header is missing, so identical redeliveries still dedupe.
+    const headerEventId = request.headers.get("x-razorpay-event-id")?.trim();
     const providerEventId =
-      typeof event.id === "string"
-        ? event.id
-        : typeof event.payload?.payment?.entity?.id === "string"
-          ? `${eventType}:${event.payload.payment.entity.id}`
-          : typeof event.payload?.account?.entity?.id === "string"
-            ? `${eventType}:${event.payload.account.entity.id}`
-            : `${eventType}:${bodyHash}`;
+      headerEventId && headerEventId.length > 0
+        ? headerEventId
+        : `${eventType}:${bodyHash}`;
 
     claimedEventId = providerEventId;
 

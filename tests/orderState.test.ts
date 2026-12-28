@@ -583,6 +583,7 @@ describe("dispute resolution on an already final order", () => {
     await asUser(t, adminId).mutation(api.disputes.resolveDispute, {
       disputeId,
       resolution: "resolved_partial",
+      refundAmount: 300,
       notes: "The order was already completed; retrying the split settlement.",
     });
 

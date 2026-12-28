@@ -94,6 +94,9 @@ export const acceptProposal = mutation({
     if (project?.clientId !== userId) {
       throw new Error("You are not authorized to accept proposals for this project.");
     }
+    if (project.status !== "open") {
+      throw new Error("This project is not open for accepting proposals.");
+    }
 
     // Placing an order requires a trusted address, same as direct hiring.
     const acceptingProfile = await ctx.db

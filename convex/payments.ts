@@ -2,7 +2,11 @@ import { v } from "convex/values";
 import { query, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { requireAdmin } from "./adminHelpers";
-import { canTransitionOrder, transitionOrder } from "./lib/orderState";
+import {
+  canTransitionOrder,
+  isFinalOrderStatus,
+  transitionOrder,
+} from "./lib/orderState";
 
 export const claimRazorpayWebhookEvent = internalMutation({
   args: {
@@ -1020,9 +1024,33 @@ export const applyProviderRefund = internalMutation({
 });
 
 /**
- * Admin tooling: payments that have been claimed for a release/refund but never
- * reached a terminal state. Provider calls are retried only after a human looks
- * at them, because an ambiguous transfer/refund must never be repeated blindly.
+ * Old `pending` payments for the scheduled reconciliation job. Only rows that
+ * have been waiting long enough to be sure the checkout is abandoned are
+ * returned, so a payment still in progress is never raced.
+ */
+export const listStalePendingPayments = internalQuery({
+  args: { olderThanMinutes: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    const thresholdMs = Math.max(1, args.olderThanMinutes ?? 15) * 60 * 1000;
+    const cutoff = Date.now() - thresholdMs;
+    const pending = await ctx.db
+      .query("payments")
+      .withIndex("by_status", (q) => q.eq("status", "pending"))
+      .take(200);
+
+    return pending.filter(
+      (payment) =>
+        !payment.deletedAt &&
+        (payment.statusUpdatedAt ?? payment._creationTime) <= cutoff
+    );
+  },
+});
+
+/**
+ * Admin tooling: payments that need a human look. This covers claimed releases
+ * and refunds that never reached a terminal state, final orders whose escrow is
+ * still `funded`, and non-final orders left `partially_refunded`. It is a
+ * read-only list; no money moves from this query.
  */
 export const getStuckPayments = query({
   args: { olderThanMinutes: v.optional(v.number()) },
@@ -1033,21 +1061,57 @@ export const getStuckPayments = query({
       Math.max(1, args.olderThanMinutes ?? 10) * 60 * 1000;
     const cutoff = Date.now() - thresholdMs;
 
-    const [releasing, refunding] = await Promise.all([
-      ctx.db
-        .query("payments")
-        .withIndex("by_status", (q) => q.eq("status", "releasing"))
-        .take(100),
-      ctx.db
-        .query("payments")
-        .withIndex("by_status", (q) => q.eq("status", "refunding"))
-        .take(100),
-    ]);
+    const [releasing, refunding, funded, partiallyRefunded] =
+      await Promise.all([
+        ctx.db
+          .query("payments")
+          .withIndex("by_status", (q) => q.eq("status", "releasing"))
+          .take(100),
+        ctx.db
+          .query("payments")
+          .withIndex("by_status", (q) => q.eq("status", "refunding"))
+          .take(100),
+        ctx.db
+          .query("payments")
+          .withIndex("by_status", (q) => q.eq("status", "funded"))
+          .take(200),
+        ctx.db
+          .query("payments")
+          .withIndex("by_status", (q) => q.eq("status", "partially_refunded"))
+          .take(200),
+      ]);
 
-    const stuck = [...releasing, ...refunding].filter(
+    const inFlight = [...releasing, ...refunding].filter(
       (payment) =>
         (payment.statusUpdatedAt ?? payment._creationTime) <= cutoff
     );
+
+    const fundedOnFinalOrders = [];
+    for (const payment of funded) {
+      const order = await ctx.db.get(payment.orderId);
+      if (order && isFinalOrderStatus(order.status)) {
+        fundedOnFinalOrders.push(payment);
+      }
+    }
+
+    const partialOnOpenOrders = [];
+    for (const payment of partiallyRefunded) {
+      const order = await ctx.db.get(payment.orderId);
+      if (order && !isFinalOrderStatus(order.status)) {
+        partialOnOpenOrders.push(payment);
+      }
+    }
+
+    const seen = new Set<string>();
+    const stuck = [
+      ...inFlight,
+      ...fundedOnFinalOrders,
+      ...partialOnOpenOrders,
+    ].filter((payment) => {
+      if (seen.has(payment._id)) return false;
+      seen.add(payment._id);
+      return true;
+    });
 
     return await Promise.all(
       stuck.map(async (payment) => {

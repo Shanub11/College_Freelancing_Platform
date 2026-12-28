@@ -115,7 +115,9 @@ export const openDispute = mutation({
       }
 
       const disputeId = await ctx.db.insert("disputes", {
-        projectId: args.projectId || order.projectId,
+        // An order dispute always belongs to the order's own project. Never
+        // trust a project id supplied by the caller for an order ticket.
+        projectId: order.projectId,
         orderId: args.orderId,
         creatorId: userId,
         reason: args.reason,
@@ -351,11 +353,12 @@ export const resolveDispute = mutation({
       v.literal("resolved_refund"),
       v.literal("resolved_release"),
       v.literal("resolved_general"),
-      // Refund the disputed portion and release the rest. `dispute.amount` is
-      // the refund; zero and >= the order total fall back to the full paths.
+      // Refund the amount the admin entered and release the rest.
       v.literal("resolved_partial")
     ),
     notes: v.string(),
+    // Refund amount in rupees entered by the admin for a partial settlement.
+    refundAmount: v.optional(v.number()),
   },
   returns: v.id("disputes"),
   handler: async (ctx, args) => {
@@ -366,10 +369,10 @@ export const resolveDispute = mutation({
 
     if (dispute.status !== "open") throw new Error("Dispute is already resolved");
 
-    // A partial settlement is a refund of `dispute.amount` plus a release of
-    // the rest through the existing claim/refund/transfer helpers. A zero
-    // amount is a full release and an amount at or above the order total is a
-    // full refund — neither is partial, so they reuse those paths exactly.
+    // A partial settlement is a refund of the amount the admin enters plus a
+    // release of the rest through the existing claim/refund/transfer helpers.
+    // The amount typed on the ticket is only a claim; it is never trusted as
+    // the payout instruction.
     let resolution: typeof args.resolution = args.resolution;
     let partialRefund = 0;
     if (resolution === "resolved_partial") {
@@ -378,38 +381,47 @@ export const resolveDispute = mutation({
         throw new Error("Only an order dispute can be settled partially.");
       }
 
-      const requested = Math.round(dispute.amount ?? 0);
-      if (!Number.isFinite(requested) || requested >= disputedOrder.price) {
-        resolution = "resolved_refund";
-      } else if (requested <= 0) {
-        resolution = "resolved_release";
-      } else {
-        // Refuse to close the ticket unless the money can actually move: the
-        // action must not fail after the dispute has been marked resolved.
-        const payment = await ctx.runQuery(internal.payments.getPaymentByOrderId, {
-          orderId: disputedOrder._id,
-        });
-        if (
-          !payment ||
-          payment.status !== "funded" ||
-          !payment.razorpayPaymentId
-        ) {
-          throw new Error("This order's payment is not in a refundable state.");
-        }
-        const { freelancerProfile } = await ctx.runQuery(
-          internal.payments.getOrderAndFreelancer,
-          { orderId: disputedOrder._id }
+      const requested = Math.round(args.refundAmount ?? Number.NaN);
+      if (
+        args.refundAmount === undefined ||
+        !Number.isFinite(requested) ||
+        requested <= 0
+      ) {
+        throw new Error(
+          "The partial refund amount must be greater than zero and less than the order price."
         );
-        if (
-          !freelancerProfile?.razorpayAccountId ||
-          !freelancerProfile.isPayoutReady
-        ) {
-          throw new Error(
-            "The freelancer's payout account is not ready for a split settlement."
-          );
-        }
-        partialRefund = requested;
       }
+      if (requested >= disputedOrder.price) {
+        throw new Error(
+          "The partial refund amount must be less than the order price."
+        );
+      }
+
+      // Refuse to close the ticket unless the money can actually move: the
+      // action must not fail after the dispute has been marked resolved.
+      const payment = await ctx.runQuery(internal.payments.getPaymentByOrderId, {
+        orderId: disputedOrder._id,
+      });
+      if (
+        !payment ||
+        payment.status !== "funded" ||
+        !payment.razorpayPaymentId
+      ) {
+        throw new Error("This order's payment is not in a refundable state.");
+      }
+      const { freelancerProfile } = await ctx.runQuery(
+        internal.payments.getOrderAndFreelancer,
+        { orderId: disputedOrder._id }
+      );
+      if (
+        !freelancerProfile?.razorpayAccountId ||
+        !freelancerProfile.isPayoutReady
+      ) {
+        throw new Error(
+          "The freelancer's payout account is not ready for a split settlement."
+        );
+      }
+      partialRefund = requested;
     }
 
     // Money-moving resolutions are only meaningful for an order that has an

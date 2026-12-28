@@ -80,10 +80,17 @@ async function seedAdmin(t: Harness, email: string) {
 }
 
 type Scenario = {
-  status: "releasing" | "refunding";
+  status: "releasing" | "refunding" | "funded" | "partially_refunded";
   intent?: "release" | "refund" | "partial" | "unapplied_capture";
   statusUpdatedAt?: number;
-  orderStatus?: "active" | "completed" | "cancelled";
+  orderStatus?:
+    | "pending_payment"
+    | "active"
+    | "submitted"
+    | "disputed"
+    | "completed"
+    | "cancelled";
+  refundedAmount?: number;
 };
 
 let counter = 0;
@@ -127,9 +134,16 @@ async function seedPayment(t: Harness, scenario: Scenario) {
       amount: 1000,
       status: scenario.status,
       statusUpdatedAt: scenario.statusUpdatedAt ?? Date.now() - 60 * 60 * 1000,
-      settlementIntent: scenario.intent ?? (scenario.status === "releasing" ? "release" : "refund"),
+      settlementIntent:
+        scenario.intent ??
+        (scenario.status === "releasing"
+          ? "release"
+          : scenario.status === "refunding"
+            ? "refund"
+            : undefined),
       pendingRefundedAmount: scenario.intent === "partial" ? 300 : undefined,
       pendingReleasedAmount: scenario.intent === "partial" ? 630 : undefined,
+      refundedAmount: scenario.refundedAmount,
     })
   );
   return { clientId, freelancerId, orderId, paymentId, razorpayPaymentId };
@@ -185,6 +199,51 @@ describe("admin stuck-payment recovery", () => {
     await expect(
       asUser(t, staleRelease.clientId).query(api.payments.getStuckPayments, {})
     ).rejects.toThrow(/admin/i);
+  });
+
+  it("also lists final orders with funded escrow and non-final orders left partially refunded", async () => {
+    const t = convexTest(schema, modules);
+    const adminId = await seedAdmin(t, "stuck-admin-extended@college.edu");
+    const completedFunded = await seedPayment(t, {
+      status: "funded",
+      orderStatus: "completed",
+    });
+    const cancelledFunded = await seedPayment(t, {
+      status: "funded",
+      orderStatus: "cancelled",
+    });
+    const activeFunded = await seedPayment(t, {
+      status: "funded",
+      orderStatus: "active",
+    });
+    const activePartial = await seedPayment(t, {
+      status: "partially_refunded",
+      orderStatus: "active",
+      refundedAmount: 400,
+    });
+    const completedPartial = await seedPayment(t, {
+      status: "partially_refunded",
+      orderStatus: "completed",
+      refundedAmount: 400,
+    });
+
+    const rows = await asUser(t, adminId).query(api.payments.getStuckPayments, {});
+    const ids = rows.map((row: any) => row._id);
+    expect(ids).toContain(completedFunded.paymentId);
+    expect(ids).toContain(cancelledFunded.paymentId);
+    expect(ids).toContain(activePartial.paymentId);
+    expect(ids).not.toContain(activeFunded.paymentId);
+    expect(ids).not.toContain(completedPartial.paymentId);
+
+    // This is a read-only list: no money moved and no payment changed status.
+    expect(razorpay.refund).not.toHaveBeenCalled();
+    expect(razorpay.transfer).not.toHaveBeenCalled();
+    expect((await t.run((ctx) => ctx.db.get(activePartial.paymentId)))!.status).toBe(
+      "partially_refunded"
+    );
+    expect((await t.run((ctx) => ctx.db.get(completedFunded.paymentId)))!.status).toBe(
+      "funded"
+    );
   });
 
   it("marks a stuck release as released when the provider already has the transfer", async () => {
