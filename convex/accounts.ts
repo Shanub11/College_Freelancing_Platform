@@ -871,8 +871,9 @@ export const performAccountDeletion = internalMutation({
       }
     }
 
-    // OTP and support rows are keyed by email / message, not user id.
-    const email = user?.email;
+    // OTP and support rows are keyed by email / message, not user id. OTP
+    // rows are stored trimmed and lowercase, so look up the normalised form.
+    const email = user?.email?.trim().toLowerCase();
     if (email) {
       const otps = await ctx.db
         .query("emailVerifications")

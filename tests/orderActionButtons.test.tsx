@@ -167,6 +167,25 @@ describe("OrderActionButtons — approval and release", () => {
       expect(mutation("projects:cancelLateOrder")).toHaveBeenCalledWith({ orderId: "order_1" })
     );
   });
+
+  it("hides moves the state machine rejects", () => {
+    // A submitted order past its grace period cannot be cancelled as late; it
+    // must be approved or revised.
+    const { unmount } = render(
+      <OrderActionButtons
+        order={order({ status: "submitted", deadline: Date.now() - 3 * DAY })}
+        role="client"
+      />
+    );
+    expect(screen.queryByRole("button", { name: /cancel late order/i })).toBeNull();
+    unmount();
+
+    // An unpaid order has no escrow to dispute.
+    render(
+      <OrderActionButtons order={order({ status: "pending_payment" })} role="client" />
+    );
+    expect(screen.queryByRole("button", { name: /open dispute/i })).toBeNull();
+  });
 });
 
 describe("OrderActionButtons — disputes", () => {

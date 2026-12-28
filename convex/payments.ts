@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { query, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { requireAdmin } from "./adminHelpers";
+import { canTransitionOrder, transitionOrder } from "./lib/orderState";
 
 export const claimRazorpayWebhookEvent = internalMutation({
   args: {
@@ -206,15 +207,25 @@ export const markAsFunded = internalMutation({
     // Update order status. The delivery deadline starts when the money is
     // actually captured — until now no order ever had a deadline, so late
     // delivery, on-time bonuses and late cancellation could never trigger.
-    await ctx.db.patch(payment.orderId, {
-      status: "active",
-      ...(order.deadline
-        ? {}
-        : {
+    // A webhook must never throw because of a disallowed move: log and leave
+    // the status unchanged so Razorpay does not keep retrying.
+    if (canTransitionOrder(order.status, "active", "webhook")) {
+      try {
+        await transitionOrder(ctx, order, "active", "webhook");
+        if (!order.deadline) {
+          await ctx.db.patch(payment.orderId, {
             deadline:
               Date.now() + Math.max(1, order.deliveryTime) * 24 * 60 * 60 * 1000,
-          }),
-    });
+          });
+        }
+      } catch (error) {
+        console.error(`[Webhook] Could not activate order ${order._id}:`, error);
+      }
+    } else {
+      console.warn(
+        `[Webhook] Order ${order._id} is "${order.status}"; leaving status unchanged.`
+      );
+    }
 
     // Tell the freelancer they can start working.
     if (order) {
@@ -954,9 +965,20 @@ export const applyProviderRefund = internalMutation({
 
       if (order) {
         if (order.status !== "completed" && order.status !== "cancelled") {
-          await ctx.db.patch(order._id, { status: "cancelled" });
-          if (order.projectId) {
-            await ctx.db.patch(order.projectId, { status: "cancelled" });
+          if (canTransitionOrder(order.status, "cancelled", "webhook")) {
+            try {
+              await transitionOrder(ctx, order, "cancelled", "webhook");
+              if (order.projectId) {
+                await ctx.db.patch(order.projectId, { status: "cancelled" });
+              }
+            } catch (error) {
+              console.error(`[Webhook] Could not cancel order ${order._id}:`, error);
+            }
+          } else {
+            console.warn(
+              `[Webhook] Refund applied but order ${order._id} cannot move from ` +
+                `"${order.status}" to "cancelled"; leaving status unchanged.`
+            );
           }
         }
         await ctx.db.insert("notifications", {

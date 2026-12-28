@@ -15,6 +15,13 @@ import {
 } from "./lib/orderTimeouts";
 import { toPublicProfile } from "./lib/publicProfile";
 import { assertOwnsUpload } from "./lib/uploads";
+import {
+  AUTO_COMPLETE_DELAY_MS,
+  canTransitionOrder,
+  findFundedPayment,
+  normalizeOrderStatus,
+  transitionOrder,
+} from "./lib/orderState";
 
 type ProfilePortfolioItem = NonNullable<Doc<"profiles">["portfolioItems"]>[number];
 
@@ -588,8 +595,15 @@ export const completeOrderAndReleaseFunds = mutation({
     // delivered. Without this, a client could complete an order that was still
     // active (or never paid) and the refund/release action would fail after the
     // order was already marked completed.
-    if (order.status !== "submitted" && order.status !== "delivered") {
+    if (!canTransitionOrder(order.status, "completed", "client")) {
       throw new Error("Only a delivered order can be approved and released.");
+    }
+
+    // Releasing escrow requires money actually held in escrow; an unpaid order
+    // must never be completed (it would allow fake reviews and XP).
+    const fundedPayment = await findFundedPayment(ctx, args.orderId);
+    if (!fundedPayment) {
+      throw new Error("This order has no funded payment to release.");
     }
 
     const freelancerProfile = await ctx.db
@@ -604,9 +618,9 @@ export const completeOrderAndReleaseFunds = mutation({
       try { await ctx.scheduler.cancel(order.autoCompleteJobId); } catch (e) {}
     }
 
-    await ctx.db.patch(args.orderId, { 
-      status: "completed",
-      completedAt: Date.now()
+    await transitionOrder(ctx, order, "completed", "client");
+    await ctx.db.patch(args.orderId, {
+      completedAt: Date.now(),
     });
 
     if (order.projectId) {
@@ -785,6 +799,14 @@ export const submitDelivery = mutation({
 
     await assertNotSuspended(ctx, userId as Id<"users">);
 
+    // Work can only be delivered while the order is active (or after a
+    // revision request). A disputed or unpaid order must not accept a delivery.
+    if (!canTransitionOrder(order.status, "submitted", "freelancer")) {
+      throw new Error(
+        "Work can only be submitted for an active or revision-requested order."
+      );
+    }
+
     // An attachment already on this order stays valid; a new one must be owned
     // by the freelancer.
     if (
@@ -811,15 +833,21 @@ export const submitDelivery = mutation({
       }
     }
 
+    // Cancel any old auto-complete job before scheduling the new one, so an
+    // older delivery cannot complete this newer submission.
+    if (order.autoCompleteJobId) {
+      try { await ctx.scheduler.cancel(order.autoCompleteJobId); } catch (e) {}
+    }
+    const submittedAt = Date.now();
     const jobId = await ctx.scheduler.runAfter(
-      3 * 24 * 60 * 60 * 1000,
+      AUTO_COMPLETE_DELAY_MS,
       internal.projects.autoCompleteOrder,
-      { orderId: args.orderId }
+      { orderId: args.orderId, submittedAt }
     );
 
+    await transitionOrder(ctx, order, "submitted", "freelancer");
     await ctx.db.patch(args.orderId, {
-      status: "submitted",
-      submittedAt: Date.now(),
+      submittedAt,
       deliveryMessage: args.message,
       deliveryLink: args.link,
       deliverables: args.attachment ? [args.attachment] : undefined,
@@ -876,6 +904,12 @@ export const requestRevision = mutation({
 
     await assertNotSuspended(ctx, userId as Id<"users">);
 
+    // Only a submitted delivery can be revised. Without this a client could
+    // escape a dispute with a revision request and then cancel for a refund.
+    if (!canTransitionOrder(order.status, "revision_requested", "client")) {
+      throw new Error("A revision can only be requested for a submitted delivery.");
+    }
+
     await enforceRateLimit(
       ctx,
       userId as Id<"users">,
@@ -893,8 +927,8 @@ export const requestRevision = mutation({
 
     const newDeadline = Date.now() + (2 * 24 * 60 * 60 * 1000); // +2 days
 
+    await transitionOrder(ctx, order, "revision_requested", "client");
     await ctx.db.patch(args.orderId, {
-      status: "revision_requested",
       revisionNotes: args.notes,
       revisionCount: (order.revisionCount || 0) + 1,
       deadline: newDeadline,
@@ -996,7 +1030,7 @@ export const cancelLateOrder = mutation({
       "You have cancelled too many orders today. Please contact support."
     );
 
-    await ctx.db.patch(args.orderId, { status: "cancelled" });
+    await transitionOrder(ctx, order, "cancelled", "client");
     if (order.projectId) await ctx.db.patch(order.projectId, { status: "cancelled" });
 
     // Trigger Razorpay refund so the client's escrow funds are returned.
@@ -1065,7 +1099,7 @@ export const expirePendingPaymentOrder = internalMutation({
       return "skipped" as const;
     }
 
-    await ctx.db.patch(order._id, { status: "cancelled" });
+    await transitionOrder(ctx, order, "cancelled", "system");
 
     // Free the held proposal: the client can accept it (or another one) again
     // instead of the project being permanently blocked by the cancelled order.
@@ -1109,17 +1143,40 @@ export const expirePendingPaymentOrder = internalMutation({
 });
 
 export const autoCompleteOrder = internalMutation({
-  args: { orderId: v.id("orders") },
+  // `submittedAt` is optional so jobs scheduled before this change still run;
+  // for those, completion requires a delivery that is at least 3 days old.
+  args: { orderId: v.id("orders"), submittedAt: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const order = await ctx.db.get(args.orderId);
-    if (order?.status === "submitted") {
-      await ctx.db.patch(args.orderId, {
-        status: "completed",
-        completedAt: Date.now(),
-      });
-      if (order.projectId) {
-        await ctx.db.patch(order.projectId, { status: "completed" });
-      }
+    if (!order) return;
+    if (normalizeOrderStatus(order.status) !== "submitted") return;
+
+    if (args.submittedAt !== undefined) {
+      // Ignore a job scheduled for an older delivery.
+      if (order.submittedAt !== args.submittedAt) return;
+    } else {
+      const deliveredAt = order.submittedAt ?? order.deliveredAt;
+      if (!deliveredAt || Date.now() - deliveredAt < AUTO_COMPLETE_DELAY_MS) return;
+    }
+
+    // Automatic completion releases escrow, so a funded payment is required.
+    const fundedPayment = await findFundedPayment(ctx, args.orderId);
+    if (!fundedPayment) {
+      console.warn(
+        `[autoComplete] Order ${args.orderId} has no funded payment; skipping completion.`
+      );
+      return;
+    }
+
+    if (!canTransitionOrder(order.status, "completed", "system")) return;
+
+    await transitionOrder(ctx, order, "completed", "system");
+    await ctx.db.patch(args.orderId, {
+      completedAt: Date.now(),
+    });
+    if (order.projectId) {
+      await ctx.db.patch(order.projectId, { status: "completed" });
+    }
       // The freelancer is notified by `payments.markAsReleased` after the
       // transfer succeeds; the client (who took no action) learns that the
       // review window closed.
@@ -1138,6 +1195,5 @@ export const autoCompleteOrder = internalMutation({
         internal.paymentActions.releaseEscrowForDispute,
         { orderId: args.orderId }
       );
-    }
   },
 });

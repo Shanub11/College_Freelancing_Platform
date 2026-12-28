@@ -45,8 +45,21 @@ export function OrderActionButtons({
   const canReviewDelivery = role === "client" && (status === "submitted" || status === "delivered");
   const canExtend = role === "client" && (status === "active" || status === "revision_requested");
   const graceEnd = (order.deadline || 0) + 24 * 60 * 60 * 1000;
+  // Late cancellation is only accepted on live work; a submitted order must be
+  // approved or revised instead.
   const canCancelLate =
-    role === "client" && !isFinal && order.deadline && Date.now() >= graceEnd;
+    role === "client" &&
+    (status === "active" || status === "revision_requested") &&
+    order.deadline &&
+    Date.now() >= graceEnd;
+  // An unpaid order has no escrow to dispute.
+  const canDispute = [
+    "active",
+    "in_progress",
+    "submitted",
+    "delivered",
+    "revision_requested",
+  ].includes(status);
   const daysInvalid = !Number.isInteger(days) || days < 1 || days > 30;
   const reasonInvalid = reason.trim().length > 0 && reason.trim().length < 10;
 
@@ -130,15 +143,17 @@ export function OrderActionButtons({
           </button>
         )}
 
-        <button
-          onClick={() => {
-            setAmount(Number(order.price) || "");
-            setModal("dispute");
-          }}
-          className="btn-ghost btn-sm text-ink-500 hover:text-[var(--danger-fg)] dark:text-ink-400"
-        >
-          Open dispute
-        </button>
+        {canDispute && (
+          <button
+            onClick={() => {
+              setAmount(Number(order.price) || "");
+              setModal("dispute");
+            }}
+            className="btn-ghost btn-sm text-ink-500 hover:text-[var(--danger-fg)] dark:text-ink-400"
+          >
+            Open dispute
+          </button>
+        )}
       </div>
 
       {modal && (

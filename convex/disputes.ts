@@ -5,6 +5,11 @@ import { internal } from "./_generated/api";
 import { enforceRateLimit } from "./rateLimiter";
 import { Id } from "./_generated/dataModel";
 import { requireAdmin } from "./adminHelpers";
+import {
+  AUTO_COMPLETE_DELAY_MS,
+  canTransitionOrder,
+  transitionOrder,
+} from "./lib/orderState";
 
 /**
  * Admin queues are pull-only; without a push, a new dispute can sit unseen
@@ -83,6 +88,11 @@ export const openDispute = mutation({
 
       if (existingDispute) throw new Error("A dispute is already open for this order");
       
+      const actor = order.clientId === userId ? "client" : "freelancer";
+      if (!canTransitionOrder(order.status, "disputed", actor)) {
+        throw new Error("This order cannot be disputed in its current state.");
+      }
+
       const disputeId = await ctx.db.insert("disputes", {
         projectId: args.projectId || order.projectId,
         orderId: args.orderId,
@@ -93,7 +103,7 @@ export const openDispute = mutation({
         status: "open",
       });
 
-      await ctx.db.patch(args.orderId, { status: "disputed" });
+      await transitionOrder(ctx, order, "disputed", actor);
       if (order.projectId) {
          await ctx.db.patch(order.projectId, { status: "disputed" });
       }
@@ -474,12 +484,28 @@ export const resolveDispute = mutation({
               : escrowFunded
                 ? "active"
                 : "pending_payment";
-          await ctx.db.patch(dispute.orderId, {
-            status: restoredStatus,
-            // The old auto-complete job already fired (it skips disputed
-            // orders); clearing it keeps a stale id off the row.
-            autoCompleteJobId: undefined,
-          });
+          // Cancel the old auto-complete job (it skips disputed orders) so a
+          // fresh one can be scheduled for the restored submission.
+          if (disputedOrder.autoCompleteJobId) {
+            try {
+              await ctx.scheduler.cancel(disputedOrder.autoCompleteJobId);
+            } catch (e) {}
+          }
+          await transitionOrder(ctx, disputedOrder, restoredStatus, "admin");
+          if (restoredStatus === "submitted") {
+            const submittedAt =
+              disputedOrder.submittedAt ?? disputedOrder.deliveredAt;
+            const jobId = await ctx.scheduler.runAfter(
+              AUTO_COMPLETE_DELAY_MS,
+              internal.projects.autoCompleteOrder,
+              { orderId: dispute.orderId, submittedAt }
+            );
+            await ctx.db.patch(dispute.orderId, { autoCompleteJobId: jobId });
+          } else {
+            await ctx.db.patch(dispute.orderId, {
+              autoCompleteJobId: undefined,
+            });
+          }
         }
       }
     } else if (resolution === "resolved_partial") {
@@ -488,7 +514,9 @@ export const resolveDispute = mutation({
         await ctx.db.patch(dispute.projectId, { status: "completed" });
       }
       if (dispute.orderId) {
-        await ctx.db.patch(dispute.orderId, { status: "completed" });
+        const disputedOrder = await ctx.db.get(dispute.orderId);
+        if (!disputedOrder) throw new Error("Order not found");
+        await transitionOrder(ctx, disputedOrder, "completed", "admin");
         await ctx.scheduler.runAfter(
           0,
           internal.paymentActions.settleDisputePartially,
@@ -502,7 +530,9 @@ export const resolveDispute = mutation({
       }
       if (dispute.orderId) {
         const orderStatus = resolution === "resolved_refund" ? "cancelled" : "completed";
-        await ctx.db.patch(dispute.orderId, { status: orderStatus });
+        const disputedOrder = await ctx.db.get(dispute.orderId);
+        if (!disputedOrder) throw new Error("Order not found");
+        await transitionOrder(ctx, disputedOrder, orderStatus, "admin");
 
         if (resolution === "resolved_release") {
           await ctx.scheduler.runAfter(

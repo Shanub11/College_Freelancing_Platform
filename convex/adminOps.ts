@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { requireAdmin } from "./adminHelpers";
+import { isFinalOrderStatus, transitionOrder } from "./lib/orderState";
 
 /**
  * Admin operations the panel previously lacked:
@@ -200,15 +201,24 @@ export const adminResolveOrder = mutation({
       }
     }
 
+    // A retry on an already final order settles the money without changing the
+    // status again; otherwise the admin may close any non-final funded order.
+    const alreadyFinal = isFinalOrderStatus(order.status);
+
     if (args.action === "refund") {
-      await ctx.db.patch(args.orderId, { status: "cancelled" });
+      if (!alreadyFinal) {
+        await transitionOrder(ctx, order, "cancelled", "admin");
+      }
       await ctx.scheduler.runAfter(
         0,
         internal.paymentActions.refundPaymentForDispute,
         { orderId: args.orderId }
       );
     } else {
-      await ctx.db.patch(args.orderId, { status: "completed", completedAt: Date.now() });
+      if (!alreadyFinal) {
+        await transitionOrder(ctx, order, "completed", "admin");
+        await ctx.db.patch(args.orderId, { completedAt: Date.now() });
+      }
       await ctx.scheduler.runAfter(
         0,
         internal.paymentActions.releaseEscrowForDispute,
