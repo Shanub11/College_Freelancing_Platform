@@ -231,6 +231,9 @@ const applicationTables = {
       v.literal("disputed"),
       v.literal("late")
     ),
+    // Status the order had before a dispute flipped it to "disputed", so a
+    // dismissed ticket restores exactly that state. Older disputes have none.
+    statusBeforeDispute: v.optional(v.string()),
     deadline: v.optional(v.number()),
     deliverables: v.optional(v.array(v.id("_storage"))),
     deliveryMessage: v.optional(v.string()),

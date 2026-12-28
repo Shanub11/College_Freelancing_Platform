@@ -358,6 +358,306 @@ describe("order state machine — auto-complete", () => {
   });
 });
 
+describe("dispute dismissal — restore previous status", () => {
+  it("restores the exact status the order had before the dispute", async () => {
+    const t = startT();
+    const clientId = await seedUser(t, "restore-rev-client@college.edu");
+    const freelancerId = await seedUser(t, "restore-rev-freelancer@college.edu");
+    const adminId = await seedAdmin(t, "restore-rev-admin@college.edu");
+    const orderId = await seedOrder(t, clientId, freelancerId, {
+      status: "revision_requested",
+      submittedAt: Date.now(),
+      deliveryMessage: "First delivery waiting for changes.",
+    });
+    await seedPayment(t, orderId, "funded", "pay_restore_rev");
+
+    const disputeId = await asUser(t, clientId).mutation(api.disputes.openDispute, {
+      orderId,
+      reason: "Checking the revision scope with support.",
+      amount: 1000,
+    });
+    expect((await t.run((ctx) => ctx.db.get(orderId)))!.status).toBe("disputed");
+    expect((await t.run((ctx) => ctx.db.get(orderId)))!.statusBeforeDispute).toBe(
+      "revision_requested"
+    );
+
+    await asUser(t, adminId).mutation(api.disputes.resolveDispute, {
+      disputeId,
+      resolution: "resolved_general",
+      notes: "The revision request still stands; closing the ticket.",
+    });
+
+    const restored = (await t.run((ctx) => ctx.db.get(orderId)))!;
+    expect(restored.status).toBe("revision_requested");
+    expect(restored.statusBeforeDispute).toBeUndefined();
+
+    // A revision is not a submission, so no auto-complete job is scheduled.
+    const jobs = await scheduledJobs(t);
+    expect(
+      jobs.some(
+        (job: any) =>
+          String(job.name).includes("autoCompleteOrder") &&
+          job.state?.kind === "pending" &&
+          job.args?.[0]?.orderId === orderId
+      )
+    ).toBe(false);
+  });
+
+  it("restores submitted using only the order's submittedAt", async () => {
+    const t = startT();
+    const clientId = await seedUser(t, "restore-sub-client@college.edu");
+    const freelancerId = await seedUser(t, "restore-sub-freelancer@college.edu");
+    const adminId = await seedAdmin(t, "restore-sub-admin@college.edu");
+    const submittedAt = Date.now();
+    const deliveredAt = submittedAt - 5 * DAY;
+    const orderId = await seedOrder(t, clientId, freelancerId, {
+      status: "submitted",
+      submittedAt,
+      deliveredAt,
+      deliveryMessage: "Finished the landing page.",
+    });
+    await seedPayment(t, orderId, "funded", "pay_restore_sub");
+
+    const disputeId = await asUser(t, clientId).mutation(api.disputes.openDispute, {
+      orderId,
+      reason: "Checking the delivery scope with support.",
+      amount: 1000,
+    });
+    await asUser(t, adminId).mutation(api.disputes.resolveDispute, {
+      disputeId,
+      resolution: "resolved_general",
+      notes: "The delivery stands; closing the ticket.",
+    });
+
+    const restored = (await t.run((ctx) => ctx.db.get(orderId)))!;
+    expect(restored.status).toBe("submitted");
+    expect(restored.statusBeforeDispute).toBeUndefined();
+
+    const jobs = await scheduledJobs(t);
+    const newJob = jobs.find(
+      (job: any) =>
+        String(job.name).includes("autoCompleteOrder") &&
+        job.state?.kind === "pending" &&
+        job.args?.[0]?.orderId === orderId
+    );
+    expect(newJob).toBeTruthy();
+    expect(newJob.args[0].submittedAt).toBe(submittedAt);
+    expect(newJob.args[0].submittedAt).not.toBe(deliveredAt);
+  });
+
+  it("does not fall back to deliveredAt in the auto-complete job arguments", async () => {
+    const t = startT();
+    const clientId = await seedUser(t, "restore-nosub-client@college.edu");
+    const freelancerId = await seedUser(t, "restore-nosub-freelancer@college.edu");
+    const adminId = await seedAdmin(t, "restore-nosub-admin@college.edu");
+    const orderId = await seedOrder(t, clientId, freelancerId, {
+      status: "submitted",
+      deliveredAt: Date.now() - 4 * DAY,
+      deliveryMessage: "Legacy delivery without submittedAt.",
+    });
+    await seedPayment(t, orderId, "funded", "pay_restore_nosub");
+
+    const disputeId = await asUser(t, clientId).mutation(api.disputes.openDispute, {
+      orderId,
+      reason: "Checking a legacy delivery with support.",
+      amount: 1000,
+    });
+    await asUser(t, adminId).mutation(api.disputes.resolveDispute, {
+      disputeId,
+      resolution: "resolved_general",
+      notes: "The legacy delivery stands; closing the ticket.",
+    });
+
+    const restored = (await t.run((ctx) => ctx.db.get(orderId)))!;
+    expect(restored.status).toBe("submitted");
+
+    const jobs = await scheduledJobs(t);
+    const newJob = jobs.find(
+      (job: any) =>
+        String(job.name).includes("autoCompleteOrder") &&
+        job.state?.kind === "pending" &&
+        job.args?.[0]?.orderId === orderId
+    );
+    expect(newJob).toBeTruthy();
+    expect(newJob.args[0].submittedAt).toBeUndefined();
+  });
+});
+
+describe("dispute resolution on an already final order", () => {
+  async function seedOpenDispute(
+    t: Harness,
+    orderId: any,
+    creatorId: any,
+    amount = 300
+  ) {
+    return await t.run((ctx) =>
+      ctx.db.insert("disputes", {
+        orderId,
+        creatorId,
+        reason: "The order was settled while the ticket was still open.",
+        description: "The order was settled while the ticket was still open.",
+        amount,
+        status: "open",
+      })
+    );
+  }
+
+  it("closes a refund ticket without changing an already cancelled order", async () => {
+    const t = startT();
+    const adminId = await seedAdmin(t, "final-refund-admin@college.edu");
+    const clientId = await seedUser(t, "final-refund-client@college.edu");
+    const freelancerId = await seedUser(t, "final-refund-freelancer@college.edu");
+    const orderId = await seedOrder(t, clientId, freelancerId, {
+      status: "cancelled",
+    });
+    const paymentId = await seedPayment(t, orderId, "funded", "pay_final_refund");
+    await t.run((ctx) =>
+      ctx.db.patch(paymentId, { status: "refunded" })
+    );
+    const disputeId = await seedOpenDispute(t, orderId, clientId);
+
+    await asUser(t, adminId).mutation(api.disputes.resolveDispute, {
+      disputeId,
+      resolution: "resolved_refund",
+      notes: "The order was already cancelled by the payment flow.",
+    });
+
+    expect((await t.run((ctx) => ctx.db.get(disputeId)))!.status).toBe(
+      "resolved_refund"
+    );
+    expect((await t.run((ctx) => ctx.db.get(orderId)))!.status).toBe("cancelled");
+    const jobs = await scheduledJobs(t);
+    expect(
+      jobs.some(
+        (job: any) =>
+          String(job.name).includes("refundPaymentForDispute") &&
+          job.args?.[0]?.orderId === orderId
+      )
+    ).toBe(true);
+  });
+
+  it("closes a release ticket without changing an already completed order", async () => {
+    const t = startT();
+    const adminId = await seedAdmin(t, "final-release-admin@college.edu");
+    const clientId = await seedUser(t, "final-release-client@college.edu");
+    const freelancerId = await seedUser(t, "final-release-freelancer@college.edu");
+    const orderId = await seedOrder(t, clientId, freelancerId, {
+      status: "completed",
+    });
+    const paymentId = await seedPayment(t, orderId, "funded", "pay_final_release");
+    await t.run((ctx) => ctx.db.patch(paymentId, { status: "released" }));
+    const disputeId = await seedOpenDispute(t, orderId, freelancerId);
+
+    await asUser(t, adminId).mutation(api.disputes.resolveDispute, {
+      disputeId,
+      resolution: "resolved_release",
+      notes: "The order was already completed; retrying the release.",
+    });
+
+    expect((await t.run((ctx) => ctx.db.get(disputeId)))!.status).toBe(
+      "resolved_release"
+    );
+    expect((await t.run((ctx) => ctx.db.get(orderId)))!.status).toBe("completed");
+    const jobs = await scheduledJobs(t);
+    expect(
+      jobs.some(
+        (job: any) =>
+          String(job.name).includes("releaseEscrowForDispute") &&
+          job.args?.[0]?.orderId === orderId
+      )
+    ).toBe(true);
+  });
+
+  it("closes a partial ticket without changing an already completed order", async () => {
+    const t = startT();
+    const adminId = await seedAdmin(t, "final-partial-admin@college.edu");
+    const clientId = await seedUser(t, "final-partial-client@college.edu");
+    const freelancerId = await seedUser(t, "final-partial-freelancer@college.edu");
+    await seedFreelancerProfile(t, freelancerId);
+    const orderId = await seedOrder(t, clientId, freelancerId, {
+      status: "completed",
+    });
+    await seedPayment(t, orderId, "funded", "pay_final_partial");
+    const disputeId = await seedOpenDispute(t, orderId, clientId, 300);
+
+    await asUser(t, adminId).mutation(api.disputes.resolveDispute, {
+      disputeId,
+      resolution: "resolved_partial",
+      notes: "The order was already completed; retrying the split settlement.",
+    });
+
+    expect((await t.run((ctx) => ctx.db.get(disputeId)))!.status).toBe(
+      "resolved_partial"
+    );
+    expect((await t.run((ctx) => ctx.db.get(orderId)))!.status).toBe("completed");
+    const jobs = await scheduledJobs(t);
+    expect(
+      jobs.some(
+        (job: any) =>
+          String(job.name).includes("settleDisputePartially") &&
+          job.args?.[0]?.orderId === orderId
+      )
+    ).toBe(true);
+  });
+
+  it("tells the admin to dismiss when the final status does not match", async () => {
+    const t = startT();
+    const adminId = await seedAdmin(t, "final-mismatch-admin@college.edu");
+    const clientId = await seedUser(t, "final-mismatch-client@college.edu");
+    const freelancerId = await seedUser(t, "final-mismatch-freelancer@college.edu");
+
+    // A cancelled order cannot be completed by a release.
+    const cancelledId = await seedOrder(t, clientId, freelancerId, {
+      status: "cancelled",
+    });
+    const cancelledPayment = await seedPayment(
+      t,
+      cancelledId,
+      "funded",
+      "pay_mismatch_release"
+    );
+    await t.run((ctx) => ctx.db.patch(cancelledPayment, { status: "released" }));
+    const releaseTicket = await seedOpenDispute(t, cancelledId, freelancerId);
+
+    await expect(
+      asUser(t, adminId).mutation(api.disputes.resolveDispute, {
+        disputeId: releaseTicket,
+        resolution: "resolved_release",
+        notes: "Trying to release a cancelled order.",
+      })
+    ).rejects.toThrow(/dismiss the ticket/i);
+    expect((await t.run((ctx) => ctx.db.get(releaseTicket)))!.status).toBe("open");
+    expect((await t.run((ctx) => ctx.db.get(cancelledId)))!.status).toBe(
+      "cancelled"
+    );
+
+    // A completed order cannot be refunded.
+    const completedId = await seedOrder(t, clientId, freelancerId, {
+      status: "completed",
+    });
+    const completedPayment = await seedPayment(
+      t,
+      completedId,
+      "funded",
+      "pay_mismatch_refund"
+    );
+    await t.run((ctx) => ctx.db.patch(completedPayment, { status: "refunded" }));
+    const refundTicket = await seedOpenDispute(t, completedId, clientId);
+
+    await expect(
+      asUser(t, adminId).mutation(api.disputes.resolveDispute, {
+        disputeId: refundTicket,
+        resolution: "resolved_refund",
+        notes: "Trying to refund a completed order.",
+      })
+    ).rejects.toThrow(/dismiss the ticket/i);
+    expect((await t.run((ctx) => ctx.db.get(refundTicket)))!.status).toBe("open");
+    expect((await t.run((ctx) => ctx.db.get(completedId)))!.status).toBe(
+      "completed"
+    );
+  });
+});
+
 describe("order state machine — webhook and admin settlement", () => {
   it("closes any non-final order on a provider refund", async () => {
     const t = startT();

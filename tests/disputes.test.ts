@@ -395,18 +395,33 @@ describe("disputes and support tickets", () => {
     await drain(t).catch(() => {});
   });
 
-  it("keeps an unpaid order at pending_payment when a dispute is dismissed", async () => {
+  it("keeps an unpaid order at pending_payment when a legacy dispute is dismissed", async () => {
     const t = convexTest(schema, modules);
     const clientId = await seedUser(t, "unpaid-client@college.edu");
     const freelancerId = await seedUser(t, "unpaid-freelancer@college.edu");
     const adminId = await seedAdmin(t, "unpaid-admin@college.edu");
-    const orderId = await seedOrder(t, clientId, freelancerId);
-
-    const disputeId = await asUser(t, clientId).mutation(api.disputes.openDispute, {
-      orderId,
-      reason: "Opened in error before the payment was completed.",
-    });
-    await drain(t);
+    const orderId = await t.run((ctx) =>
+      ctx.db.insert("orders", {
+        clientId,
+        freelancerId,
+        title: "Landing page build",
+        description: "Build a marketing landing page",
+        price: 1000,
+        deliveryTime: 3,
+        status: "disputed",
+      })
+    );
+    // A dispute opened before the order stored its previous status has no
+    // `statusBeforeDispute`, so the old fallback guess still applies.
+    const disputeId = await t.run((ctx) =>
+      ctx.db.insert("disputes", {
+        orderId,
+        creatorId: clientId,
+        reason: "Opened in error before the payment was completed.",
+        description: "Opened in error before the payment was completed.",
+        status: "open",
+      })
+    );
 
     await asUser(t, adminId).mutation(api.disputes.resolveDispute, {
       disputeId,

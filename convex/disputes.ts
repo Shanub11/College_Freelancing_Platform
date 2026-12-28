@@ -1,15 +1,36 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, MutationCtx } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import { enforceRateLimit } from "./rateLimiter";
-import { Id } from "./_generated/dataModel";
+import { Doc, Id } from "./_generated/dataModel";
 import { requireAdmin } from "./adminHelpers";
 import {
   AUTO_COMPLETE_DELAY_MS,
   canTransitionOrder,
+  normalizeOrderStatus,
   transitionOrder,
 } from "./lib/orderState";
+
+/**
+ * Moves an order to its final status for a money-moving dispute resolution.
+ * An order already in the matching final status is left alone so the money
+ * action can be retried; an order final in the other status is rejected.
+ */
+async function closeOrderForDispute(
+  ctx: MutationCtx,
+  order: Doc<"orders">,
+  target: "completed" | "cancelled"
+): Promise<void> {
+  const current = normalizeOrderStatus(order.status);
+  if (current === "completed" || current === "cancelled") {
+    if (current === target) return;
+    throw new Error(
+      `This order is already ${current}. Dismiss the ticket to close it without moving money.`
+    );
+  }
+  await transitionOrder(ctx, order, target, "admin");
+}
 
 /**
  * Admin queues are pull-only; without a push, a new dispute can sit unseen
@@ -104,6 +125,7 @@ export const openDispute = mutation({
       });
 
       await transitionOrder(ctx, order, "disputed", actor);
+      await ctx.db.patch(args.orderId, { statusBeforeDispute: order.status });
       if (order.projectId) {
          await ctx.db.patch(order.projectId, { status: "disputed" });
       }
@@ -467,38 +489,51 @@ export const resolveDispute = mutation({
       if (dispute.orderId) {
         const disputedOrder = await ctx.db.get(dispute.orderId);
         if (disputedOrder && disputedOrder.status === "disputed") {
-          const payments = await ctx.db
-            .query("payments")
-            .withIndex("by_orderId", (q) => q.eq("orderId", dispute.orderId!))
-            .collect();
-          const escrowFunded = payments.some(
-            (payment) =>
-              payment.status !== "pending" &&
-              payment.status !== "failed" &&
-              payment.status !== "refunded" &&
-              payment.status !== "partially_refunded"
-          );
-          const restoredStatus: "submitted" | "active" | "pending_payment" =
-            disputedOrder.deliveryMessage || disputedOrder.submittedAt
-              ? "submitted"
-              : escrowFunded
-                ? "active"
-                : "pending_payment";
+          const saved = disputedOrder.statusBeforeDispute
+            ? normalizeOrderStatus(disputedOrder.statusBeforeDispute)
+            : null;
+          const restorable =
+            saved === "submitted" ||
+            saved === "active" ||
+            saved === "pending_payment" ||
+            saved === "revision_requested";
+          let restoredStatus: "submitted" | "active" | "pending_payment" | "revision_requested";
+          if (restorable) {
+            restoredStatus = saved as typeof restoredStatus;
+          } else {
+            // Old disputes did not store the previous status; keep the guess.
+            const payments = await ctx.db
+              .query("payments")
+              .withIndex("by_orderId", (q) => q.eq("orderId", dispute.orderId!))
+              .collect();
+            const escrowFunded = payments.some(
+              (payment) =>
+                payment.status !== "pending" &&
+                payment.status !== "failed" &&
+                payment.status !== "refunded" &&
+                payment.status !== "partially_refunded"
+            );
+            restoredStatus =
+              disputedOrder.deliveryMessage || disputedOrder.submittedAt
+                ? "submitted"
+                : escrowFunded
+                  ? "active"
+                  : "pending_payment";
+          }
           // Cancel the old auto-complete job (it skips disputed orders) so a
-          // fresh one can be scheduled for the restored submission.
+          // fresh one can be scheduled for a restored submission.
           if (disputedOrder.autoCompleteJobId) {
             try {
               await ctx.scheduler.cancel(disputedOrder.autoCompleteJobId);
             } catch (e) {}
           }
           await transitionOrder(ctx, disputedOrder, restoredStatus, "admin");
+          await ctx.db.patch(dispute.orderId, { statusBeforeDispute: undefined });
           if (restoredStatus === "submitted") {
-            const submittedAt =
-              disputedOrder.submittedAt ?? disputedOrder.deliveredAt;
             const jobId = await ctx.scheduler.runAfter(
               AUTO_COMPLETE_DELAY_MS,
               internal.projects.autoCompleteOrder,
-              { orderId: dispute.orderId, submittedAt }
+              { orderId: dispute.orderId, submittedAt: disputedOrder.submittedAt }
             );
             await ctx.db.patch(dispute.orderId, { autoCompleteJobId: jobId });
           } else {
@@ -516,7 +551,7 @@ export const resolveDispute = mutation({
       if (dispute.orderId) {
         const disputedOrder = await ctx.db.get(dispute.orderId);
         if (!disputedOrder) throw new Error("Order not found");
-        await transitionOrder(ctx, disputedOrder, "completed", "admin");
+        await closeOrderForDispute(ctx, disputedOrder, "completed");
         await ctx.scheduler.runAfter(
           0,
           internal.paymentActions.settleDisputePartially,
@@ -532,7 +567,7 @@ export const resolveDispute = mutation({
         const orderStatus = resolution === "resolved_refund" ? "cancelled" : "completed";
         const disputedOrder = await ctx.db.get(dispute.orderId);
         if (!disputedOrder) throw new Error("Order not found");
-        await transitionOrder(ctx, disputedOrder, orderStatus, "admin");
+        await closeOrderForDispute(ctx, disputedOrder, orderStatus);
 
         if (resolution === "resolved_release") {
           await ctx.scheduler.runAfter(
