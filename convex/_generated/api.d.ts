@@ -36,6 +36,7 @@ import type * as lib_googleClientId from "../lib/googleClientId.js";
 import type * as lib_googleOAuth from "../lib/googleOAuth.js";
 import type * as lib_messageCipher from "../lib/messageCipher.js";
 import type * as lib_messageFormat from "../lib/messageFormat.js";
+import type * as lib_orderState from "../lib/orderState.js";
 import type * as lib_orderTimeouts from "../lib/orderTimeouts.js";
 import type * as lib_otp from "../lib/otp.js";
 import type * as lib_passwordPolicy from "../lib/passwordPolicy.js";
@@ -100,6 +101,7 @@ declare const fullApi: ApiFromModules<{
   "lib/googleOAuth": typeof lib_googleOAuth;
   "lib/messageCipher": typeof lib_messageCipher;
   "lib/messageFormat": typeof lib_messageFormat;
+  "lib/orderState": typeof lib_orderState;
   "lib/orderTimeouts": typeof lib_orderTimeouts;
   "lib/otp": typeof lib_otp;
   "lib/passwordPolicy": typeof lib_passwordPolicy;

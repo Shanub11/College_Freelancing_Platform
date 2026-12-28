@@ -691,8 +691,6 @@ export const createDirectOrder = mutation({
     gigId: v.id("gigs"),
     title: v.string(),
     description: v.string(),
-    price: v.number(),
-    deliveryTime: v.number(),
   },
   returns: v.id("orders"),
   handler: async (ctx, args) => {
@@ -722,17 +720,32 @@ export const createDirectOrder = mutation({
       );
     }
 
-    // Validate price and delivery time.
-    if (!Number.isFinite(args.price) || args.price < 50) {
+    // Price and delivery time come from the gig, never from the client.
+    const gig = await ctx.db.get(args.gigId);
+    if (!gig || (gig as { deletedAt?: number }).deletedAt) {
+      throw new Error("This gig is no longer available.");
+    }
+    if (gig.freelancerId !== args.freelancerId) {
+      throw new Error("This gig does not belong to this freelancer.");
+    }
+    if (!gig.isActive) {
+      throw new Error("This gig is paused and cannot be hired.");
+    }
+
+    const price = gig.basePrice;
+    const deliveryTime = gig.deliveryTime;
+
+    // Keep the order limits applied to the gig's values.
+    if (!Number.isFinite(price) || price < 50) {
       throw new Error("Order price must be at least ₹50.");
     }
-    if (args.price > 500000) {
+    if (price > 500000) {
       throw new Error("Order price cannot exceed ₹5,00,000. Contact support for larger orders.");
     }
-    if (!Number.isInteger(args.deliveryTime) || args.deliveryTime < 1) {
+    if (!Number.isInteger(deliveryTime) || deliveryTime < 1) {
       throw new Error("Delivery time must be at least 1 day.");
     }
-    if (args.deliveryTime > 365) {
+    if (deliveryTime > 365) {
       throw new Error("Delivery time cannot exceed 365 days.");
     }
 
@@ -741,14 +754,20 @@ export const createDirectOrder = mutation({
       .withIndex("by_user", (q) => q.eq("userId", args.freelancerId))
       .unique();
 
+    if (freelancerProfile?.isSuspended) {
+      throw new Error("This freelancer account is suspended and cannot be hired.");
+    }
+    if (freelancerProfile?.deletedAt) {
+      throw new Error("This freelancer account is no longer available.");
+    }
     if (!freelancerProfile?.isPayoutReady) {
       throw new Error(
         "This freelancer is still completing Razorpay payout verification and cannot be hired yet."
       );
     }
 
-    const platformFee = computePlatformFee(args.price);
-    const freelancerPayout = computeFreelancerPayout(args.price);
+    const platformFee = computePlatformFee(price);
+    const freelancerPayout = computeFreelancerPayout(price);
 
     const orderId = await ctx.db.insert("orders", {
       clientId,
@@ -756,16 +775,16 @@ export const createDirectOrder = mutation({
       gigId: args.gigId,
       title: args.title,
       description: args.description,
-      price: args.price,
+      price,
       platformFee,
       freelancerPayout,
-      deliveryTime: args.deliveryTime,
+      deliveryTime,
       status: "pending_payment",
     });
 
     await ctx.db.insert("activityLogs", {
       action: "Direct Order Created",
-      details: `Direct order created for gig. Price: \u20b9${args.price}`,
+      details: `Direct order created for gig. Price: \u20b9${price}`,
       userId: clientId,
       timestamp: Date.now(),
       relatedId: orderId,
@@ -995,6 +1014,67 @@ export const extendDeadline = mutation({
 
     return null;
   }
+});
+
+export const declineOrder = mutation({
+  args: { orderId: v.id("orders") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Unauthorized");
+
+    const order = await ctx.db.get(args.orderId);
+    if (!order || order.freelancerId !== userId) throw new Error("Unauthorized");
+
+    await assertNotSuspended(ctx, userId as Id<"users">);
+
+    // Only a funded order with nothing delivered can be declined, so the
+    // freelancer cannot take money for work already handed over.
+    const fundedPayment = await findFundedPayment(ctx, args.orderId);
+    if (!fundedPayment) {
+      throw new Error("Only an order with a funded payment can be declined.");
+    }
+    const hasDelivery =
+      order.submittedAt !== undefined ||
+      order.deliveredAt !== undefined ||
+      order.deliveryMessage !== undefined ||
+      order.deliveryLink !== undefined ||
+      (order.deliverables?.length ?? 0) > 0;
+    if (hasDelivery) {
+      throw new Error("This order already has a delivery and cannot be declined.");
+    }
+
+    // The state machine only allows an active order to be declined, so a
+    // second decline cannot start a second refund.
+    await transitionOrder(ctx, order, "cancelled", "freelancer");
+    if (order.projectId) await ctx.db.patch(order.projectId, { status: "cancelled" });
+
+    await ctx.scheduler.runAfter(
+      0,
+      internal.paymentActions.refundPaymentForDispute,
+      { orderId: args.orderId }
+    );
+
+    await ctx.db.insert("notifications", {
+      userId: order.clientId,
+      type: "order_cancelled",
+      message: `The freelancer declined order "${order.title}". Your payment is being refunded.`,
+      isRead: false,
+      link: "/dashboard?tab=orders",
+    });
+
+    const clientUser = await ctx.db.get(order.clientId);
+    if (clientUser?.email) {
+      await ctx.scheduler.runAfter(0, internal.email.sendOrderCancelledEmail, {
+        toEmail: clientUser.email,
+        toName: clientUser.email,
+        orderTitle: order.title,
+        refunded: true,
+      });
+    }
+
+    return null;
+  },
 });
 
 export const cancelLateOrder = mutation({

@@ -57,8 +57,9 @@ const ALLOWED_MOVES: Record<
   active: {
     submitted: ["freelancer"],
     disputed: ["client", "freelancer"],
-    // Client cancels a late order (escrow is refunded).
-    cancelled: ["client"],
+    // Client cancels a late order, or the freelancer declines it before
+    // delivery (escrow is refunded in both cases).
+    cancelled: ["client", "freelancer"],
   },
   submitted: {
     // Client approves; auto-complete timer fires.

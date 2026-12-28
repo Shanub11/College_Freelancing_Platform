@@ -269,7 +269,7 @@ describe("signup email verification", () => {
       })
     ).rejects.toThrow(/at least 10 characters/i);
 
-    // Ordering is gated the same way (createDirectOrder checks before pricing).
+    // Ordering is gated the same way (createDirectOrder checks before loading the gig).
     const freelancerId = await seedUser(t, "freelancer@college.edu");
     const gigId = await t.run((ctx) =>
       ctx.db.insert("gigs", {
@@ -292,8 +292,6 @@ describe("signup email verification", () => {
         gigId,
         title: "Order",
         description: "desc",
-        price: 1000,
-        deliveryTime: 3,
       })
     ).rejects.toThrow(/verify your email/i);
 
@@ -303,8 +301,6 @@ describe("signup email verification", () => {
         gigId,
         title: "Order",
         description: "desc",
-        price: 1000,
-        deliveryTime: 3,
       })
       .catch((err: any) => err.message as string);
     expect(legacyOrderError).not.toMatch(/verify your email/i);

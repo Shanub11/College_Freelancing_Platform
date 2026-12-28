@@ -1,41 +1,16 @@
 import { useMutation, useAction } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Id } from "../../convex/_generated/dataModel";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { PaymentMethodBadges } from "./PaymentMethodBadges";
 import { analyticsEvents, trackWhenSucceeded } from "../lib/analyticsEvents";
-
-function useRazorpayScript(): boolean {
-  const [isLoaded, setIsLoaded] = useState(
-    typeof window !== "undefined" && !!window.Razorpay
-  );
-
-  useEffect(() => {
-    if (isLoaded) return;
-
-    const existingScript = document.querySelector(
-      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
-    );
-
-    if (existingScript) {
-      existingScript.addEventListener("load", () => setIsLoaded(true));
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.async = true;
-    script.onload = () => setIsLoaded(true);
-    script.onerror = () => {
-      toast.error("Payment system failed to load. Please refresh and try again.");
-    };
-    document.body.appendChild(script);
-  }, [isLoaded]);
-
-  return isLoaded;
-}
+import {
+  RAZORPAY_CHECKOUT_NAME,
+  RAZORPAY_THEME_COLOR,
+  useRazorpayScript,
+} from "../hooks/useRazorpayScript";
 
 export function ProposalActions({
   proposalId,
@@ -87,7 +62,7 @@ export function ProposalActions({
         key: razorpayKeyId,
         amount: amount * 100,
         currency: "INR",
-        name: "CollegeGig",
+        name: RAZORPAY_CHECKOUT_NAME,
         description: "Escrow Payment for Order",
         order_id: razorpayOrderId,
         handler: function (_response: Record<string, unknown>) {
@@ -100,7 +75,7 @@ export function ProposalActions({
           name: clientName,
           email: clientEmail,
         },
-        theme: { color: "#2563eb" },
+        theme: { color: RAZORPAY_THEME_COLOR },
       };
 
       const rzp = new window.Razorpay(options);

@@ -218,7 +218,6 @@ describe("call sites are wired to the emitters", () => {
     ["src/components/FreelancerDashboard.tsx", ["analyticsEvents.gigPosted("]],
     ["src/components/SubmitProposalPage.tsx", ["analyticsEvents.proposalSent("]],
     ["src/components/ProposalActions.tsx", ['analyticsEvents.orderCreated("proposal")']],
-    ["src/components/DirectHireModal.tsx", ['analyticsEvents.orderCreated("direct_hire")']],
     [
       "src/components/ClientDashboard.tsx",
       ['analyticsEvents.orderCreated("direct_hire")', 'analyticsEvents.fundsReleased("release_modal")'],

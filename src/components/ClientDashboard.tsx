@@ -10,6 +10,11 @@ import { analyticsEvents, trackWhenSucceeded } from "../lib/analyticsEvents";
 import { track } from "../lib/analytics";
 import { PayButton } from "./PayButton";
 import { OrderActionButtons } from "./OrderActionButtons";
+import {
+  RAZORPAY_CHECKOUT_NAME,
+  RAZORPAY_THEME_COLOR,
+  useRazorpayScript,
+} from "../hooks/useRazorpayScript";
 import { DisputeNotice } from "./DisputeNotice";
 import { Helmet } from "react-helmet-async";
 import { getProfilePictureUrl, getStorageUrl } from "@/lib/storageHelpers";
@@ -1185,37 +1190,37 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
 function DirectHireModal({ gig, onClose }: { gig: any, onClose: () => void }) {
   const createDirectOrder = useMutation(api.projects.createDirectOrder);
   const createRazorpayOrder = useAction(api.paymentActions.createRazorpayOrder);
+  const razorpayReady = useRazorpayScript();
+  const price = gig.basePrice;
+  const deliveryTime = gig.deliveryTime;
 
   const [formData, setFormData] = useState({
     title: `Direct Order: ${gig.title}`,
     description: `I would like to hire you for your service "${gig.title}". Here are my specific requirements:\n\n`,
-    price: gig.basePrice,
-    deliveryTime: gig.deliveryTime,
   });
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (formData.price < 50) return toast.error("Minimum order price is ₹50");
+
+    const razorpayKeyId = import.meta.env.VITE_RAZORPAY_KEY_ID as string;
+    if (!razorpayKeyId) {
+      toast.error("Payment system is not configured. Please contact support.");
+      return;
+    }
+    if (!razorpayReady || !window.Razorpay) {
+      toast.error("Payment system is still loading. Please wait a moment and try again.");
+      return;
+    }
 
     setIsLoading(true);
     try {
-      const razorpayKeyId = import.meta.env.VITE_RAZORPAY_KEY_ID as string;
-      if (!razorpayKeyId) {
-        toast.error(
-          "Payment system is not configured. Please contact support."
-        );
-        return;
-      }
-
       const orderId = await trackWhenSucceeded(
         createDirectOrder({
           freelancerId: gig.freelancerId,
           gigId: gig._id,
           title: formData.title,
           description: formData.description,
-          price: formData.price,
-          deliveryTime: formData.deliveryTime,
         }),
         analyticsEvents.orderCreated("direct_hire")
       );
@@ -1224,19 +1229,19 @@ function DirectHireModal({ gig, onClose }: { gig: any, onClose: () => void }) {
 
       const options = {
         key: razorpayKeyId,
-        amount: Math.round(formData.price * 100),
+        amount: Math.round(price * 100),
         currency: "INR",
-        name: "College Freelancing Platform",
+        name: RAZORPAY_CHECKOUT_NAME,
         description: "Escrow Payment for Direct Order",
         order_id: razorpayOrderId,
         handler: async function (response: any) {
           toast.success("Payment received! Your order will activate shortly.", { duration: 6000 });
           onClose();
         },
-        theme: { color: "#3399cc" },
+        theme: { color: RAZORPAY_THEME_COLOR },
       };
 
-      const rzp = new (window as any).Razorpay(options);
+      const rzp = new window.Razorpay(options);
       rzp.open();
     } catch (err: any) {
       toast.error(err.message || "Failed to initiate direct hire");
@@ -1270,25 +1275,25 @@ function DirectHireModal({ gig, onClose }: { gig: any, onClose: () => void }) {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="field-label">Price (₹)</label>
-              <input required type="number" min="50" value={formData.price} onChange={(e) => setFormData(prev => ({...prev, price: parseInt(e.target.value) || 0}))} className="input-field" />
+              <label className="field-label" htmlFor="direct-hire-price">Price (₹)</label>
+              <input id="direct-hire-price" readOnly value={price} aria-readonly="true" className="input-field bg-ink-50 dark:bg-dark-surface-2" />
             </div>
             <div>
-              <label className="field-label">Delivery (days)</label>
-              <input required type="number" min="1" value={formData.deliveryTime} onChange={(e) => setFormData(prev => ({...prev, deliveryTime: parseInt(e.target.value) || 1}))} className="input-field" />
+              <label className="field-label" htmlFor="direct-hire-delivery">Delivery (days)</label>
+              <input id="direct-hire-delivery" readOnly value={deliveryTime} aria-readonly="true" className="input-field bg-ink-50 dark:bg-dark-surface-2" />
             </div>
           </div>
           <div className="flex gap-3 rounded-md border border-ink-200 bg-ink-50 p-4 text-[0.8125rem] dark:border-dark-border dark:bg-dark-surface-2">
             <Lock className="mt-0.5 h-4 w-4 flex-shrink-0 text-ink-500 dark:text-ink-400" strokeWidth={1.75} />
             <div>
               <p className="mb-1 font-medium text-ink-900 dark:text-ink-100">Secure escrow payment</p>
-              <p className="leading-relaxed text-ink-500 dark:text-ink-400">Your ₹{formData.price} payment is held in escrow and released to the freelancer only after you approve the delivered work.</p>
+              <p className="leading-relaxed text-ink-500 dark:text-ink-400">Your ₹{price} payment is held in escrow and released to the freelancer only after you approve the delivered work.</p>
             </div>
           </div>
           </div>
           <div className="modal-footer flex-col items-stretch gap-3">
-            <button type="submit" disabled={isLoading} className="btn-primary btn-lg w-full">
-              {isLoading ? "Processing…" : `Pay ₹${formData.price.toLocaleString("en-IN")} & start order`}
+            <button type="submit" disabled={isLoading || !razorpayReady} className="btn-primary btn-lg w-full">
+              {isLoading ? "Processing…" : !razorpayReady ? "Loading payment…" : `Pay ₹${price.toLocaleString("en-IN")} & start order`}
             </button>
             <PaymentMethodBadges />
           </div>

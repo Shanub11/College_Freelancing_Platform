@@ -264,8 +264,6 @@ describe("abandoned checkout expiry", () => {
       gigId,
       title: "Landing page for my startup",
       description: "Please build the page described in the gig.",
-      price: 1000,
-      deliveryTime: 3,
     });
     await drain(t);
 

@@ -29,6 +29,7 @@ vi.mock("../convex/_generated/api", () => ({
       requestRevision: "projects:requestRevision",
       extendDeadline: "projects:extendDeadline",
       cancelLateOrder: "projects:cancelLateOrder",
+      declineOrder: "projects:declineOrder",
     },
   },
 }));
@@ -166,6 +167,31 @@ describe("OrderActionButtons — approval and release", () => {
     await waitFor(() =>
       expect(mutation("projects:cancelLateOrder")).toHaveBeenCalledWith({ orderId: "order_1" })
     );
+  });
+
+  it("lets the freelancer decline an active direct order after a confirmation", async () => {
+    mutation("projects:declineOrder").mockResolvedValue(undefined);
+    render(<OrderActionButtons order={order({ status: "active" })} role="freelancer" />);
+
+    // The client never sees the freelancer's decline control.
+    expect(screen.getByRole("button", { name: /decline order/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /decline order/i }));
+
+    await waitFor(() =>
+      expect(mutation("projects:declineOrder")).toHaveBeenCalledWith({ orderId: "order_1" })
+    );
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("declined"));
+  });
+
+  it("hides the decline control from the client and after a delivery", () => {
+    const { unmount } = render(
+      <OrderActionButtons order={order({ status: "active" })} role="client" />
+    );
+    expect(screen.queryByRole("button", { name: /decline order/i })).toBeNull();
+    unmount();
+
+    render(<OrderActionButtons order={order({ status: "submitted" })} role="freelancer" />);
+    expect(screen.queryByRole("button", { name: /decline order/i })).toBeNull();
   });
 
   it("hides moves the state machine rejects", () => {

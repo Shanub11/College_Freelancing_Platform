@@ -87,8 +87,6 @@ describe("payout onboarding gates hiring", () => {
         gigId,
         title: "Landing page",
         description: "Please build the page",
-        price: 1000,
-        deliveryTime: 3,
       })
     ).rejects.toThrow(/completing Razorpay payout verification/i);
   });
@@ -109,8 +107,6 @@ describe("payout onboarding gates hiring", () => {
       gigId,
       title: "Landing page",
       description: "Please build the page",
-      price: 1000,
-      deliveryTime: 3,
     });
 
     const order = await t.run((ctx) => ctx.db.get(orderId));
@@ -234,8 +230,6 @@ describe("payout onboarding gates hiring", () => {
       gigId,
       title: "Landing page",
       description: "Please build the page",
-      price: 1000,
-      deliveryTime: 3,
     });
     expect((await t.run((ctx) => ctx.db.get(orderId)))!.status).toBe("pending_payment");
     await drain(t);

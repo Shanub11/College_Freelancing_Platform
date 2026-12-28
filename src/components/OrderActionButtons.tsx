@@ -22,6 +22,7 @@ export function OrderActionButtons({
   const requestRevision = useMutation(api.projects.requestRevision);
   const extendDeadline = useMutation(api.projects.extendDeadline);
   const cancelLateOrder = useMutation(api.projects.cancelLateOrder);
+  const declineOrder = useMutation(api.projects.declineOrder);
 
   const [modal, setModal] = useState<ModalKind>(null);
   const [reason, setReason] = useState("");
@@ -44,6 +45,8 @@ export function OrderActionButtons({
   const isFinal = status === "completed" || status === "cancelled" || status === "disputed";
   const canReviewDelivery = role === "client" && (status === "submitted" || status === "delivered");
   const canExtend = role === "client" && (status === "active" || status === "revision_requested");
+  const canDecline =
+    role === "freelancer" && (status === "active" || status === "in_progress");
   const graceEnd = (order.deadline || 0) + 24 * 60 * 60 * 1000;
   // Late cancellation is only accepted on live work; a submitted order must be
   // approved or revised instead.
@@ -129,6 +132,26 @@ export function OrderActionButtons({
             className="btn-secondary btn-sm"
           >
             Extend deadline
+          </button>
+        )}
+
+        {canDecline && (
+          <button
+            onClick={() => {
+              if (
+                confirm(
+                  "Decline this order? The order will be cancelled and the client will be refunded."
+                )
+              ) {
+                run(
+                  () => declineOrder({ orderId: order._id }),
+                  "Order declined and the client has been refunded."
+                );
+              }
+            }}
+            className="btn-danger-quiet btn-sm"
+          >
+            Decline order
           </button>
         )}
 
