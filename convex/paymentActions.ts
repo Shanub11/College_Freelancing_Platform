@@ -440,7 +440,7 @@ export const saveBankDetailsAndStartRouteOnboarding = action({
       },
     };
 
-    let accountId = profile.razorpayAccountId as string | undefined;
+    let accountId = profile.razorpayAccountId;
     try {
       if (accountId) {
         await razorpay.accounts.edit(accountId, accountPayload as any);
@@ -452,7 +452,7 @@ export const saveBankDetailsAndStartRouteOnboarding = action({
         throw new Error("Razorpay did not return a linked account ID.");
       }
 
-      let stakeholderId = profile.razorpayStakeholderId as string | undefined;
+      let stakeholderId = profile.razorpayStakeholderId;
       const stakeholderPayload = {
         name: accountHolderName,
         email: user.email,
@@ -492,7 +492,7 @@ export const saveBankDetailsAndStartRouteOnboarding = action({
         stakeholderId = stakeholder.id;
       }
 
-      let productId = profile.razorpayProductId as string | undefined;
+      let productId = profile.razorpayProductId;
       if (!productId) {
         const product: any = await razorpay.products.requestProductConfiguration(
           accountId,

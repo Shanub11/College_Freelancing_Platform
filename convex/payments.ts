@@ -115,7 +115,7 @@ export const markAsFunded = internalMutation({
     // be captured if the provider eventually confirms it).
     if (payment.status !== "pending" && payment.status !== "failed") {
       console.warn(
-        `[Webhook] Payment ${payment._id} has unexpected status "${payment.status}" ` +
+        `[Webhook] Payment ${payment._id} has unexpected status "${String(payment.status)}" ` +
         `for Razorpay Order ID: ${args.razorpayOrderId}. Skipping.`
       );
       return null;

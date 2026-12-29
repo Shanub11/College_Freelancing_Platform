@@ -202,8 +202,8 @@ describe("password reset actions against real Convex Auth accounts", () => {
     // The stored credential now matches the new password and no longer the old.
     const account = await passwordAccountFor(t, userId);
     expect(account).not.toBeNull();
-    expect(await scrypt.verify(account!.secret!, NEW_PASSWORD)).toBe(true);
-    expect(await scrypt.verify(account!.secret!, OLD_PASSWORD)).toBe(false);
+    expect(await scrypt.verify(account.secret, NEW_PASSWORD)).toBe(true);
+    expect(await scrypt.verify(account.secret, OLD_PASSWORD)).toBe(false);
 
     // Every session (and its refresh token) is gone.
     expect(await sessionsFor(t, userId)).toEqual({ sessions: 0, refreshTokens: 0 });
@@ -221,8 +221,8 @@ describe("password reset actions against real Convex Auth accounts", () => {
 
     const reused = await passwordAccountFor(t, userId);
     expect(reused!.secret).toBe(credentialAfterReset);
-    expect(await scrypt.verify(reused!.secret!, NEW_PASSWORD)).toBe(true);
-    expect(await scrypt.verify(reused!.secret!, "Hijack!2027")).toBe(false);
+    expect(await scrypt.verify(reused.secret, NEW_PASSWORD)).toBe(true);
+    expect(await scrypt.verify(reused.secret, "Hijack!2027")).toBe(false);
 
     // The owner is notified at the account email.
     const notification = findPasswordChangedEmail(await scheduledNotifications(t));
@@ -254,8 +254,8 @@ describe("password reset actions against real Convex Auth accounts", () => {
     ).rejects.toThrow(/already been used|invalid/i);
 
     const account = await passwordAccountFor(t, userId);
-    expect(await scrypt.verify(account!.secret!, NEW_PASSWORD)).toBe(true);
-    expect(await scrypt.verify(account!.secret!, "Another!2027")).toBe(false);
+    expect(await scrypt.verify(account.secret, NEW_PASSWORD)).toBe(true);
+    expect(await scrypt.verify(account.secret, "Another!2027")).toBe(false);
     const [record] = await resetTokensFor(t, userId);
     expect(typeof record.usedAt).toBe("number");
     await drainScheduled(t);
@@ -275,7 +275,7 @@ describe("password reset actions against real Convex Auth accounts", () => {
       });
 
     const account = await passwordAccountFor(t, userId);
-    expect(await scrypt.verify(account!.secret!, NEW_PASSWORD)).toBe(true);
+    expect(await scrypt.verify(account.secret, NEW_PASSWORD)).toBe(true);
 
     const notification = findPasswordChangedEmail(await scheduledNotifications(t));
     expect(notification).toBeTruthy();
@@ -303,8 +303,8 @@ describe("password reset actions against real Convex Auth accounts", () => {
     ).rejects.toThrow(/expired/i);
 
     const account = await passwordAccountFor(t, userId);
-    expect(await scrypt.verify(account!.secret!, OLD_PASSWORD)).toBe(true);
-    expect(await scrypt.verify(account!.secret!, NEW_PASSWORD)).toBe(false);
+    expect(await scrypt.verify(account.secret, OLD_PASSWORD)).toBe(true);
+    expect(await scrypt.verify(account.secret, NEW_PASSWORD)).toBe(false);
     expect(await sessionsFor(t, userId)).toEqual({ sessions: 1, refreshTokens: 1 });
     const [stillThere] = await resetTokensFor(t, userId);
     expect(stillThere.usedAt).toBeUndefined();
@@ -346,7 +346,7 @@ describe("password reset actions against real Convex Auth accounts", () => {
     expect(google[0].providerAccountId).toBe("google-subject-both");
 
     const account = await passwordAccountFor(t, userId);
-    expect(await scrypt.verify(account!.secret!, NEW_PASSWORD)).toBe(true);
+    expect(await scrypt.verify(account.secret, NEW_PASSWORD)).toBe(true);
     expect(await sessionsFor(t, userId)).toEqual({ sessions: 0, refreshTokens: 0 });
   });
 
@@ -377,8 +377,8 @@ describe("password reset actions against real Convex Auth accounts", () => {
         .unique()
     );
     expect(account).not.toBeNull();
-    expect(await scrypt.verify(account!.secret!, NEW_PASSWORD)).toBe(true);
-    expect(await scrypt.verify(account!.secret!, OLD_PASSWORD)).toBe(false);
+    expect(await scrypt.verify(account.secret, NEW_PASSWORD)).toBe(true);
+    expect(await scrypt.verify(account.secret, OLD_PASSWORD)).toBe(false);
   });
 
   /**
@@ -407,7 +407,7 @@ describe("password reset actions against real Convex Auth accounts", () => {
     const account = await passwordAccountFor(t, userId);
     expect(account).not.toBeNull();
     expect(account!.providerAccountId).toBe(email);
-    expect(await scrypt.verify(account!.secret!, NEW_PASSWORD)).toBe(true);
+    expect(await scrypt.verify(account.secret, NEW_PASSWORD)).toBe(true);
 
     // The Google credential survives and no duplicate user is created.
     expect(await googleAccountsFor(t, userId)).toHaveLength(1);
@@ -485,8 +485,8 @@ describe("password reset actions against real Convex Auth accounts", () => {
       ).rejects.toThrow(reason);
       const account = await passwordAccountFor(t, userId);
       expect(account!.secret).toBe(originalSecret);
-      expect(await scrypt.verify(account!.secret!, OLD_PASSWORD)).toBe(true);
-      expect(await scrypt.verify(account!.secret!, "Another!2027")).toBe(false);
+      expect(await scrypt.verify(account.secret, OLD_PASSWORD)).toBe(true);
+      expect(await scrypt.verify(account.secret, "Another!2027")).toBe(false);
     };
 
     // Empty, whitespace-only and fabricated tokens never reach the store.

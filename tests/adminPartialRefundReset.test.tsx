@@ -70,17 +70,17 @@ describe("admin Tickets — partial refund amount reset", () => {
     expect(resolveButtons).toHaveLength(2);
     fireEvent.click(resolveButtons[0]);
 
-    const firstInput = screen.getByLabelText(
+    const firstInput = screen.getByLabelText<HTMLInputElement>(
       /partial refund amount/i
-    ) as HTMLInputElement;
+    );
     fireEvent.change(firstInput, { target: { value: "300" } });
     expect(firstInput.value).toBe("300");
 
     fireEvent.click(screen.getByRole("button", { name: /resolve ticket/i }));
 
-    const secondInput = screen.getByLabelText(
+    const secondInput = screen.getByLabelText<HTMLInputElement>(
       /partial refund amount/i
-    ) as HTMLInputElement;
+    );
     expect(secondInput.value).toBe("");
   });
 });

@@ -28,7 +28,7 @@ export function sanitizeHTML(html: string | null | undefined): string {
  */
 export function sanitizeText(text: string | null | undefined): string {
   if (!text) return '';
-  return text.replace(/\u0000/g, '');
+  return text.split(String.fromCharCode(0)).join('');
 }
 
 /**
@@ -87,8 +87,15 @@ export function createSanitizedProps<T, U>(data: T, mapFields: { [K in keyof U]?
   const sanitized: Partial<Record<keyof U, string>> = {};
   const source = data as Record<string, unknown>;
   for (const [sanitizedKey, sourceKey] of Object.entries(mapFields)) {
-    if (sourceKey && source[String(sourceKey)] !== undefined) {
-      sanitized[sanitizedKey as keyof U] = sanitizeHTML(String(source[String(sourceKey)]));
+    if (!sourceKey) continue;
+    if (typeof sourceKey !== "string" && typeof sourceKey !== "number") continue;
+    const sourceValue = source[String(sourceKey)] as
+      | string
+      | number
+      | boolean
+      | undefined;
+    if (sourceValue !== undefined) {
+      sanitized[sanitizedKey as keyof U] = sanitizeHTML(String(sourceValue));
     }
   }
   return sanitized as unknown as U;
@@ -108,7 +115,7 @@ export function detectXSS(input: string): boolean {
     /on\w+\s*=/i,
     /javascript:[\s\w;]+/i,
     /expression\s*=/i,
-    /data:\s*[\w\/]+/i, // Restrict data URLs
+    /data:\s*[\w/]+/i, // Restrict data URLs
   ];
 
   return xssPatterns.some(pattern => pattern.test(input));

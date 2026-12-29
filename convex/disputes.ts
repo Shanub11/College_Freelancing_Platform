@@ -174,7 +174,7 @@ export const openDispute = mutation({
 
       const existingDispute = await ctx.db
         .query("disputes")
-        .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId!))
+        .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
         .filter((q) => q.eq(q.field("status"), "open"))
         .first();
 
@@ -373,7 +373,7 @@ export const resolveDispute = mutation({
     // release of the rest through the existing claim/refund/transfer helpers.
     // The amount typed on the ticket is only a claim; it is never trusted as
     // the payout instruction.
-    let resolution: typeof args.resolution = args.resolution;
+    const resolution: typeof args.resolution = args.resolution;
     let partialRefund = 0;
     if (resolution === "resolved_partial") {
       const disputedOrder = dispute.orderId ? await ctx.db.get(dispute.orderId) : null;
@@ -511,7 +511,7 @@ export const resolveDispute = mutation({
             saved === "revision_requested";
           let restoredStatus: "submitted" | "active" | "pending_payment" | "revision_requested";
           if (restorable) {
-            restoredStatus = saved as typeof restoredStatus;
+            restoredStatus = saved;
           } else {
             // Old disputes did not store the previous status; keep the guess.
             const payments = await ctx.db
@@ -537,7 +537,7 @@ export const resolveDispute = mutation({
           if (disputedOrder.autoCompleteJobId) {
             try {
               await ctx.scheduler.cancel(disputedOrder.autoCompleteJobId);
-            } catch (e) {}
+            } catch { /* ignore */ }
           }
           await transitionOrder(ctx, disputedOrder, restoredStatus, "admin");
           await ctx.db.patch(dispute.orderId, { statusBeforeDispute: undefined });

@@ -138,7 +138,7 @@ export default function ContactMessagesPage() {
           <p className="mt-1 max-w-sm text-[0.8125rem] text-ink-500 dark:text-ink-400">
             {filter === "all"
               ? "No contact messages have been submitted yet."
-              : `No ${STATUS_LABEL[filter as ContactStatus].toLowerCase()} messages.`}
+              : `No ${STATUS_LABEL[filter].toLowerCase()} messages.`}
           </p>
         </div>
       ) : (

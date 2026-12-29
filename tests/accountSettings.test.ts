@@ -122,8 +122,8 @@ describe("account settings", () => {
       ).rejects.toThrow(/incorrect/i);
 
       const account = await passwordAccountFor(t, userId);
-      expect(await scrypt.verify(account!.secret!, PASSWORD)).toBe(true);
-      expect(await scrypt.verify(account!.secret!, "NewPass!2026")).toBe(false);
+      expect(await scrypt.verify(account.secret, PASSWORD)).toBe(true);
+      expect(await scrypt.verify(account.secret, "NewPass!2026")).toBe(false);
       // Nothing was invalidated by a rejected attempt.
       expect(await count(t, "authSessions", userId)).toHaveLength(1);
     });
@@ -142,8 +142,8 @@ describe("account settings", () => {
       });
 
       const account = await passwordAccountFor(t, userId);
-      expect(await scrypt.verify(account!.secret!, "NewPass!2026")).toBe(true);
-      expect(await scrypt.verify(account!.secret!, PASSWORD)).toBe(false);
+      expect(await scrypt.verify(account.secret, "NewPass!2026")).toBe(true);
+      expect(await scrypt.verify(account.secret, PASSWORD)).toBe(false);
 
       // convex-test carries no session id, so the safe branch invalidates all.
       expect(await count(t, "authSessions", userId)).toHaveLength(0);
