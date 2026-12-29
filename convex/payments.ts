@@ -135,14 +135,23 @@ export const markAsFunded = internalMutation({
       console.error(
         `[Webhook] Amount mismatch for payment ${payment._id}: captured ${args.amount} paise, expected ${Math.round(payment.amount * 100)}.`
       );
-      try {
-        await ctx.scheduler.runAfter(0, internal.email.sendAdminAlert, {
-          subject: "Payment amount mismatch",
-          summary: `Razorpay captured ${args.amount} paise for order ${order._id} but the payment row expects ${Math.round(payment.amount * 100)} paise.`,
-          details: `Razorpay payment ${args.razorpayPaymentId ?? "(unknown)"}. The order was NOT activated.`,
-        });
-      } catch (error) {
-        console.error("[Webhook] could not alert on amount mismatch:", error);
+      // Alert once per payment, even if the same capture is retried by a
+      // webhook redelivery or the reconciliation job.
+      if (payment.mismatchAlertedAt === undefined) {
+        try {
+          await ctx.scheduler.runAfter(0, internal.email.sendAdminAlert, {
+            subject: "Payment amount mismatch",
+            summary: `Razorpay captured ${args.amount} paise for order ${order._id} but the payment row expects ${Math.round(payment.amount * 100)} paise.`,
+            details: `Razorpay payment ${args.razorpayPaymentId ?? "(unknown)"}. The order was NOT activated.`,
+          });
+          await ctx.db.patch(payment._id, { mismatchAlertedAt: Date.now() });
+        } catch (error) {
+          console.error("[Webhook] could not alert on amount mismatch:", error);
+        }
+      } else {
+        console.log(
+          `[Webhook] Amount mismatch for payment ${payment._id} was already alerted.`
+        );
       }
       return null;
     }
@@ -934,33 +943,56 @@ export const applyProviderRefund = internalMutation({
       .first();
 
     if (!payment) return "not_found";
-    if (payment.status === "refunded" || payment.status === "partially_refunded") {
-      return "already";
-    }
 
     // A partial split settlement owns its refund leg; let the in-flight action
     // record both amounts instead of overwriting the state here.
     if (payment.status === "refunding" && payment.settlementIntent === "partial") {
       return "in_flight";
     }
-    if (payment.status === "releasing") return "conflict";
+
+    // A provider refund can arrive as more than one event type
+    // (`refund.created`, `refund.processed`). Count the same refund id once.
+    const recordedRefundIds = payment.providerRefundIds ?? [];
+    if (
+      args.refundId !== undefined &&
+      (args.refundId === payment.razorpayRefundId ||
+        recordedRefundIds.includes(args.refundId))
+    ) {
+      return "already";
+    }
+
+    // Money already left to the freelancer: a provider refund here has to be
+    // reconciled by a human, not by rewriting the ledger. This applies to
+    // partial refunds too.
+    if (
+      payment.status === "releasing" ||
+      payment.status === "released" ||
+      payment.status === "partially_settled"
+    ) {
+      return "conflict";
+    }
+
+    if (payment.status === "refunded") return "already";
 
     const refundedAmount = Math.round(args.refundedAmount);
     if (!Number.isFinite(refundedAmount) || refundedAmount <= 0) return "ignored";
 
     const order = await ctx.db.get(payment.orderId);
+    const previousRefunded =
+      payment.status === "partially_refunded" ? (payment.refundedAmount ?? 0) : 0;
+    const totalRefunded = previousRefunded + refundedAmount;
+    const providerRefundIds =
+      args.refundId !== undefined && !recordedRefundIds.includes(args.refundId)
+        ? [...recordedRefundIds, args.refundId]
+        : recordedRefundIds;
+    const nextRefundId = args.refundId ?? payment.razorpayRefundId;
 
-    if (refundedAmount >= payment.amount) {
-      // Money already left to the freelancer: a provider refund here has to be
-      // reconciled by a human, not by rewriting the ledger.
-      if (payment.status === "released" || payment.status === "partially_settled") {
-        return "conflict";
-      }
-
+    if (totalRefunded >= payment.amount) {
       await ctx.db.patch(payment._id, {
         status: "refunded",
-        razorpayRefundId: args.refundId ?? payment.razorpayRefundId,
-        refundedAmount,
+        razorpayRefundId: nextRefundId,
+        providerRefundIds,
+        refundedAmount: totalRefunded,
         statusUpdatedAt: Date.now(),
         settlementIntent: undefined,
         pendingRefundedAmount: undefined,
@@ -1000,8 +1032,9 @@ export const applyProviderRefund = internalMutation({
 
     await ctx.db.patch(payment._id, {
       status: "partially_refunded",
-      refundedAmount,
-      razorpayRefundId: args.refundId ?? payment.razorpayRefundId,
+      refundedAmount: totalRefunded,
+      razorpayRefundId: nextRefundId,
+      providerRefundIds,
       statusUpdatedAt: Date.now(),
       settlementIntent: undefined,
       pendingRefundedAmount: undefined,
@@ -1024,25 +1057,59 @@ export const applyProviderRefund = internalMutation({
 });
 
 /**
- * Old `pending` payments for the scheduled reconciliation job. Only rows that
- * have been waiting long enough to be sure the checkout is abandoned are
- * returned, so a payment still in progress is never raced.
+ * Old `pending` and `failed` payments for the scheduled reconciliation job.
+ * Only rows created long enough ago to be sure the checkout is abandoned are
+ * returned, so a payment still in progress is never raced. Never-checked rows
+ * come first, then the longest-unchecked ones; the index also breaks ties by
+ * creation time, so the oldest work is never starved.
  */
 export const listStalePendingPayments = internalQuery({
   args: { olderThanMinutes: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const thresholdMs = Math.max(1, args.olderThanMinutes ?? 15) * 60 * 1000;
     const cutoff = Date.now() - thresholdMs;
-    const pending = await ctx.db
-      .query("payments")
-      .withIndex("by_status", (q) => q.eq("status", "pending"))
-      .take(200);
+    const perStatusLimit = 200;
 
-    return pending.filter(
-      (payment) =>
-        !payment.deletedAt &&
-        (payment.statusUpdatedAt ?? payment._creationTime) <= cutoff
-    );
+    const [pending, failed] = await Promise.all([
+      ctx.db
+        .query("payments")
+        .withIndex("by_status_lastReconciledAt", (q) =>
+          q.eq("status", "pending")
+        )
+        .order("asc")
+        .take(perStatusLimit),
+      ctx.db
+        .query("payments")
+        .withIndex("by_status_lastReconciledAt", (q) =>
+          q.eq("status", "failed")
+        )
+        .order("asc")
+        .take(perStatusLimit),
+    ]);
+
+    return [...pending, ...failed]
+      .filter(
+        (payment) => !payment.deletedAt && payment._creationTime <= cutoff
+      )
+      .sort((a, b) => {
+        const aLast = a.lastReconciledAt ?? -Infinity;
+        const bLast = b.lastReconciledAt ?? -Infinity;
+        if (aLast !== bLast) return aLast - bLast;
+        return a._creationTime - b._creationTime;
+      })
+      .slice(0, perStatusLimit);
+  },
+});
+
+/** Records that the scheduled reconciliation job handled a payment row. */
+export const markPaymentReconciled = internalMutation({
+  args: { paymentId: v.id("payments") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const payment = await ctx.db.get(args.paymentId);
+    if (!payment) return null;
+    await ctx.db.patch(args.paymentId, { lastReconciledAt: Date.now() });
+    return null;
   },
 });
 

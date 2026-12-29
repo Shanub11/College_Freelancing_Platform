@@ -433,7 +433,16 @@ export function TicketsList({ adminId, onOpenChat }: { adminId?: Id<"users">, on
                       className="input-field h-auto py-2"
                     />
                     <div className="flex flex-wrap justify-end gap-2">
-                      <button onClick={() => setResolvingId(null)} className="btn-ghost">Cancel</button>
+                      <button
+                        onClick={() => {
+                          setResolvingId(null);
+                          setResolutionNotes("");
+                          setPartialRefundAmount("");
+                        }}
+                        className="btn-ghost"
+                      >
+                        Cancel
+                      </button>
                       {/* Escrow neither refunded nor released: the parties made
                           up or the complaint was unfounded. The order returns
                           to its working state so it can be finished. */}
@@ -505,7 +514,14 @@ export function TicketsList({ adminId, onOpenChat }: { adminId?: Id<"users">, on
                     >
                       Chat with user
                     </button>
-                    <button onClick={() => setResolvingId(dispute._id)} className="btn-secondary">
+                    <button
+                      onClick={() => {
+                        setResolvingId(dispute._id);
+                        setResolutionNotes("");
+                        setPartialRefundAmount("");
+                      }}
+                      className="btn-secondary"
+                    >
                       Resolve ticket
                     </button>
                   </div>

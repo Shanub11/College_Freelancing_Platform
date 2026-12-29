@@ -433,13 +433,21 @@ const applicationTables = {
     // Ledger of a partial settlement (rupees). Unset on full refund/release.
     refundedAmount: v.optional(v.number()),
     releasedAmount: v.optional(v.number()),
+    // Provider refund ids already applied to the ledger, so duplicate webhook
+    // events for the same refund are counted once.
+    providerRefundIds: v.optional(v.array(v.string())),
+    // Last time the scheduled reconciliation job checked this payment.
+    lastReconciledAt: v.optional(v.number()),
+    // Set once the "amount mismatch" admin alert was sent for this payment.
+    mismatchAlertedAt: v.optional(v.number()),
     // Soft delete — never hard-delete payment records.
     deletedAt: v.optional(v.number()),
   })
     .index("by_orderId", ["orderId"])
     .index("by_razorpayOrderId", ["razorpayOrderId"])
     .index("by_razorpayPaymentId", ["razorpayPaymentId"])
-    .index("by_status", ["status"]),
+    .index("by_status", ["status"])
+    .index("by_status_lastReconciledAt", ["status", "lastReconciledAt"]),
 
   razorpayWebhookEvents: defineTable({
     eventId: v.string(),

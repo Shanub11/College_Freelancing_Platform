@@ -4,9 +4,10 @@ import schema from "../convex/schema";
 import { internal } from "../convex/_generated/api";
 
 /**
- * Scheduled reconciliation checks old pending payments with Razorpay and
- * applies captures the webhook missed by calling the same `markAsFunded`
- * checks as the webhook. The job must be safe to run twice and must not start
+ * Scheduled reconciliation checks old pending and failed payments with
+ * Razorpay and applies captures the webhook missed by calling the same
+ * `markAsFunded` checks as the webhook. Rows are rotated by lastReconciledAt,
+ * only rows created in the last 7 days are sent to Razorpay, and no run starts
  * a refund or a transfer of its own.
  */
 
@@ -43,52 +44,62 @@ async function drain(t: Harness) {
 
 async function seedPendingPayment(
   t: Harness,
-  opts: { razorpayOrderId?: string; old?: boolean } = {}
+  opts: {
+    razorpayOrderId?: string;
+    ageMs?: number;
+    status?: "pending" | "failed";
+  } = {}
 ) {
-  const clientId = await t.run((ctx) =>
-    ctx.db.insert("users", { email: `cron-client-${Math.random()}@college.edu` })
-  );
-  const freelancerId = await t.run((ctx) =>
-    ctx.db.insert("users", { email: `cron-free-${Math.random()}@college.edu` })
-  );
-  await t.run((ctx) =>
-    ctx.db.insert("profiles", {
-      userId: freelancerId,
-      userType: "freelancer",
-      firstName: "Free",
-      lastName: "Lancer",
-      isVerified: true,
-      totalReviews: 0,
-      isPayoutReady: true,
-      razorpayAccountId: "acc_cron_test",
-      payoutOnboardingStatus: "activated",
-    })
-  );
-  const orderId = await t.run((ctx) =>
-    ctx.db.insert("orders", {
-      clientId,
-      freelancerId,
-      title: "Landing page build",
-      description: "Build a marketing landing page",
-      price: 1000,
-      platformFee: 100,
-      freelancerPayout: 900,
-      deliveryTime: 3,
-      status: "pending_payment",
-    })
-  );
-  const razorpayOrderId = opts.razorpayOrderId ?? `order_cron_${Math.random()}`;
-  const paymentId = await t.run((ctx) =>
-    ctx.db.insert("payments", {
-      orderId,
-      razorpayOrderId,
-      amount: 1000,
-      status: "pending",
-      statusUpdatedAt:
-        opts.old === false ? Date.now() : Date.now() - 60 * 60 * 1000,
-    })
-  );
-  return { clientId, freelancerId, orderId, paymentId, razorpayOrderId };
+  const ageMs = opts.ageMs ?? 60 * 60 * 1000;
+  const createdAt = Date.now() - ageMs;
+  const nowSpy = vi.spyOn(Date, "now").mockReturnValue(createdAt);
+  try {
+    const clientId = await t.run((ctx) =>
+      ctx.db.insert("users", { email: `cron-client-${Math.random()}@college.edu` })
+    );
+    const freelancerId = await t.run((ctx) =>
+      ctx.db.insert("users", { email: `cron-free-${Math.random()}@college.edu` })
+    );
+    await t.run((ctx) =>
+      ctx.db.insert("profiles", {
+        userId: freelancerId,
+        userType: "freelancer",
+        firstName: "Free",
+        lastName: "Lancer",
+        isVerified: true,
+        totalReviews: 0,
+        isPayoutReady: true,
+        razorpayAccountId: "acc_cron_test",
+        payoutOnboardingStatus: "activated",
+      })
+    );
+    const orderId = await t.run((ctx) =>
+      ctx.db.insert("orders", {
+        clientId,
+        freelancerId,
+        title: "Landing page build",
+        description: "Build a marketing landing page",
+        price: 1000,
+        platformFee: 100,
+        freelancerPayout: 900,
+        deliveryTime: 3,
+        status: "pending_payment",
+      })
+    );
+    const razorpayOrderId = opts.razorpayOrderId ?? `order_cron_${Math.random()}`;
+    const paymentId = await t.run((ctx) =>
+      ctx.db.insert("payments", {
+        orderId,
+        razorpayOrderId,
+        amount: 1000,
+        status: opts.status ?? "pending",
+        statusUpdatedAt: createdAt,
+      })
+    );
+    return { clientId, freelancerId, orderId, paymentId, razorpayOrderId };
+  } finally {
+    nowSpy.mockRestore();
+  }
 }
 
 function stubRazorpayOrderPayments(handler: (url: string) => any[]) {
@@ -202,7 +213,7 @@ describe("scheduled pending-payment reconciliation", () => {
   it("ignores fresh pending payments that may still be in checkout", async () => {
     const t = convexTest(schema, modules);
     const { paymentId, razorpayOrderId } = await seedPendingPayment(t, {
-      old: false,
+      ageMs: 0,
     });
     const fetchMock = stubRazorpayOrderPayments((url) =>
       url.includes(`/orders/${razorpayOrderId}/payments`)
@@ -223,5 +234,148 @@ describe("scheduled pending-payment reconciliation", () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect((await t.run((ctx) => ctx.db.get(paymentId)))!.status).toBe("pending");
+  });
+
+  it("funds a newer captured payment within two runs behind 60 old pending rows", async () => {
+    const t = convexTest(schema, modules);
+    const oldRows = [];
+    for (let i = 0; i < 60; i += 1) {
+      oldRows.push(
+        await seedPendingPayment(t, {
+          ageMs: 3 * 60 * 60 * 1000,
+          razorpayOrderId: `order_cron_old_${i}`,
+        })
+      );
+    }
+    const newer = await seedPendingPayment(t, {
+      ageMs: 30 * 60 * 1000,
+      razorpayOrderId: "order_cron_newer",
+    });
+    const fetchMock = stubRazorpayOrderPayments((url) =>
+      url.includes("/orders/order_cron_newer/payments")
+        ? [
+            {
+              id: "pay_cron_newer",
+              order_id: "order_cron_newer",
+              status: "captured",
+              amount: 100_000,
+              currency: "INR",
+            },
+          ]
+        : []
+    );
+
+    await t.action(internal.paymentActions.reconcilePendingPayments, {});
+    await drain(t);
+
+    expect((await t.run((ctx) => ctx.db.get(newer.paymentId)))!.status).toBe(
+      "pending"
+    );
+    const afterFirst = await t.run((ctx) => ctx.db.query("payments").collect());
+    expect(afterFirst.filter((row) => row.lastReconciledAt !== undefined)).toHaveLength(
+      50
+    );
+
+    await t.action(internal.paymentActions.reconcilePendingPayments, {});
+    await drain(t);
+
+    const funded = (await t.run((ctx) => ctx.db.get(newer.paymentId)))!;
+    expect(funded.status).toBe("funded");
+    expect(funded.razorpayPaymentId).toBe("pay_cron_newer");
+    expect((await t.run((ctx) => ctx.db.get(newer.orderId)))!.status).toBe("active");
+    expect(
+      fetchMock.mock.calls.some(([url]) =>
+        String(url).includes("/orders/order_cron_newer/payments")
+      )
+    ).toBe(true);
+    // Old rows never captured are still pending.
+    const oldest = (await t.run((ctx) => ctx.db.get(oldRows[0].paymentId)))!;
+    expect(oldest.status).toBe("pending");
+  });
+
+  it("funds a failed payment that Razorpay later shows as captured", async () => {
+    const t = convexTest(schema, modules);
+    const failed = await seedPendingPayment(t, {
+      status: "failed",
+      razorpayOrderId: "order_cron_failed",
+    });
+    stubRazorpayOrderPayments((url) =>
+      url.includes("/orders/order_cron_failed/payments")
+        ? [
+            {
+              id: "pay_after_fail",
+              order_id: "order_cron_failed",
+              status: "captured",
+              amount: 100_000,
+              currency: "INR",
+            },
+          ]
+        : []
+    );
+
+    await t.action(internal.paymentActions.reconcilePendingPayments, {});
+    await drain(t);
+
+    const payment = (await t.run((ctx) => ctx.db.get(failed.paymentId)))!;
+    expect(payment.status).toBe("funded");
+    expect(payment.razorpayPaymentId).toBe("pay_after_fail");
+    expect((await t.run((ctx) => ctx.db.get(failed.orderId)))!.status).toBe("active");
+  });
+
+  it("sends the amount mismatch alert only once across two runs", async () => {
+    const t = convexTest(schema, modules);
+    const mismatch = await seedPendingPayment(t, {
+      razorpayOrderId: "order_cron_mismatch",
+    });
+    stubRazorpayOrderPayments((url) =>
+      url.includes("/orders/order_cron_mismatch/payments")
+        ? [
+            {
+              id: "pay_cron_mismatch",
+              order_id: "order_cron_mismatch",
+              status: "captured",
+              amount: 50_000,
+              currency: "INR",
+            },
+          ]
+        : []
+    );
+
+    await t.action(internal.paymentActions.reconcilePendingPayments, {});
+    await drain(t);
+    await t.action(internal.paymentActions.reconcilePendingPayments, {});
+    await drain(t);
+
+    const jobs = await t.run((ctx) =>
+      (ctx.db as any).system.query("_scheduled_functions").collect()
+    );
+    const mismatchAlerts = jobs.filter(
+      (job: any) =>
+        String(job.name ?? "").includes("sendAdminAlert") &&
+        job.args?.[0]?.subject === "Payment amount mismatch"
+    );
+    expect(mismatchAlerts).toHaveLength(1);
+
+    const payment = (await t.run((ctx) => ctx.db.get(mismatch.paymentId)))!;
+    expect(payment.status).toBe("pending");
+    expect(payment.lastReconciledAt).toBeTypeOf("number");
+    expect(payment.mismatchAlertedAt).toBeTypeOf("number");
+  });
+
+  it("skips Razorpay for rows older than 7 days but still records lastReconciledAt", async () => {
+    const t = convexTest(schema, modules);
+    const ancient = await seedPendingPayment(t, {
+      ageMs: 8 * 24 * 60 * 60 * 1000,
+      razorpayOrderId: "order_cron_ancient",
+    });
+    const fetchMock = stubRazorpayOrderPayments(() => []);
+
+    await t.action(internal.paymentActions.reconcilePendingPayments, {});
+    await drain(t);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    const payment = (await t.run((ctx) => ctx.db.get(ancient.paymentId)))!;
+    expect(payment.status).toBe("pending");
+    expect(payment.lastReconciledAt).toBeTypeOf("number");
   });
 });

@@ -41,6 +41,7 @@ const internal = internalApi as unknown as {
     listPaymentsForOrder: InternalReference<typeof payments.listPaymentsForOrder>;
     listStalePendingPayments: InternalReference<typeof payments.listStalePendingPayments>;
     markAsFunded: InternalReference<typeof payments.markAsFunded>;
+    markPaymentReconciled: InternalReference<typeof payments.markPaymentReconciled>;
     markAsPartiallySettled: InternalReference<typeof payments.markAsPartiallySettled>;
     markAsRefunded: InternalReference<typeof payments.markAsRefunded>;
     markAsReleased: InternalReference<typeof payments.markAsReleased>;
@@ -935,59 +936,94 @@ async function razorpayGet(path: string): Promise<any> {
 }
 
 /**
- * Scheduled reconciliation for old `pending` payments. It asks Razorpay what
- * happened to the order and passes any captured payment through the existing
- * `markAsFunded` checks (amount, currency, order state, idempotency). It never
- * starts a refund or a transfer itself; `markAsFunded` keeps its own existing
- * handling for captures that must not be applied.
+ * Scheduled reconciliation for old `pending` and `failed` payments. It asks
+ * Razorpay what happened to the order and passes any captured payment through
+ * the existing `markAsFunded` checks (amount, currency, order state,
+ * idempotency). It never starts a refund or a transfer itself; `markAsFunded`
+ * keeps its own existing handling for captures that must not be applied.
  *
- * Safe to run twice: a funded row is no longer `pending`, and `markAsFunded`
- * ignores a row that has already moved on.
+ * Only rows created in the last 7 days are sent to Razorpay, at most 50 per
+ * run. Every handled row gets `lastReconciledAt`, including rows skipped as
+ * too old, so the job rotates through the whole queue.
+ *
+ * Safe to run twice: a funded row is no longer pending/failed, and
+ * `markAsFunded` ignores a row that has already moved on.
  */
+const RECONCILE_PROVIDER_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
 export const reconcilePendingPayments = internalAction({
   args: { olderThanMinutes: v.optional(v.number()) },
-  returns: v.object({ checked: v.number(), captured: v.number() }),
+  returns: v.object({
+    checked: v.number(),
+    captured: v.number(),
+    skippedOld: v.number(),
+  }),
   handler: async (ctx, args) => {
-    const pending = await ctx.runQuery(
+    const candidates = await ctx.runQuery(
       internal.payments.listStalePendingPayments,
       { olderThanMinutes: args.olderThanMinutes }
     );
 
     let checked = 0;
     let capturedCount = 0;
+    let skippedOld = 0;
 
-    for (const payment of pending.slice(0, 50)) {
-      checked += 1;
+    for (const payment of candidates.slice(0, 50)) {
       try {
-        const result = await razorpayGet(
-          `/orders/${payment.razorpayOrderId}/payments`
-        );
-        const captured = (result.items ?? []).find(
-          (item: any) => item?.status === "captured"
-        );
-        if (!captured) continue;
-
-        await ctx.runMutation(internal.payments.markAsFunded, {
-          razorpayOrderId: payment.razorpayOrderId,
-          razorpayPaymentId:
-            typeof captured.id === "string" ? captured.id : undefined,
-          amount:
-            typeof captured.amount === "number" ? captured.amount : undefined,
-          currency:
-            typeof captured.currency === "string"
-              ? captured.currency
-              : undefined,
-        });
-        capturedCount += 1;
-      } catch (error) {
-        console.error(
-          `[Reconcile] Could not reconcile pending payment ${payment._id}:`,
-          error
-        );
+        if (
+          Date.now() - payment._creationTime >
+          RECONCILE_PROVIDER_MAX_AGE_MS
+        ) {
+          skippedOld += 1;
+        } else {
+          checked += 1;
+          try {
+            const result = await razorpayGet(
+              `/orders/${payment.razorpayOrderId}/payments`
+            );
+            const captured = (result.items ?? []).find(
+              (item: any) => item?.status === "captured"
+            );
+            if (captured) {
+              await ctx.runMutation(internal.payments.markAsFunded, {
+                razorpayOrderId: payment.razorpayOrderId,
+                razorpayPaymentId:
+                  typeof captured.id === "string" ? captured.id : undefined,
+                amount:
+                  typeof captured.amount === "number"
+                    ? captured.amount
+                    : undefined,
+                currency:
+                  typeof captured.currency === "string"
+                    ? captured.currency
+                    : undefined,
+              });
+              capturedCount += 1;
+            }
+          } catch (error) {
+            console.error(
+              `[Reconcile] Could not reconcile payment ${payment._id}:`,
+              error
+            );
+          }
+        }
+      } finally {
+        // Mark every handled row, including rows skipped as too old and rows
+        // whose provider check failed, so the queue keeps rotating.
+        try {
+          await ctx.runMutation(internal.payments.markPaymentReconciled, {
+            paymentId: payment._id,
+          });
+        } catch (error) {
+          console.error(
+            `[Reconcile] Could not record lastReconciledAt for payment ${payment._id}:`,
+            error
+          );
+        }
       }
     }
 
-    return { checked, captured: capturedCount };
+    return { checked, captured: capturedCount, skippedOld };
   },
 });
 
