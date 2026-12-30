@@ -11,6 +11,7 @@ import { scrollBehavior } from "../lib/motion";
 import { UserProfile } from "./UserProfile";
 import { ProfileProgressionTab } from "./ProfileProgressionTab";
 import { AccountSettings } from "./AccountSettings";
+import Modal from "./Modal";
 import {
   Settings,
   Search,
@@ -301,7 +302,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
               >
                 <MessageSquare className="h-[18px] w-[18px]" strokeWidth={1.75} />
                 {totalUnread > 0 && (
-                  <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold leading-none text-white">
+                  <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-xs font-semibold leading-none text-white">
                     {totalUnread > 9 ? "9+" : totalUnread}
                   </span>
                 )}
@@ -320,7 +321,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
                 >
                   <Bell className="h-[18px] w-[18px]" strokeWidth={1.75} />
                   {unreadCount > 0 && (
-                    <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold leading-none text-white">
+                    <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-xs font-semibold leading-none text-white">
                       {unreadCount > 9 ? "9+" : unreadCount}
                     </span>
                   )}
@@ -362,7 +363,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
                             <p className={`text-[0.8125rem] leading-snug ${!n.isRead ? "font-medium text-ink-900 dark:text-ink-50" : "text-ink-600 dark:text-ink-300"}`}>
                               {n.message}
                             </p>
-                            <span className="mt-1 block font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
+                            <span className="mt-1 block font-mono text-xs uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
                               {new Date(n._creationTime).toLocaleDateString()}
                             </span>
                           </button>
@@ -497,7 +498,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
               className="flex flex-1 flex-col justify-between overflow-y-auto border-ink-200 bg-transparent p-2.5 pb-safe-area-inset-bottom no-scrollbar dark:border-dark-border md:h-[calc(100vh-8rem)] md:min-h-[480px] md:rounded-container md:border md:bg-[var(--color-surface)] md:pb-2.5 md:dark:bg-dark-surface"
             >
               <div className="space-y-0.5">
-                <p className="px-3 pb-1.5 pt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-500 dark:text-ink-400">
+                <p className="px-3 pb-1.5 pt-1 font-mono text-xs uppercase tracking-[0.14em] text-ink-500 dark:text-ink-400">
                   Workspace
                 </p>
                 {tabs.filter(t => t.id !== "profile" && t.id !== "contact").map((tab) => (
@@ -612,62 +613,47 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
         />
       </Suspense>
 
-      {/* Profile Photo Modal */}
-      {showProfilePhotoModal && (
-        <div className="modal-overlay" onClick={() => setShowProfilePhotoModal(false)}>
-          <div
-            className="modal-content max-w-sm"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Profile photo"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="modal-header items-center">
-              <h3 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">Profile photo</h3>
-              <button
-                onClick={() => setShowProfilePhotoModal(false)}
-                className="btn-icon btn-icon-sm -mr-1.5"
-                aria-label="Close"
-              >
-                <X className="h-4 w-4" strokeWidth={1.75} />
-              </button>
+      <Modal
+        isOpen={showProfilePhotoModal}
+        onClose={() => setShowProfilePhotoModal(false)}
+        title="Profile photo"
+        size="sm"
+        bodyClassName="modal-body text-center"
+        footer={
+          <>
+            <button
+              onClick={() => setShowProfilePhotoModal(false)}
+              className="btn-secondary"
+            >
+              Close
+            </button>
+            <button
+              onClick={() => {
+                fileInputRef.current?.click();
+                setShowProfilePhotoModal(false);
+              }}
+              className="btn-primary"
+            >
+              Change photo
+            </button>
+          </>
+        }
+      >
+        <div className="mb-5 flex justify-center">
+          {profile.profilePictureUrl ? (
+            <img
+              src={profile.profilePictureUrl}
+              alt="Profile"
+              className="h-44 w-44 rounded-full border border-ink-200 object-cover dark:border-dark-border"
+              onError={(e) => { e.currentTarget.src = '/default-avatar.png'; }}
+            />
+          ) : (
+            <div className="flex h-44 w-44 items-center justify-center rounded-full border border-ink-200 bg-ink-100 text-4xl font-medium text-ink-500 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-300">
+              {initials}
             </div>
-            <div className="modal-body text-center">
-              <div className="mb-5 flex justify-center">
-                {profile.profilePictureUrl ? (
-                  <img
-                    src={profile.profilePictureUrl}
-                    alt="Profile"
-                    className="h-44 w-44 rounded-full border border-ink-200 object-cover dark:border-dark-border"
-                    onError={(e) => { e.currentTarget.src = '/default-avatar.png'; }}
-                  />
-                ) : (
-                  <div className="flex h-44 w-44 items-center justify-center rounded-full border border-ink-200 bg-ink-100 text-4xl font-medium text-ink-500 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-300">
-                    {initials}
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="modal-footer">
-              <button
-                onClick={() => setShowProfilePhotoModal(false)}
-                className="btn-secondary"
-              >
-                Close
-              </button>
-              <button
-                onClick={() => {
-                  fileInputRef.current?.click();
-                  setShowProfilePhotoModal(false);
-                }}
-                className="btn-primary"
-              >
-                Change photo
-              </button>
-            </div>
-          </div>
+          )}
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

@@ -38,6 +38,7 @@ import { useNavigate } from "react-router-dom";
 import { compressImage } from "@/lib/imageUtils";
 import LoadingState from "./LoadingState";
 import { useImageUpload } from "../hooks/useImageUpload";
+import Modal from "./Modal";
 
 function useStorage(fileRef: any): string | null {
   if (!fileRef) return null;
@@ -531,107 +532,96 @@ export function FreelancerDashboard({
         </>
       )}
 
-      {/* Profile Photo Modal */}
-      {showProfilePhotoModal && (
-        <div className="modal-overlay" onClick={() => setShowProfilePhotoModal(false)}>
-          <div className="modal-content max-w-sm" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Profile photo">
-            <div className="modal-header items-center">
-              <h3 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">Profile photo</h3>
-              <button
-                onClick={() => setShowProfilePhotoModal(false)}
-                className="btn-icon btn-icon-sm -mr-1.5"
-                aria-label="Close"
-              >
-                <X className="h-4 w-4" strokeWidth={1.75} />
-              </button>
-            </div>
-            <div className="modal-body text-center">
-              <div className="mb-5 flex justify-center">
-                <img 
-                  src={profile.profilePictureUrl || useStorage(profile.profilePicture) || '/default-avatar.png'} 
-                  alt="Profile" 
-                  className="h-44 w-44 rounded-full border border-ink-200 object-cover dark:border-dark-border"
-                />
-              </div>
-            </div>
-            <div className="modal-footer">
-              <button
-                onClick={() => setShowProfilePhotoModal(false)}
-                className="btn-secondary"
-              >
-                Close
-              </button>
-              <button
-                onClick={() => {
-                  fileInputRef.current?.click();
-                  setShowProfilePhotoModal(false);
-                }}
-                className="btn-primary"
-              >
-                Change photo
-              </button>
-            </div>
-          </div>
+      <Modal
+        isOpen={showProfilePhotoModal}
+        onClose={() => setShowProfilePhotoModal(false)}
+        title="Profile photo"
+        size="sm"
+        bodyClassName="modal-body text-center"
+        footer={
+          <>
+            <button
+              onClick={() => setShowProfilePhotoModal(false)}
+              className="btn-secondary"
+            >
+              Close
+            </button>
+            <button
+              onClick={() => {
+                fileInputRef.current?.click();
+                setShowProfilePhotoModal(false);
+              }}
+              className="btn-primary"
+            >
+              Change photo
+            </button>
+          </>
+        }
+      >
+        <div className="mb-5 flex justify-center">
+          <img 
+            src={profile.profilePictureUrl || useStorage(profile.profilePicture) || '/default-avatar.png'} 
+            alt="Profile" 
+            className="h-44 w-44 rounded-full border border-ink-200 object-cover dark:border-dark-border"
+          />
         </div>
-      )}
+      </Modal>
 
       {reviewOrderId && (
         <ReviewModal orderId={reviewOrderId} onClose={() => setReviewOrderId(null)} />
       )}
 
-      {viewOrder && (
-        <div className="modal-overlay" onClick={() => setViewOrder(null)}>
-          <div className="modal-content max-w-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Order details">
-            <div className="modal-header items-center">
-              <h2 className="font-display text-[1.6rem] leading-tight text-ink-900 dark:text-ink-50">Order details</h2>
-              <button onClick={() => setViewOrder(null)} className="btn-icon btn-icon-sm -mr-1.5" aria-label="Close">
-                <X className="h-4 w-4" strokeWidth={1.75} />
-              </button>
+      <Modal
+        isOpen={viewOrder !== null}
+        onClose={() => setViewOrder(null)}
+        title="Order details"
+        size="xl"
+        bodyClassName="modal-body space-y-4"
+      >
+        {viewOrder && (
+          <>
+            <div>
+              <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Title</h3>
+              <p className="text-gray-900 dark:text-white font-semibold">{viewOrder.title}</p>
             </div>
-            <div className="modal-body space-y-4">
+            {viewOrder.client && (
               <div>
-                <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Title</h3>
-                <p className="text-gray-900 dark:text-white font-semibold">{viewOrder.title}</p>
+                <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Client</h3>
+                <p className="text-gray-900 dark:text-white">{viewOrder.client.firstName} {viewOrder.client.lastName}</p>
               </div>
-              {viewOrder.client && (
-                <div>
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Client</h3>
-                  <p className="text-gray-900 dark:text-white">{viewOrder.client.firstName} {viewOrder.client.lastName}</p>
-                </div>
-              )}
-              <div>
-                <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Description</h3>
-                <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{viewOrder.description}</p>
-              </div>
-              <div className="grid grid-cols-2 gap-4 rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2 md:grid-cols-4">
-                <div>
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Total Price</h3>
-                  <p className="text-gray-900 dark:text-white font-semibold">₹{viewOrder.price}</p>
-                </div>
-                <div>
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Platform Fee (10%)</h3>
-                  <p className="font-semibold text-[var(--danger-fg)]">-₹{viewOrder.platformFee || Math.round(viewOrder.price * 0.1)}</p>
-                </div>
-                <div>
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Your Payout</h3>
-                  <p className="font-semibold text-[var(--success-fg)]">₹{viewOrder.freelancerPayout || Math.round(viewOrder.price * 0.9)}</p>
-                </div>
-                <div>
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Delivery Time</h3>
-                  <p className="text-gray-900 dark:text-white font-semibold">{viewOrder.deliveryTime} days</p>
-                </div>
-              </div>
-              <div>
-                <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Status</h3>
-                <div className="mt-1.5">
-                  <span className={viewOrder.status === 'completed' ? 'badge-success' : viewOrder.status === 'disputed' ? 'badge-danger' : 'badge-warning'}>{viewOrder.status}</span>
-                </div>
-              </div>
-              <DisputeNotice dispute={viewOrder.dispute} />
+            )}
+            <div>
+              <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Description</h3>
+              <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{viewOrder.description}</p>
             </div>
-          </div>
-        </div>
-      )}
+            <div className="grid grid-cols-2 gap-4 rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2 md:grid-cols-4">
+              <div>
+                <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Total Price</h3>
+                <p className="text-gray-900 dark:text-white font-semibold">₹{viewOrder.price}</p>
+              </div>
+              <div>
+                <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Platform Fee (10%)</h3>
+                <p className="font-semibold text-[var(--danger-fg)]">-₹{viewOrder.platformFee || Math.round(viewOrder.price * 0.1)}</p>
+              </div>
+              <div>
+                <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Your Payout</h3>
+                <p className="font-semibold text-[var(--success-fg)]">₹{viewOrder.freelancerPayout || Math.round(viewOrder.price * 0.9)}</p>
+              </div>
+              <div>
+                <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Delivery Time</h3>
+                <p className="text-gray-900 dark:text-white font-semibold">{viewOrder.deliveryTime} days</p>
+              </div>
+            </div>
+            <div>
+              <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Status</h3>
+              <div className="mt-1.5">
+                <span className={viewOrder.status === 'completed' ? 'badge-success' : viewOrder.status === 'disputed' ? 'badge-danger' : 'badge-warning'}>{viewOrder.status}</span>
+              </div>
+            </div>
+            <DisputeNotice dispute={viewOrder.dispute} />
+          </>
+        )}
+      </Modal>
     </div>
   );
 }
@@ -731,43 +721,42 @@ function ReviewModal({ orderId, onClose }: { orderId: string, onClose: () => voi
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content max-w-md" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Leave a review">
-        <div className="modal-header items-center">
-          <h2 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">Leave a review</h2>
-          <button onClick={onClose} className="btn-icon btn-icon-sm -mr-1.5" aria-label="Close">
-            <X className="h-4 w-4" strokeWidth={1.75} />
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="Leave a review"
+      size="md"
+      isBusy={isSubmitting}
+      bodyClassName=""
+    >
+      <form onSubmit={handleSubmit}>
+        <div className="modal-body space-y-4">
+          <div className="alert-neutral text-[0.75rem]">
+            <p><strong className="font-semibold">Double-blind review.</strong> Your review stays hidden until both you and the other party have submitted feedback.</p>
+          </div>
+          <div className="min-w-0">
+            <label className="field-label">Rating</label>
+            <div className="flex gap-1.5">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button type="button" key={star} onClick={() => setRating(star)} className="rounded p-0.5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
+                  <Star className={`h-7 w-7 ${rating >= star ? 'text-yellow-400 fill-current' : 'text-ink-200 dark:text-dark-border'}`} />
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label className="field-label">Feedback</label>
+            <textarea required value={comment} onChange={(e) => setComment(e.target.value)} className="input-field h-auto py-2" rows={4} placeholder="Share your experience…" />
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
+          <button type="submit" disabled={isSubmitting} className="btn-primary">
+            {isSubmitting ? "Submitting…" : "Submit review"}
           </button>
         </div>
-        <form onSubmit={handleSubmit}>
-          <div className="modal-body space-y-4">
-            <div className="alert-neutral text-[0.75rem]">
-              <p><strong className="font-semibold">Double-blind review.</strong> Your review stays hidden until both you and the other party have submitted feedback.</p>
-            </div>
-            <div className="min-w-0">
-              <label className="field-label">Rating</label>
-              <div className="flex gap-1.5">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button type="button" key={star} onClick={() => setRating(star)} className="rounded p-0.5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
-                    <Star className={`h-7 w-7 ${rating >= star ? 'text-yellow-400 fill-current' : 'text-ink-200 dark:text-dark-border'}`} />
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className="field-label">Feedback</label>
-              <textarea required value={comment} onChange={(e) => setComment(e.target.value)} className="input-field h-auto py-2" rows={4} placeholder="Share your experience…" />
-            </div>
-          </div>
-          <div className="modal-footer">
-            <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
-            <button type="submit" disabled={isSubmitting} className="btn-primary">
-              {isSubmitting ? "Submitting…" : "Submit review"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }
 function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?: any | null }) {
@@ -850,22 +839,17 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
   };
 
   return (
-    <>
-      {/* Scrim */}
-      <div
-        className="fixed inset-0 z-40 bg-ink-900/40 backdrop-blur-[2px]"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Slide-out drawer from the right */}
-      <div
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-lg flex-col border-l border-ink-200 bg-[var(--color-surface)] shadow-2xl dark:border-dark-border"
-        role="dialog"
-        aria-modal="true"
-        aria-label={isEditMode ? "Edit Gig" : "Create New Gig"}
-        style={{ animation: "slideInRight 0.25s ease-out" }}
-      >
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={isEditMode ? "Edit gig" : "Create gig"}
+      showHeader={false}
+      hideCloseButton
+      isBusy={isSubmitting}
+      overlayClassName="!items-stretch !justify-end !p-0"
+      contentClassName="flex h-full max-h-none w-full max-w-lg flex-col rounded-none border-l border-ink-200 shadow-2xl"
+      bodyClassName="flex min-h-0 flex-1 flex-col"
+    >
         {/* Sticky header */}
         <div className="flex shrink-0 items-center justify-between border-b border-ink-200 px-6 py-4 dark:border-dark-border">
           <div>
@@ -917,7 +901,7 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
                   type="button"
                   onClick={openImagePicker}
                   disabled={isUploadingImage}
-                  className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed border-ink-300 text-ink-400 transition-colors hover:border-ink-400 hover:text-ink-700 disabled:opacity-50 dark:border-dark-border dark:text-ink-400 dark:hover:border-line-strong dark:hover:text-ink-200"
+                  className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed border-ink-300 text-ink-500 transition-colors hover:border-ink-400 hover:text-ink-700 disabled:opacity-50 dark:border-dark-border dark:text-ink-400 dark:hover:border-line-strong dark:hover:text-ink-200"
                 >
                   {isUploadingImage ? (
                     <><Loader2 className="w-7 h-7 animate-spin" /><span className="text-sm">Uploading…</span></>
@@ -1062,15 +1046,7 @@ function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?
               : isEditMode ? "Save Changes" : "Create Gig"}
           </button>
         </div>
-      </div>
-
-      <style>{`
-        @keyframes slideInRight {
-          from { transform: translateX(100%); }
-          to   { transform: translateX(0); }
-        }
-      `}</style>
-    </>
+    </Modal>
   );
 }
 
@@ -1176,33 +1152,32 @@ function SubmitWorkModal({ order, onClose }: { order: any, onClose: () => void }
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content max-w-md" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Submit work">
-        <div className="modal-header items-center">
-          <h2 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">Submit work</h2>
-          <button onClick={onClose} className="btn-icon btn-icon-sm -mr-1.5" aria-label="Close">
-            <X className="h-4 w-4" strokeWidth={1.75} />
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="Submit work"
+      size="md"
+      isBusy={isSubmitting}
+      bodyClassName=""
+    >
+      <form onSubmit={handleSubmit}>
+        <div className="modal-body space-y-4">
+          <div>
+            <label className="field-label" htmlFor="delivery-message">Delivery message</label>
+            <textarea id="delivery-message" required value={message} onChange={e => setMessage(e.target.value)} className="input-field h-auto py-2" rows={4} placeholder="Describe what you have delivered…" />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="delivery-link">Link to work <span className="font-normal text-ink-500 dark:text-ink-400">(optional)</span></label>
+            <input id="delivery-link" type="url" value={link} onChange={e => setLink(e.target.value)} className="input-field" placeholder="https://github.com/…" />
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
+          <button type="submit" disabled={isSubmitting || !message.trim()} className="btn-primary">
+            {isSubmitting ? "Submitting…" : "Submit delivery"}
           </button>
         </div>
-        <form onSubmit={handleSubmit}>
-          <div className="modal-body space-y-4">
-            <div>
-              <label className="field-label" htmlFor="delivery-message">Delivery message</label>
-              <textarea id="delivery-message" required value={message} onChange={e => setMessage(e.target.value)} className="input-field h-auto py-2" rows={4} placeholder="Describe what you have delivered…" />
-            </div>
-            <div>
-              <label className="field-label" htmlFor="delivery-link">Link to work <span className="font-normal text-ink-500 dark:text-ink-400">(optional)</span></label>
-              <input id="delivery-link" type="url" value={link} onChange={e => setLink(e.target.value)} className="input-field" placeholder="https://github.com/…" />
-            </div>
-          </div>
-          <div className="modal-footer">
-            <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
-            <button type="submit" disabled={isSubmitting || !message.trim()} className="btn-primary">
-              {isSubmitting ? "Submitting…" : "Submit delivery"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }

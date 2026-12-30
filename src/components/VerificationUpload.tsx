@@ -137,7 +137,7 @@ export function VerificationUpload({ profile }: VerificationUploadProps) {
         <div>
           <h3 className="text-[0.9375rem] font-semibold">Verification pending</h3>
           <p className="mt-0.5 text-[0.8125rem] opacity-90">Your verification request is being reviewed. This usually takes 1-2 business days.</p>
-          <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] opacity-80">
+          <p className="mt-1 font-mono text-xs uppercase tracking-[0.1em] opacity-80">
             Submitted {new Date(verificationStatus._creationTime).toLocaleDateString()}
           </p>
         </div>

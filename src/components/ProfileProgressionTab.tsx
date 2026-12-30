@@ -209,7 +209,7 @@ export function ProfileProgressionTab() {
             return (
               <div key={type} className="rounded-md border border-dashed border-ink-200 bg-ink-50 p-3 text-center dark:border-dark-border dark:bg-dark-surface-2">
                 <div className="mb-1 text-2xl opacity-40 grayscale">{meta?.icon}</div>
-                <p className="text-[0.6875rem] font-semibold text-ink-600 dark:text-ink-300">{meta?.label}</p>
+                <p className="text-xs font-semibold text-ink-600 dark:text-ink-300">{meta?.label}</p>
                 <p className="mt-0.5 text-xs text-ink-500 dark:text-ink-400">{meta?.desc}</p>
               </div>
             );
@@ -227,7 +227,7 @@ export function ProfileProgressionTab() {
         <div className="mb-4 flex items-center justify-between rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2">
           <div>
             <p className="text-[0.8125rem] font-medium text-ink-900 dark:text-ink-100">Enable public profile</p>
-            <p className="mt-0.5 text-[0.6875rem] text-ink-500 dark:text-ink-400">Recruiters can find you via a shareable link</p>
+            <p className="mt-0.5 text-xs text-ink-500 dark:text-ink-400">Recruiters can find you via a shareable link</p>
           </div>
           <button onClick={handleTogglePublic} disabled={saving} className="transition-colors" aria-label={isPublicProfile ? "Disable public profile" : "Enable public profile"}>
             {isPublicProfile

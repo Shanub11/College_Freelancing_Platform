@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Id } from "../../convex/_generated/dataModel";
 import { SignOutButton } from "../SignOutButton";
 import { AccountSettings } from "./AccountSettings";
+import PromptModal from "./PromptModal";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import type { ChatOpenData } from "@/lib/profileTypes";
 
@@ -30,6 +31,8 @@ export function AdminDashboard({ adminId, onOpenChat, profile }: { adminId?: Id<
   const pendingVerifications = useQuery(api.profiles.getPendingVerifications) || [];
   const approve = useMutation(api.profiles.approveVerification);
   const reject = useMutation(api.profiles.rejectVerification);
+  const [rejectRequestId, setRejectRequestId] = useState<Id<"verificationRequests"> | null>(null);
+  const [isRejecting, setIsRejecting] = useState(false);
 
   const handleApprove = async (requestId: Id<"verificationRequests">, profileId: Id<"profiles">) => {
     try {
@@ -41,17 +44,31 @@ export function AdminDashboard({ adminId, onOpenChat, profile }: { adminId?: Id<
     }
   };
 
-  const handleReject = async (requestId: Id<"verificationRequests">) => {
-    const reason = window.prompt("Reason for rejection (optional):");
-    if (reason === null) return; // User cancelled
+  const handleReject = (requestId: Id<"verificationRequests">) => {
+    setRejectRequestId(requestId);
+  };
 
+  const handleRejectConfirm = async (reason: string) => {
+    if (!rejectRequestId) return;
+    setIsRejecting(true);
     try {
-      await reject({ requestId, adminNotes: reason || "Does not meet verification criteria." });
+      await reject({
+        requestId: rejectRequestId,
+        adminNotes: reason.trim() || "Does not meet verification criteria.",
+      });
       toast.warning("Profile verification rejected.");
+      setRejectRequestId(null);
     } catch (error) {
       toast.error("Failed to reject verification.");
       console.error(error);
+    } finally {
+      setIsRejecting(false);
     }
+  };
+
+  const handleRejectCancel = () => {
+    if (isRejecting) return;
+    setRejectRequestId(null);
   };
 
   const tabs = [
@@ -99,12 +116,12 @@ export function AdminDashboard({ adminId, onOpenChat, profile }: { adminId?: Id<
               >
                 {label}
                 {id === "tickets" && openTicketCount > 0 && (
-                  <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-accent px-1 py-0.5 font-mono text-[10px] leading-none text-white">
+                  <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-accent px-1 py-0.5 font-mono text-xs leading-none text-white">
                     {openTicketCount}
                   </span>
                 )}
                 {id === "contact" && openContactCount > 0 && (
-                  <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-accent px-1 py-0.5 font-mono text-[10px] leading-none text-white">
+                  <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-accent px-1 py-0.5 font-mono text-xs leading-none text-white">
                     {openContactCount}
                   </span>
                 )}
@@ -150,7 +167,7 @@ export function AdminDashboard({ adminId, onOpenChat, profile }: { adminId?: Id<
                               <p className="truncate text-[0.8125rem] text-ink-500 dark:text-ink-400">{req.collegeName}</p>
                             </div>
                             <div className="flex shrink-0 items-center gap-3">
-                              <span className="hidden font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400 sm:block">
+                              <span className="hidden font-mono text-xs uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400 sm:block">
                                 {new Date(req._creationTime).toLocaleDateString()}
                               </span>
                               <span className="text-ink-500 dark:text-ink-400">
@@ -170,7 +187,7 @@ export function AdminDashboard({ adminId, onOpenChat, profile }: { adminId?: Id<
                                   ["Department", req.department],
                                 ].map(([label, value]) => (
                                   <div key={label}>
-                                    <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">{label}</dt>
+                                    <dt className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">{label}</dt>
                                     <dd className="mt-1 break-words text-[0.8125rem] text-ink-900 dark:text-ink-100">{value}</dd>
                                   </div>
                                 ))}
@@ -241,6 +258,18 @@ export function AdminDashboard({ adminId, onOpenChat, profile }: { adminId?: Id<
           )}
         </div>
       </main>
+
+      <PromptModal
+        isOpen={rejectRequestId !== null}
+        title="Reject verification"
+        message="Give a reason for rejecting this verification request. The reason is optional."
+        inputLabel="Reason for rejection (optional)"
+        inputPlaceholder="Does not meet verification criteria."
+        confirmLabel="Reject verification"
+        isLoading={isRejecting}
+        onConfirm={handleRejectConfirm}
+        onCancel={handleRejectCancel}
+      />
     </div>
   );
 }
@@ -361,7 +390,7 @@ export function TicketsList({ adminId, onOpenChat }: { adminId?: Id<"users">, on
                           {ticket.project?.title ?? ticket.projectId}
                         </p>
                       )}
-                      <p className="font-mono text-[10px] text-ink-500 dark:text-ink-400">
+                      <p className="font-mono text-xs text-ink-500 dark:text-ink-400">
                         {ticket.orderId ? `order ${ticket.orderId}` : ""}
                         {ticket.orderId && ticket.projectId ? " · " : ""}
                         {ticket.projectId ? `project ${ticket.projectId}` : ""}
@@ -634,7 +663,7 @@ function ActivityLogList() {
             <tbody>
               {logs.map((log: any) => (
                 <tr key={log._id}>
-                  <td className="whitespace-nowrap font-mono text-[11px] text-ink-500 dark:text-ink-400">
+                  <td className="whitespace-nowrap font-mono text-xs text-ink-500 dark:text-ink-400">
                     {new Date(log.timestamp).toLocaleString()}
                   </td>
                   <td className="whitespace-nowrap">

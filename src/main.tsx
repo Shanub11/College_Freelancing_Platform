@@ -19,18 +19,8 @@ if (!sentryDsn) {
 
 Sentry.init({
   dsn: sentryDsn,
-  integrations: [
-    Sentry.browserTracingIntegration(),
-    Sentry.replayIntegration({
-      // Never capture form bodies or request payloads: the app handles PAN,
-      // bank details and password fields.
-      maskAllInputs: true,
-      blockAllMedia: true,
-    }),
-  ],
+  integrations: [Sentry.browserTracingIntegration()],
   tracesSampleRate: 0.1, // 10% of transactions — 100% will exhaust quota at production traffic
-  replaysSessionSampleRate: 0.1, // Record 10% of standard user sessions
-  replaysOnErrorSampleRate: 1.0, // Record 100% of sessions that end in an error
   sendDefaultPii: false,
   beforeSend(event) {
     // Strip PII before events leave the browser.

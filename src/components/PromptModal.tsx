@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import Modal from "./Modal";
 
 export interface PromptModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export default function PromptModal({
   isLoading = false,
 }: PromptModalProps) {
   const [inputValue, setInputValue] = useState("");
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!isOpen) {
@@ -35,39 +37,32 @@ export default function PromptModal({
     }
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
   const handleConfirm = () => {
     if (required && !inputValue.trim()) return;
     onConfirm(inputValue);
   };
 
   return (
-    <div className="modal-overlay" onClick={onCancel} role="dialog" aria-modal="true" aria-labelledby="prompt-modal-title">
-      <div className="modal-content max-w-md" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-body">
-          <h2 id="prompt-modal-title" className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">{title}</h2>
-          <p className="mt-1.5 text-[0.875rem] leading-relaxed text-ink-600 dark:text-ink-300">{message}</p>
-
-          <div className="mt-4">
-            <label className="field-label" htmlFor="prompt-modal-input">{inputLabel}</label>
-            <textarea
-              id="prompt-modal-input"
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              placeholder={inputPlaceholder}
-              required={required}
-              className="input-field min-h-[100px] resize-y"
-              rows={3}
-            />
-          </div>
-        </div>
-
-        <div className="modal-footer">
-          <button onClick={onCancel} disabled={isLoading} className="btn-secondary">
+    <Modal
+      isOpen={isOpen}
+      onClose={onCancel}
+      title={title}
+      size="md"
+      isBusy={isLoading}
+      hideCloseButton
+      initialFocusRef={inputRef}
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isLoading}
+            className="btn-secondary"
+          >
             {cancelLabel}
           </button>
           <button
+            type="button"
             onClick={handleConfirm}
             disabled={isLoading || (required && !inputValue.trim())}
             className="btn-primary gap-2"
@@ -77,8 +72,28 @@ export default function PromptModal({
             )}
             {confirmLabel}
           </button>
-        </div>
+        </>
+      }
+    >
+      <p className="text-[0.875rem] leading-relaxed text-ink-600 dark:text-ink-300">
+        {message}
+      </p>
+
+      <div className="mt-4">
+        <label className="field-label" htmlFor="prompt-modal-input">
+          {inputLabel}
+        </label>
+        <textarea
+          ref={inputRef}
+          id="prompt-modal-input"
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          placeholder={inputPlaceholder}
+          required={required}
+          className="input-field min-h-[100px] resize-y"
+          rows={3}
+        />
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -53,7 +53,7 @@ function StuckSettlements() {
                 {payment.status} ({payment.settlementIntent || "unknown intent"}) for{" "}
                 {Math.round(payment.stuckForMs / 60000)} min · order {payment.orderStatus || "missing"}
               </p>
-              <p className="mt-0.5 font-mono text-[11px] text-ink-500 dark:text-ink-400">
+              <p className="mt-0.5 font-mono text-xs text-ink-500 dark:text-ink-400">
                 {payment.razorpayPaymentId || "no Razorpay payment id"}
               </p>
             </div>

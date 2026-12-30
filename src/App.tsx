@@ -29,7 +29,7 @@ function BrandedLoader() {
       <div className="w-10 h-10 bg-ink-900 dark:bg-ink-50 rounded flex items-center justify-center animate-pulse-soft">
         <span className="text-[#F7F5EF] dark:text-ink-900 font-display text-base pt-0.5">CG</span>
       </div>
-      <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-500 dark:text-ink-400">Loading</p>
+      <p className="font-mono text-xs uppercase tracking-[0.18em] text-ink-500 dark:text-ink-400">Loading</p>
     </div>
   );
 }

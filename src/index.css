@@ -167,7 +167,7 @@
   }
 
   .eyebrow {
-    @apply font-mono text-[11px] uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400;
+    @apply font-mono text-xs uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400;
   }
 
   .prose-lede {
@@ -363,7 +363,7 @@
            bg-[var(--color-input)]
            border border-ink-300 dark:border-line-strong
            text-ink-900 dark:text-ink-100
-           placeholder:text-ink-400 dark:placeholder:text-ink-400
+           placeholder:text-ink-500 dark:placeholder:text-ink-400
            text-[0.875rem]
            transition-[border-color,box-shadow] duration-150
            hover:border-ink-400 dark:hover:border-line-strong
@@ -391,7 +391,7 @@
   /* ---------- Badges & status chips ---------- */
   .badge {
     @apply inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px]
-           font-mono text-[10px] uppercase tracking-[0.1em] font-medium
+           font-mono text-xs uppercase tracking-[0.1em] font-medium
            leading-[1.4] whitespace-nowrap;
   }
 
@@ -471,7 +471,7 @@
   }
 
   .stat-label {
-    @apply font-mono text-[10px] uppercase tracking-[0.14em] text-ink-500 dark:text-ink-400;
+    @apply font-mono text-xs uppercase tracking-[0.14em] text-ink-500 dark:text-ink-400;
   }
 
   .stat-value {
@@ -484,7 +484,7 @@
   }
 
   .data-table thead th {
-    @apply px-5 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em]
+    @apply px-5 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.12em]
            text-ink-500 dark:text-ink-400
            bg-ink-50 dark:bg-dark-surface-2
            border-b border-ink-200 dark:border-dark-border
@@ -600,7 +600,7 @@
 
   /* ---------- Small bits ---------- */
   .tooltip {
-    @apply absolute z-50 px-2.5 py-1 text-[11px] font-medium text-white
+    @apply absolute z-50 px-2.5 py-1 text-xs font-medium text-white
            bg-ink-900 rounded shadow-lg pointer-events-none opacity-0
            group-hover:opacity-100 transition-opacity duration-150 whitespace-nowrap;
   }

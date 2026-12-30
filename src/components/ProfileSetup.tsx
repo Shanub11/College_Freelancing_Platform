@@ -104,7 +104,7 @@ export function ProfileSetup() {
             ))}
           </div>
         </div>
-        <p className="absolute bottom-12 z-10 text-[0.75rem] text-ink-400">Escrow-protected payments · Verified college students</p>
+        <p className="absolute bottom-12 z-10 text-[0.75rem] text-ink-500 dark:text-ink-400">Escrow-protected payments · Verified college students</p>
       </div>
 
       <div className="w-full md:w-1/2 min-h-screen bg-[#F7F5EF] dark:bg-dark-bg flex items-center justify-center p-4 md:p-8">
@@ -112,9 +112,9 @@ export function ProfileSetup() {
           <div className="card p-6 md:p-8 relative">
             <div className="flex items-center gap-3 mb-8 justify-center">
               <div className="flex items-center gap-2">
-                <div className={`flex h-7 w-7 items-center justify-center rounded-full text-[0.75rem] font-semibold transition-colors ${step >= 1 ? "bg-ink-900 text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900" : "border border-ink-200 bg-ink-100 text-ink-400 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-400"}`}>1</div>
+                <div className={`flex h-7 w-7 items-center justify-center rounded-full text-[0.75rem] font-semibold transition-colors ${step >= 1 ? "bg-ink-900 text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900" : "border border-ink-200 bg-ink-100 text-ink-500 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-400"}`}>1</div>
                 <div className={`h-0.5 w-10 rounded-full transition-colors ${step >= 2 ? "bg-ink-900 dark:bg-ink-100" : "bg-ink-200 dark:bg-dark-border"}`}></div>
-                <div className={`flex h-7 w-7 items-center justify-center rounded-full text-[0.75rem] font-semibold transition-colors ${step === 2 ? "bg-ink-900 text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900" : "border border-ink-200 bg-ink-100 text-ink-400 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-400"}`}>2</div>
+                <div className={`flex h-7 w-7 items-center justify-center rounded-full text-[0.75rem] font-semibold transition-colors ${step === 2 ? "bg-ink-900 text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900" : "border border-ink-200 bg-ink-100 text-ink-500 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-400"}`}>2</div>
               </div>
             </div>
 
@@ -156,7 +156,7 @@ export function ProfileSetup() {
                         </span>
                       </div>
                       {userType === "freelancer" && (
-                        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-ink-900 text-[0.625rem] font-bold text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900">✓</div>
+                        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-ink-900 text-xs font-bold text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900">✓</div>
                       )}
                     </div>
                   </button>
@@ -186,7 +186,7 @@ export function ProfileSetup() {
                         <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-500 dark:text-ink-400">I want to hire talented, verified university students for freelance tasks.</p>
                       </div>
                       {userType === "client" && (
-                        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-ink-900 text-[0.625rem] font-bold text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900">✓</div>
+                        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-ink-900 text-xs font-bold text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900">✓</div>
                       )}
                     </div>
                   </button>

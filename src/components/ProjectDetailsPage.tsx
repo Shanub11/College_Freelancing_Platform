@@ -82,7 +82,7 @@ export function ProjectDetailsPage() {
             {/* Left Column - Project Details */}
             <div className="space-y-5 lg:col-span-2">
               <article className="card p-5 sm:p-7">
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-500 dark:text-ink-400">
+                <p className="font-mono text-xs uppercase tracking-[0.14em] text-ink-500 dark:text-ink-400">
                   {project.category || "Project"} · Posted {new Date(project._creationTime).toLocaleDateString()}
                 </p>
                 <h1 className="mt-2.5 font-display text-[1.9rem] leading-[1.15] text-ink-900 dark:text-ink-50 sm:text-[2.15rem]">
@@ -99,7 +99,7 @@ export function ProjectDetailsPage() {
                 <div className="mt-6 flex items-center gap-3 rounded-md border border-ink-200 bg-ink-50 px-4 py-3 dark:border-dark-border dark:bg-dark-surface-2">
                   <CalendarDays className="h-4 w-4 shrink-0 text-ink-500 dark:text-ink-400" strokeWidth={1.75} />
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Deadline</p>
+                    <p className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Deadline</p>
                     <p className="text-[0.875rem] font-medium text-ink-900 dark:text-ink-100">
                       {new Date(project.deadline).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}
                     </p>

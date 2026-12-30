@@ -20,6 +20,7 @@ import { Helmet } from "react-helmet-async";
 import { getProfilePictureUrl, getStorageUrl } from "@/lib/storageHelpers";
 import LoadingState from "./LoadingState";
 import ConfirmModal from "./ConfirmModal";
+import Modal from "./Modal";
 import { PaymentMethodBadges } from "./PaymentMethodBadges";
 import { 
   Clock, 
@@ -198,7 +199,7 @@ export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport 
                     notifications.map((n: any) => (
                       <div key={n._id} className={`cursor-pointer border-b border-ink-200/70 px-4 py-3 transition-colors last:border-b-0 hover:bg-ink-50 dark:border-dark-border dark:hover:bg-dark-surface-2 ${!n.isRead ? 'bg-ink-50 dark:bg-dark-surface-2' : ''}`} onClick={() => { if (!n.isRead) markAsRead({ notificationId: n._id }); }}>
                         <p className="text-[0.8125rem] leading-snug text-ink-700 dark:text-ink-200">{n.message}</p>
-                        <span className="mt-1 block font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">{new Date(n._creationTime).toLocaleDateString()}</span>
+                        <span className="mt-1 block font-mono text-xs uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">{new Date(n._creationTime).toLocaleDateString()}</span>
                       </div>
                     ))
                   )}
@@ -259,50 +260,41 @@ export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport 
         />
       </Suspense>
 
-      {/* Profile Photo Modal */}
-      {showProfilePhotoModal && (
-                <div className="modal-overlay" onClick={() => setShowProfilePhotoModal(false)}>
-          <div className="modal-content max-w-sm" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Profile photo">
-            <div className="modal-header items-center">
-              <h3 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">Profile photo</h3>
-              <button
-                onClick={() => setShowProfilePhotoModal(false)}
-                className="btn-icon btn-icon-sm -mr-1.5"
-                aria-label="Close"
-              >
-                <X className="h-4 w-4" strokeWidth={1.75} />
-              </button>
-            </div>
-            <div className="modal-body text-center">
-              <div className="mb-1 flex justify-center">
-                <img 
-                  src={getProfilePictureUrl(profile.profilePictureUrl, profile.profilePicture)} 
-                  alt="Profile"
-                  className="h-44 w-44 rounded-full border border-ink-200 object-cover dark:border-dark-border"
-                  onError={(e) => { e.currentTarget.src = '/default-avatar.png'; }}
-                />
-              </div>
-            </div>
-            <div className="modal-footer">
-              <button
-                onClick={() => setShowProfilePhotoModal(false)}
-                className="btn-secondary"
-              >
-                Close
-              </button>
-              <button
-                onClick={() => {
-                  fileInputRef.current?.click();
-                  setShowProfilePhotoModal(false);
-                }}
-                className="btn-primary"
-              >
-                Change photo
-              </button>
-            </div>
-          </div>
+      <Modal
+        isOpen={showProfilePhotoModal}
+        onClose={() => setShowProfilePhotoModal(false)}
+        title="Profile photo"
+        size="sm"
+        bodyClassName="modal-body text-center"
+        footer={
+          <>
+            <button
+              onClick={() => setShowProfilePhotoModal(false)}
+              className="btn-secondary"
+            >
+              Close
+            </button>
+            <button
+              onClick={() => {
+                fileInputRef.current?.click();
+                setShowProfilePhotoModal(false);
+              }}
+              className="btn-primary"
+            >
+              Change photo
+            </button>
+          </>
+        }
+      >
+        <div className="mb-1 flex justify-center">
+          <img 
+            src={getProfilePictureUrl(profile.profilePictureUrl, profile.profilePicture)} 
+            alt="Profile"
+            className="h-44 w-44 rounded-full border border-ink-200 object-cover dark:border-dark-border"
+            onError={(e) => { e.currentTarget.src = '/default-avatar.png'; }}
+          />
         </div>
-      )}
+      </Modal>
 
       <ConfirmModal
         isOpen={releaseModal !== null}
@@ -461,43 +453,41 @@ function OrderList({ orders, onOpenSupport }: { orders: any[], onOpenSupport?: (
       {reviewOrderId && (
         <ReviewModal orderId={reviewOrderId} onClose={() => setReviewOrderId(null)} />
       )}
-      {viewOrder && (
-        <div className="modal-overlay" onClick={() => setViewOrder(null)}>
-          <div role="dialog" aria-modal="true" aria-label="Order details" onClick={(e) => e.stopPropagation()} className="modal-content max-w-lg">
-            <div className="modal-header items-center">
-              <h2 className="font-display text-[1.6rem] leading-tight text-ink-900 dark:text-ink-50">Order details</h2>
-              <button onClick={() => setViewOrder(null)} aria-label="Close order details" className="btn-icon btn-icon-sm -mr-1.5">
-                <X className="h-4 w-4" strokeWidth={1.75} />
-              </button>
+      <Modal
+        isOpen={viewOrder !== null}
+        onClose={() => setViewOrder(null)}
+        title="Order details"
+        size="lg"
+        bodyClassName="modal-body space-y-4"
+      >
+        {viewOrder && (
+          <>
+            <div>
+              <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Title</h3>
+              <p className="text-gray-900 dark:text-white font-semibold">{viewOrder.title}</p>
             </div>
-            <div className="modal-body space-y-4">
-              <div>
-                <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Title</h3>
-                <p className="text-gray-900 dark:text-white font-semibold">{viewOrder.title}</p>
-              </div>
-              <div>
-                <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Description</h3>
-                <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{viewOrder.description}</p>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Price</h3>
-                  <p className="text-gray-900 dark:text-white font-semibold">₹{viewOrder.price}</p>
-                </div>
-                <div>
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Delivery Time</h3>
-                  <p className="text-gray-900 dark:text-white font-semibold">{viewOrder.deliveryTime} days</p>
-                </div>
-                <div>
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Status</h3>
-                  <div className="mt-1">{getStatusChip(viewOrder.status)}</div>
-                </div>
-              </div>
-              <DisputeNotice dispute={viewOrder.dispute} />
+            <div>
+              <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Description</h3>
+              <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{viewOrder.description}</p>
             </div>
-          </div>
-        </div>
-      )}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Price</h3>
+                <p className="text-gray-900 dark:text-white font-semibold">₹{viewOrder.price}</p>
+              </div>
+              <div>
+                <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Delivery Time</h3>
+                <p className="text-gray-900 dark:text-white font-semibold">{viewOrder.deliveryTime} days</p>
+              </div>
+              <div>
+                <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Status</h3>
+                <div className="mt-1">{getStatusChip(viewOrder.status)}</div>
+              </div>
+            </div>
+            <DisputeNotice dispute={viewOrder.dispute} />
+          </>
+        )}
+      </Modal>
     </div>
   );
 }
@@ -523,43 +513,42 @@ function ReviewModal({ orderId, onClose }: { orderId: Id<"orders">, onClose: () 
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content max-w-md" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Leave a review">
-        <div className="modal-header items-center">
-          <h2 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">Leave a review</h2>
-          <button onClick={onClose} className="btn-icon btn-icon-sm -mr-1.5" aria-label="Close">
-            <X className="h-4 w-4" strokeWidth={1.75} />
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="Leave a review"
+      size="md"
+      isBusy={isSubmitting}
+      bodyClassName=""
+    >
+      <form onSubmit={handleSubmit}>
+        <div className="modal-body space-y-4">
+          <div className="alert-neutral text-[0.75rem]">
+            <p><strong className="font-semibold">Double-blind review.</strong> Your review stays hidden until both you and the other party have submitted feedback.</p>
+          </div>
+          <div>
+            <label className="field-label">Rating</label>
+            <div className="flex gap-1.5">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button type="button" key={star} onClick={() => setRating(star)} className="rounded p-0.5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
+                  <Star className={`h-7 w-7 ${rating >= star ? 'text-yellow-400 fill-current' : 'text-ink-200 dark:text-dark-border'}`} />
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label className="field-label">Feedback</label>
+            <textarea required value={comment} onChange={(e) => setComment(e.target.value)} className="input-field h-auto py-2" rows={4} placeholder="Share your experience…" />
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
+          <button type="submit" disabled={isSubmitting} className="btn-primary">
+            {isSubmitting ? "Submitting…" : "Submit review"}
           </button>
         </div>
-        <form onSubmit={handleSubmit}>
-          <div className="modal-body space-y-4">
-            <div className="alert-neutral text-[0.75rem]">
-              <p><strong className="font-semibold">Double-blind review.</strong> Your review stays hidden until both you and the other party have submitted feedback.</p>
-            </div>
-            <div>
-              <label className="field-label">Rating</label>
-              <div className="flex gap-1.5">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button type="button" key={star} onClick={() => setRating(star)} className="rounded p-0.5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
-                    <Star className={`h-7 w-7 ${rating >= star ? 'text-yellow-400 fill-current' : 'text-ink-200 dark:text-dark-border'}`} />
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className="field-label">Feedback</label>
-              <textarea required value={comment} onChange={(e) => setComment(e.target.value)} className="input-field h-auto py-2" rows={4} placeholder="Share your experience…" />
-            </div>
-          </div>
-          <div className="modal-footer">
-            <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
-            <button type="submit" disabled={isSubmitting} className="btn-primary">
-              {isSubmitting ? "Submitting…" : "Submit review"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -594,7 +583,7 @@ function ProjectList({ projects, onSelectProject, onReleaseFunds }: { projects: 
               </div>
             </div>
             <div className="flex flex-col items-end gap-2">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">{project.proposalCount} proposals</p>
+              <p className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">{project.proposalCount} proposals</p>
               {project.status === 'in_progress' && project.orderId && project.orderStatus !== 'completed' ? (
                 <button
                   onClick={() => onReleaseFunds(project.orderId)}
@@ -863,7 +852,7 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
 
             {/* Tier badge */}
             <div className="mb-3 w-full rounded-md border border-ink-200 bg-ink-50 px-4 py-3 text-center dark:border-dark-border dark:bg-dark-surface-2">
-              <p className="mb-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">
+              <p className="mb-0.5 font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">
                 Freelancer tier
               </p>
               <p className="flex items-center justify-center gap-1.5 text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-100">
@@ -880,7 +869,7 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
             <div className="rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <span className="text-[0.8125rem] font-medium text-ink-700 dark:text-ink-200">Profile completeness</span>
-                <span className="font-mono text-[11px] text-ink-500 dark:text-ink-400">{completeness}%</span>
+                <span className="font-mono text-xs text-ink-500 dark:text-ink-400">{completeness}%</span>
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-200 dark:bg-dark-border">
                 <div className="h-1.5 rounded-full bg-ink-900 dark:bg-ink-100" style={{ width: `${completeness}%` }}></div>
@@ -893,26 +882,26 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
             {/* Core Metrics */}
             <div className="grid grid-cols-3 gap-3">
               <div className="flex flex-col items-center justify-between rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2">
-                <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Rating</p>
+                <p className="mb-1 font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Rating</p>
                 <div className="flex items-center justify-center gap-1">
                   <span className="text-[1.125rem] font-semibold text-ink-900 dark:text-ink-50">{profile.averageRating ? profile.averageRating.toFixed(1) : "New"}</span>
                   <Star className="h-3.5 w-3.5 fill-current text-yellow-500" />
                 </div>
               </div>
               <div className="flex flex-col items-center justify-between rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2">
-                <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Completed</p>
+                <p className="mb-1 font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Completed</p>
                 <div className="flex items-center justify-center gap-1">
                   <span className="text-[1.125rem] font-semibold text-ink-900 dark:text-ink-50">{completedProjects.length}</span>
                   <Briefcase className="h-3.5 w-3.5 text-ink-500 dark:text-ink-400" strokeWidth={1.75} />
                 </div>
               </div>
               <div className="flex flex-col items-center justify-between rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-dark-border dark:bg-dark-surface-2">
-                <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Success</p>
+                <p className="mb-1 font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Success</p>
                 <div className="flex items-center justify-center gap-1">
                   <span className="text-[1.125rem] font-semibold text-ink-900 dark:text-ink-50">{typeof profileData?.onTimeRate === 'number' ? profileData.onTimeRate + '%' : 'N/A'}</span>
                   <TrendingUp className="h-3.5 w-3.5 text-[var(--success-fg)]" strokeWidth={1.75} />
                 </div>
-                <p className="mt-1 text-[10px] text-ink-500 dark:text-ink-400">On-time delivery</p>
+                <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">On-time delivery</p>
               </div>
             </div>
 
@@ -962,7 +951,7 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
             <div className="w-full">
               <div className="grid grid-cols-7 gap-2 mb-2">
                 {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-                  <div key={day} className="py-1 text-center font-mono text-[9px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">{day}</div>
+                  <div key={day} className="py-1 text-center font-mono text-xs uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">{day}</div>
                 ))}
               </div>
               
@@ -1018,7 +1007,7 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
               </div>
             </div>
 
-            <div className="mt-5 flex items-center justify-between border-t border-ink-200 pt-3 text-[0.6875rem] text-ink-400 dark:border-dark-border dark:text-ink-400">
+            <div className="mt-5 flex items-center justify-between border-t border-ink-200 pt-3 text-xs text-ink-500 dark:border-dark-border dark:text-ink-400">
               <span>Less</span>
               <div className="flex gap-1.5">
                 <div className="h-3 w-3 rounded border border-ink-200 bg-[var(--color-surface)] dark:border-dark-border"></div>
@@ -1124,7 +1113,7 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
                         Hire now
                       </button>
                     ) : (
-                      <span className="max-w-[60%] text-right text-[0.6875rem] leading-snug text-ink-500 dark:text-ink-400">
+                      <span className="max-w-[60%] text-right text-xs leading-snug text-ink-500 dark:text-ink-400">
                         Payout setup pending — this freelancer must finish Razorpay payout
                         onboarding before they can be hired.
                       </span>
@@ -1140,7 +1129,7 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
         <div className="mt-8 border-t border-ink-200 pt-7 dark:border-dark-border">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h3 className="section-title">Completed projects</h3>
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">
+            <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">
               {completedProjects.length} project{completedProjects.length !== 1 ? "s" : ""}
             </span>
           </div>
@@ -1252,54 +1241,51 @@ function DirectHireModal({ gig, onClose }: { gig: any, onClose: () => void }) {
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content max-w-lg" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Hire for a gig">
-        <div className="modal-header items-center">
-          <div className="min-w-0">
-            <h2 className="text-[1.0625rem] font-semibold text-ink-900 dark:text-ink-50">Hire for this service</h2>
-            <p className="mt-0.5 truncate text-[0.75rem] text-ink-500 dark:text-ink-400">{gig.title}</p>
-          </div>
-          <button onClick={onClose} className="btn-icon btn-icon-sm -mr-1.5" aria-label="Close">
-            <X className="h-4 w-4" strokeWidth={1.75} />
-          </button>
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="Hire for this service"
+      description={<span className="truncate">{gig.title}</span>}
+      size="lg"
+      isBusy={isLoading}
+      bodyClassName=""
+    >
+      <form onSubmit={handleSubmit}>
+        <div className="modal-body space-y-4">
+        <div>
+          <label className="field-label">Order title</label>
+          <input required type="text" value={formData.title} onChange={(e) => setFormData(prev => ({...prev, title: e.target.value}))} className="input-field" />
         </div>
-        <form onSubmit={handleSubmit}>
-          <div className="modal-body space-y-4">
+        <div>
+          <label className="field-label">Requirements & instructions</label>
+          <textarea required rows={4} value={formData.description} onChange={(e) => setFormData(prev => ({...prev, description: e.target.value}))} className="input-field" />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="field-label">Order title</label>
-            <input required type="text" value={formData.title} onChange={(e) => setFormData(prev => ({...prev, title: e.target.value}))} className="input-field" />
+            <label className="field-label" htmlFor="direct-hire-price">Price (₹)</label>
+            <input id="direct-hire-price" readOnly value={price} aria-readonly="true" className="input-field bg-ink-50 dark:bg-dark-surface-2" />
           </div>
           <div>
-            <label className="field-label">Requirements & instructions</label>
-            <textarea required rows={4} value={formData.description} onChange={(e) => setFormData(prev => ({...prev, description: e.target.value}))} className="input-field" />
+            <label className="field-label" htmlFor="direct-hire-delivery">Delivery (days)</label>
+            <input id="direct-hire-delivery" readOnly value={deliveryTime} aria-readonly="true" className="input-field bg-ink-50 dark:bg-dark-surface-2" />
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="field-label" htmlFor="direct-hire-price">Price (₹)</label>
-              <input id="direct-hire-price" readOnly value={price} aria-readonly="true" className="input-field bg-ink-50 dark:bg-dark-surface-2" />
-            </div>
-            <div>
-              <label className="field-label" htmlFor="direct-hire-delivery">Delivery (days)</label>
-              <input id="direct-hire-delivery" readOnly value={deliveryTime} aria-readonly="true" className="input-field bg-ink-50 dark:bg-dark-surface-2" />
-            </div>
+        </div>
+        <div className="flex gap-3 rounded-md border border-ink-200 bg-ink-50 p-4 text-[0.8125rem] dark:border-dark-border dark:bg-dark-surface-2">
+          <Lock className="mt-0.5 h-4 w-4 flex-shrink-0 text-ink-500 dark:text-ink-400" strokeWidth={1.75} />
+          <div>
+            <p className="mb-1 font-medium text-ink-900 dark:text-ink-100">Secure escrow payment</p>
+            <p className="leading-relaxed text-ink-500 dark:text-ink-400">Your ₹{price} payment is held in escrow and released to the freelancer only after you approve the delivered work.</p>
           </div>
-          <div className="flex gap-3 rounded-md border border-ink-200 bg-ink-50 p-4 text-[0.8125rem] dark:border-dark-border dark:bg-dark-surface-2">
-            <Lock className="mt-0.5 h-4 w-4 flex-shrink-0 text-ink-500 dark:text-ink-400" strokeWidth={1.75} />
-            <div>
-              <p className="mb-1 font-medium text-ink-900 dark:text-ink-100">Secure escrow payment</p>
-              <p className="leading-relaxed text-ink-500 dark:text-ink-400">Your ₹{price} payment is held in escrow and released to the freelancer only after you approve the delivered work.</p>
-            </div>
-          </div>
-          </div>
-          <div className="modal-footer flex-col items-stretch gap-3">
-            <button type="submit" disabled={isLoading || !razorpayReady} className="btn-primary btn-lg w-full">
-              {isLoading ? "Processing…" : !razorpayReady ? "Loading payment…" : `Pay ₹${price.toLocaleString("en-IN")} & start order`}
-            </button>
-            <PaymentMethodBadges />
-          </div>
-        </form>
-      </div>
-    </div>
+        </div>
+        </div>
+        <div className="modal-footer flex-col items-stretch gap-3">
+          <button type="submit" disabled={isLoading || !razorpayReady} className="btn-primary btn-lg w-full">
+            {isLoading ? "Processing…" : !razorpayReady ? "Loading payment…" : `Pay ₹${price.toLocaleString("en-IN")} & start order`}
+          </button>
+          <PaymentMethodBadges />
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -1454,7 +1440,7 @@ function PostProjectForm() {
                   <button
                     type="button"
                     onClick={() => removeSkill(skill)}
-                    className="text-ink-400 transition-colors hover:text-ink-900 dark:hover:text-ink-50"
+                    className="text-ink-500 dark:text-ink-400 transition-colors hover:text-ink-900 dark:hover:text-ink-50"
                     aria-label={`Remove ${skill}`}
                   >
                     ×

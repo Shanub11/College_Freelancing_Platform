@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { sanitizeText } from "@/lib/sanitize";
 import { scrollBehavior } from "@/lib/motion";
 import { ArrowLeft, MessageSquare } from "lucide-react";
+import Modal from "./Modal";
 
 interface ChatInterfaceProps {
   isOpen: boolean;
@@ -67,8 +68,15 @@ export function ChatInterface({ isOpen, onClose, initialConversation, currentUse
   const selectedConversation = conversations.find(c => c._id === selectedConversationId);
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Messages" onClick={(e) => e.stopPropagation()} className="flex h-[85vh] w-full max-w-5xl overflow-hidden rounded-xl border border-ink-200 bg-[var(--color-surface)] shadow-card-hover dark:border-dark-border">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Messages"
+      showHeader={false}
+      size="2xl"
+      contentClassName="flex h-[85vh] flex-col overflow-hidden rounded-xl"
+      bodyClassName="flex min-h-0 min-w-0 w-full flex-1"
+    >
         {/* Sidebar */}
         <div className={`w-full flex-col border-r border-ink-200 bg-ink-50/70 dark:border-dark-border dark:bg-dark-surface-2/40 md:w-1/3 ${selectedConversationId ? "hidden md:flex" : "flex"}`}>
           <div className="flex items-center gap-2 border-b border-ink-200 bg-[var(--color-surface)] px-3 py-3 dark:border-dark-border">
@@ -98,7 +106,7 @@ export function ChatInterface({ isOpen, onClose, initialConversation, currentUse
                       {c.otherUserName}
                     </h3>
                     {c.unreadCount > 0 && (
-                      <span className="flex-shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      <span className="flex-shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-xs font-semibold text-white">
                         {c.unreadCount}
                       </span>
                     )}
@@ -107,7 +115,7 @@ export function ChatInterface({ isOpen, onClose, initialConversation, currentUse
                     <p className={`flex-1 truncate text-[0.75rem] ${c.unreadCount > 0 ? 'font-medium text-ink-700 dark:text-ink-200' : 'text-ink-500 dark:text-ink-400'}`}>
                       {c.lastMessage || "No messages yet"}
                     </p>
-                    <p className="text-[10px] text-ink-500 dark:text-ink-400 flex-shrink-0">
+                    <p className="text-xs text-ink-500 dark:text-ink-400 flex-shrink-0">
                       {new Date(c.updatedAt).toLocaleDateString()}
                     </p>
                   </div>
@@ -145,8 +153,7 @@ export function ChatInterface({ isOpen, onClose, initialConversation, currentUse
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -242,7 +249,7 @@ function ChatWindow({ conversationId, currentUserId, recipientName, onClose, onB
             <h3 className="mb-0.5 truncate text-[0.875rem] font-semibold leading-tight text-ink-900 dark:text-ink-50">{recipientName}</h3>
             <div className="flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--success-fg)]"></span>
-              <p className="text-[0.6875rem] font-medium text-ink-500 dark:text-ink-400">Online</p>
+              <p className="text-xs font-medium text-ink-500 dark:text-ink-400">Online</p>
             </div>
           </div>
         </div>
@@ -281,7 +288,7 @@ function ChatWindow({ conversationId, currentUserId, recipientName, onClose, onB
             <Fragment key={msg._id}>
               {showDate && (
                 <div className="flex justify-center my-4 sticky top-2 z-10">
-                  <span className="rounded-full border border-ink-200 bg-[var(--color-surface)] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:border-dark-border dark:text-ink-400">
+                  <span className="rounded-full border border-ink-200 bg-[var(--color-surface)] px-3 py-1 font-mono text-xs uppercase tracking-[0.1em] text-ink-500 dark:border-dark-border dark:text-ink-400">
                     {dateString}
                   </span>
                 </div>
@@ -312,7 +319,7 @@ function ChatWindow({ conversationId, currentUserId, recipientName, onClose, onB
                     </div>
                   )}
                   <p className="whitespace-pre-wrap break-words text-[0.875rem] leading-relaxed">{sanitizeText(msg.text)}</p>
-                  <p className={`mt-1.5 flex items-center justify-end gap-1 text-[10px] ${isMe ? "text-white/60 dark:text-ink-600" : "text-ink-500 dark:text-ink-400"}`}>
+                  <p className={`mt-1.5 flex items-center justify-end gap-1 text-xs ${isMe ? "text-white/60 dark:text-ink-600" : "text-ink-500 dark:text-ink-400"}`}>
                     {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     {isMe && (
                       <span className={msg.seen ? "text-white dark:text-ink-900" : "text-white/45 dark:text-ink-500"}>
@@ -399,7 +406,7 @@ function ChatWindow({ conversationId, currentUserId, recipientName, onClose, onB
               onKeyDown={handleKeyDown}
               placeholder="Type your message..."
               rows={1}
-              className="max-h-[120px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-3 py-3 leading-relaxed text-ink-900 placeholder:text-ink-400 focus:outline-none dark:text-ink-100 dark:placeholder:text-ink-500 md:px-4"
+              className="max-h-[120px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-3 py-3 leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none dark:text-ink-100 dark:placeholder:text-ink-400 md:px-4"
             />
           </div>
           <button 
@@ -409,7 +416,7 @@ function ChatWindow({ conversationId, currentUserId, recipientName, onClose, onB
               isUploading
                 ? "cursor-wait bg-ink-900 text-[#F7F5EF] dark:bg-ink-50 dark:text-ink-900"
                 : (!newMessage.trim() && !selectedFile)
-                  ? "cursor-not-allowed border border-ink-200 bg-ink-100 text-ink-400 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-400"
+                  ? "cursor-not-allowed border border-ink-200 bg-ink-100 text-ink-500 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-400"
                   : "bg-ink-900 text-[#F7F5EF] hover:bg-ink-800 dark:bg-ink-50 dark:text-ink-900 dark:hover:bg-white"
             }`}
           >

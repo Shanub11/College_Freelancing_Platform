@@ -11,12 +11,12 @@ export function PrivacyPolicy() {
       {/* Header */}
       <div className="border-b border-ink-200 bg-[var(--color-surface)] py-10 dark:border-dark-border">
         <div className="max-w-4xl mx-auto px-6">
-          <Link to="/" className="mb-3 inline-block font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 transition-colors hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100">
+          <Link to="/" className="mb-3 inline-block font-mono text-xs uppercase tracking-[0.12em] text-ink-500 transition-colors hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100">
             ← Back to home
           </Link>
           <h1 className="page-title mt-2">Privacy Policy</h1>
           <p className="page-subtitle mt-2">
-            Last updated: July 14, 2026 &nbsp;|&nbsp; Effective: July 14, 2026
+            Last updated: December 30, 2026 &nbsp;|&nbsp; Effective: December 30, 2026
           </p>
         </div>
       </div>
@@ -123,7 +123,7 @@ export function PrivacyPolicy() {
               <li>Account data is retained while your account is active and for 3 years after deletion for legal/audit purposes.</li>
               <li>Verification documents are retained for the life of the account and 5 years after deletion to comply with KYC regulations.</li>
               <li>Payment and transaction records are retained for 7 years to comply with Indian financial regulations.</li>
-              <li>Chat messages are retained for 2 years from creation.</li>
+              <li>Chat messages are kept as long as needed for orders, disputes and legal obligations.</li>
             </ul>
           </section>
 

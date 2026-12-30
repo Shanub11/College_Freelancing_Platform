@@ -11,12 +11,12 @@ export function TermsOfService() {
       {/* Header */}
       <div className="border-b border-ink-200 bg-[var(--color-surface)] py-10 dark:border-dark-border">
         <div className="max-w-4xl mx-auto px-6">
-          <Link to="/" className="mb-3 inline-block font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 transition-colors hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100">
+          <Link to="/" className="mb-3 inline-block font-mono text-xs uppercase tracking-[0.12em] text-ink-500 transition-colors hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100">
             ← Back to home
           </Link>
           <h1 className="page-title mt-2">Terms of Service</h1>
           <p className="page-subtitle mt-2">
-            Last updated: July 14, 2026 &nbsp;|&nbsp; Effective: July 14, 2026
+            Last updated: December 30, 2026 &nbsp;|&nbsp; Effective: December 30, 2026
           </p>
         </div>
       </div>
@@ -82,7 +82,7 @@ export function TermsOfService() {
               <li>All payments on CollegeGig are processed through <strong>Razorpay</strong> and held in escrow until the Client approves the delivered work.</li>
               <li>CollegeGig charges a <strong>10% platform service fee</strong> on each transaction, deducted from the Freelancer's payout.</li>
               <li>Clients pay the full agreed amount upfront. Funds are released to the Freelancer only upon explicit Client approval or after the 3-day auto-completion window.</li>
-              <li>Refunds are issued only in cases of verified fraud or failed delivery as determined by CollegeGig's dispute resolution process.</li>
+              <li>Refunds are issued when an order is cancelled before work starts, when a Client cancels a late order after the 24-hour grace period, when a Freelancer declines an active order before delivering work (including a declined direct hire), or when support decides a dispute. Support can refund the escrow in full, release it to the Freelancer in full, or split it between the parties.</li>
               <li>CollegeGig is not responsible for any taxes owed by Freelancers on their earnings. Freelancers are solely responsible for tax compliance.</li>
               <li>Payout processing is subject to Razorpay's terms and may take 2–5 business days.</li>
             </ul>
@@ -92,9 +92,9 @@ export function TermsOfService() {
           <section>
             <h2 className="section-title mb-3">5. Dispute Resolution</h2>
             <ul className="list-disc list-inside space-y-2 text-sm">
-              <li>Disputes between Clients and Freelancers must be raised through the Platform's support ticket system within <strong>7 days</strong> of the delivery deadline.</li>
-              <li>CollegeGig will review disputes and make a final decision within 14 business days. This decision is binding.</li>
-              <li>CollegeGig reserves the right to refund the Client, release funds to the Freelancer, or split the escrow based on evidence provided.</li>
+              <li>Disputes between Clients and Freelancers can be raised through the Platform's support ticket system only while an order is in progress. You cannot raise a dispute after the Client approves the delivery or after the 3-day auto-completion window ends. Completed and cancelled orders cannot be disputed.</li>
+              <li>CollegeGig will review the dispute, the delivery, chat history and submitted evidence, and the decision is binding.</li>
+              <li>CollegeGig reserves the right to refund the Client in full, release the escrow to the Freelancer in full, split the escrow between the parties, or close the ticket without moving escrow.</li>
               <li>For unresolved disputes, parties may pursue resolution under the Indian Arbitration and Conciliation Act, 1996, in the jurisdiction of Bengaluru, Karnataka.</li>
             </ul>
           </section>
@@ -126,8 +126,12 @@ export function TermsOfService() {
             <p className="text-sm">
               We may suspend or terminate your account at any time, with or without notice, for conduct that we
               believe violates these Terms or is harmful to other users, us, or third parties, or for any other
-              reason at our discretion. You may delete your account at any time by contacting support. Active
-              escrow funds will be handled according to our dispute resolution policy.
+              reason at our discretion. You can delete your account yourself at any time in <strong>Dashboard →
+              Account Settings → Delete account</strong>. Deletion requires you to type DELETE and confirm with
+              your password (or, for Google-only accounts, your account email). You must have no orders in
+              progress. Deletion removes your profile details and uploaded documents and anonymises your past
+              orders and payments. Active escrow funds will be handled according to our dispute resolution
+              policy.
             </p>
           </section>
 

@@ -121,7 +121,7 @@ export default function ContactMessagesPage() {
             className={`tab ${filter === tab.value ? "tab-active" : ""}`}
           >
             {tab.label}
-            <span className="font-mono text-[10px] opacity-60">{counts[tab.value]}</span>
+            <span className="font-mono text-xs opacity-60">{counts[tab.value]}</span>
           </button>
         ))}
       </div>
@@ -177,7 +177,7 @@ export default function ContactMessagesPage() {
                         </span>
                       </div>
                       {(msg.projectId || msg.orderId) && (
-                        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-500 dark:text-ink-400">
+                        <p className="mt-1 font-mono text-xs uppercase tracking-[0.08em] text-ink-500 dark:text-ink-400">
                           {msg.orderId ? `Order ${msg.orderId}` : ""}
                           {msg.orderId && msg.projectId ? " · " : ""}
                           {msg.projectId ? `Project ${msg.projectId}` : ""}
@@ -193,7 +193,7 @@ export default function ContactMessagesPage() {
                     </div>
 
                     <div className="flex items-center gap-3 flex-shrink-0">
-                      <span className="flex items-center gap-1 whitespace-nowrap text-[0.6875rem] text-ink-500 dark:text-ink-400">
+                      <span className="flex items-center gap-1 whitespace-nowrap text-xs text-ink-500 dark:text-ink-400">
                         <Clock className="h-3 w-3" />
                         {timeAgo(msg._creationTime)}
                       </span>
@@ -274,7 +274,7 @@ export default function ContactMessagesPage() {
                 {isExpanded && (
                   <div className="space-y-4 border-t border-ink-200 bg-ink-50/70 p-4 dark:border-dark-border dark:bg-dark-surface-2/40">
                     <div>
-                      <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
+                      <p className="mb-1 font-mono text-xs uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
                         Full message
                       </p>
                       <p className="whitespace-pre-wrap text-[0.8125rem] leading-relaxed text-ink-700 dark:text-ink-200">
@@ -283,7 +283,7 @@ export default function ContactMessagesPage() {
                     </div>
 
                     {msg.resolvedAt && (
-                      <p className="text-[0.6875rem] text-ink-500 dark:text-ink-400">
+                      <p className="text-xs text-ink-500 dark:text-ink-400">
                         Resolved at{" "}
                         {new Date(msg.resolvedAt).toLocaleString("en-IN")}
                       </p>
@@ -293,7 +293,7 @@ export default function ContactMessagesPage() {
                     <div>
                       <label
                         htmlFor={`admin-note-${msg._id}`}
-                        className="mb-1 block font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400"
+                        className="mb-1 block font-mono text-xs uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400"
                       >
                         Admin Note (internal)
                       </label>

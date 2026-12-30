@@ -166,7 +166,7 @@ export function SubmitProposalPage() {
                         <span>You'll Receive:</span>
                         <span className="font-mono text-[var(--success-fg)]">₹{payout}</span>
                       </div>
-                      <p className="mt-4 flex items-start gap-1.5 rounded border border-ink-200 bg-[var(--color-surface)] p-2.5 text-[0.6875rem] leading-relaxed text-ink-500 dark:border-dark-border dark:text-ink-400">
+                      <p className="mt-4 flex items-start gap-1.5 rounded border border-ink-200 bg-[var(--color-surface)] p-2.5 text-xs leading-relaxed text-ink-500 dark:border-dark-border dark:text-ink-400">
                         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Platform fee helps us maintain secure payments and student support.
                       </p>
                     </div>

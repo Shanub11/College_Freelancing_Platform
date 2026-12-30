@@ -8,7 +8,7 @@ export function NotFound() {
         <title>Page not found | CollegeGig</title>
         <meta name="robots" content="noindex" />
       </Helmet>
-      <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-ink-500 dark:text-ink-400">Error 404</p>
+      <p className="font-mono text-xs uppercase tracking-[0.24em] text-ink-500 dark:text-ink-400">Error 404</p>
       <h1 className="mt-3 font-display text-[2.25rem] leading-tight text-ink-900 dark:text-ink-50">
         We couldn't find that page
       </h1>

@@ -161,7 +161,7 @@ export function PublicProfilePage() {
                   <Award className="w-3 h-3" /> {tier}
                 </span>
                 {profile.isVerified && (
-                  <span className="self-center inline-flex items-center gap-1 rounded-[3px] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--success-fg)] border border-[var(--success-bd)] bg-[var(--success-bg)]">
+                  <span className="self-center inline-flex items-center gap-1 rounded-[3px] px-2 py-0.5 font-mono text-xs font-medium uppercase tracking-[0.1em] text-[var(--success-fg)] border border-[var(--success-bd)] bg-[var(--success-bg)]">
                     <CheckCircle2 className="w-3 h-3" /> Verified
                   </span>
                 )}
@@ -262,7 +262,7 @@ export function PublicProfilePage() {
             <div className="card p-5 sm:p-6">
               <h2 className="section-title mb-4">Recent work</h2>
               {completedProjects.length === 0 ? (
-                <p className="rounded-md border border-dashed border-ink-300 py-6 text-center text-[0.8125rem] text-ink-400 dark:border-dark-border dark:text-ink-400">No completed projects yet.</p>
+                <p className="rounded-md border border-dashed border-ink-300 py-6 text-center text-[0.8125rem] text-ink-500 dark:border-dark-border dark:text-ink-400">No completed projects yet.</p>
               ) : (
                 <div className="grid sm:grid-cols-2 gap-4">
                   {completedProjects.slice(0, 4).map((p: any) => (

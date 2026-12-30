@@ -18,12 +18,12 @@ export function RefundPolicy() {
       </Helmet>
 
       <div className="card mx-auto max-w-3xl p-7 md:p-10">
-        <Link to="/" className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 transition-colors hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100">← Back to CollegeGig</Link>
+        <Link to="/" className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 transition-colors hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100">← Back to CollegeGig</Link>
         <h1 className="page-title mt-3">
           Refund &amp; Cancellation Policy
         </h1>
         <p className="page-subtitle mt-2">
-          Last updated: 25 November 2026
+          Last updated: 30 December 2026
         </p>
 
         <div className="mt-8 space-y-7 text-[0.875rem] leading-relaxed text-ink-600 dark:text-ink-300">
@@ -42,7 +42,12 @@ export function RefundPolicy() {
             <ul className="list-disc pl-5 space-y-1.5">
               <li>
                 <strong>Before work starts:</strong> if an order is cancelled while escrow is
-                still funded and no work has been submitted, the client is refunded in full.
+                still funded and no work has been delivered, the client is refunded in full.
+              </li>
+              <li>
+                <strong>Declined direct hire:</strong> a freelancer can decline an active order
+                before delivering any work. The order is cancelled and the client is refunded
+                in full.
               </li>
               <li>
                 <strong>Late delivery:</strong> if the freelancer misses the deadline plus the
@@ -50,9 +55,12 @@ export function RefundPolicy() {
                 of the escrowed amount.
               </li>
               <li>
-                <strong>Disputes:</strong> if both parties cannot agree, support reviews the
-                delivery, chat history and submitted evidence, and either refunds the client or
-                releases the funds to the freelancer. The decision is recorded with written notes.
+                <strong>Support decision:</strong> if both parties cannot agree, support reviews
+                the delivery, chat history and submitted evidence, and can refund the client in
+                full, release the funds to the freelancer in full, or split the escrow (a partial
+                refund to the client and the rest to the freelancer). Support can also close a
+                ticket without moving escrow when no refund is due. The decision is recorded with
+                written notes.
               </li>
               <li>
                 <strong>Platform fee:</strong> the 10% platform fee is deducted only from amounts
@@ -76,7 +84,9 @@ export function RefundPolicy() {
             <ul className="list-disc pl-5 space-y-1.5">
               <li>Work already approved and released from escrow.</li>
               <li>
-                A dispute raised more than 14 days after the order was completed or auto-completed.
+                An order that is already completed or cancelled. A dispute can only be raised
+                while the order is in progress, before the client approves the delivery or the
+                3-day auto-completion window ends.
               </li>
               <li>Off-platform payments made outside CollegeGig.</li>
             </ul>
@@ -85,9 +95,11 @@ export function RefundPolicy() {
           <section>
             <h2 className="section-title mb-2">5. Cancellations</h2>
             <p>
-              Either party may ask support to cancel an order before work is delivered. Clients
-              can self-cancel explicitly late orders. Cancelling an order under dispute requires
-              a support decision so the escrowed funds are settled correctly.
+              Either party may ask support to cancel an order before work is delivered. Freelancers
+              can decline an active order before delivering work, which cancels the order and
+              refunds the client. Clients can self-cancel explicitly late orders. Cancelling an
+              order under dispute requires a support decision so the escrowed funds are settled
+              correctly.
             </p>
           </section>
 

@@ -297,7 +297,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
             )}
 
             <div className="mt-4 w-full rounded-md border border-ink-200 bg-ink-50 px-4 py-3 dark:border-dark-border dark:bg-dark-surface-2">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Freelancer tier</p>
+              <p className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Freelancer tier</p>
               <p className="mt-0.5 text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-100">{level}</p>
             </div>
           </div>
@@ -321,26 +321,26 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
             {/* Core Metrics */}
             <div className="grid grid-cols-3 gap-4">
               <div className="rounded-md border border-ink-200 bg-ink-50 p-4 text-center dark:border-dark-border dark:bg-dark-surface-2">
-                <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Rating</p>
+                <p className="mb-1 font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Rating</p>
                 <div className="flex items-center justify-center gap-1.5">
                   <span className="text-xl font-bold text-gray-900 dark:text-white">{profile.averageRating ? profile.averageRating.toFixed(1) : "New"}</span>
                   <Star className="w-4 h-4 text-yellow-400 fill-current" />
                 </div>
               </div>
               <div className="rounded-md border border-ink-200 bg-ink-50 p-4 text-center dark:border-dark-border dark:bg-dark-surface-2">
-                <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Completed</p>
+                <p className="mb-1 font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Completed</p>
                 <div className="flex items-center justify-center gap-1.5">
                   <span className="text-xl font-bold text-gray-900 dark:text-white">{completedProjects.length}</span>
                   <Briefcase className="w-4 h-4 text-ink-500 dark:text-ink-400" />
                 </div>
               </div>
               <div className="rounded-md border border-ink-200 bg-ink-50 p-4 text-center dark:border-dark-border dark:bg-dark-surface-2">
-                <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Success</p>
+                <p className="mb-1 font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Success</p>
                 <div className="flex items-center justify-center gap-1.5">
                   <span className="text-xl font-bold text-gray-900 dark:text-white">{typeof profileData?.onTimeRate === 'number' ? profileData.onTimeRate + '%' : 'N/A'}</span>
                   <TrendingUp className="w-4 h-4 text-green-500" />
                 </div>
-                <p className="text-[10px] text-ink-500 dark:text-ink-400 mt-1">On-Time Delivery</p>
+                <p className="text-xs text-ink-500 dark:text-ink-400 mt-1">On-Time Delivery</p>
               </div>
             </div>
 
@@ -364,7 +364,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
                 {skills.map((skill: string) => (
                   <span key={skill} className="chip gap-1.5">
                     <span>{skill}</span>
-                    <button type="button" onClick={() => removeSkill(skill)} className="flex items-center text-ink-400 transition-colors hover:text-ink-900 dark:hover:text-ink-50" aria-label={`Remove ${skill}`}>
+                    <button type="button" onClick={() => removeSkill(skill)} className="flex items-center text-ink-500 dark:text-ink-400 transition-colors hover:text-ink-900 dark:hover:text-ink-50" aria-label={`Remove ${skill}`}>
                       <X className="w-3 h-3" />
                     </button>
                   </span>

@@ -262,7 +262,7 @@ function GigCard({ gig, onViewProfile }: { gig: any; onViewProfile?: (userId: Id
             {gig.freelancer ? `${gig.freelancer.firstName} ${gig.freelancer.lastName}` : "Freelancer"}
           </p>
           {gig.freelancer?.collegeName && (
-            <p className="flex items-center gap-1 truncate text-[0.6875rem] text-ink-500 dark:text-ink-400">
+            <p className="flex items-center gap-1 truncate text-xs text-ink-500 dark:text-ink-400">
               <GraduationCap className="h-3 w-3 flex-shrink-0" strokeWidth={1.75} />
               {gig.freelancer.collegeName}
             </p>
@@ -282,7 +282,7 @@ function GigCard({ gig, onViewProfile }: { gig: any; onViewProfile?: (userId: Id
       <div className="mt-auto">
         <div className="mb-3 flex items-center justify-between border-t border-ink-200 pt-3 dark:border-dark-border">
           <div>
-            <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Starting at</p>
+            <p className="font-mono text-xs uppercase tracking-[0.12em] text-ink-500 dark:text-ink-400">Starting at</p>
             <p className="text-[1.125rem] font-semibold text-ink-900 dark:text-ink-50">₹{gig.basePrice.toLocaleString("en-IN")}</p>
           </div>
           <div className="text-right">
@@ -290,7 +290,7 @@ function GigCard({ gig, onViewProfile }: { gig: any; onViewProfile?: (userId: Id
               <Star className="h-3.5 w-3.5 fill-current text-yellow-500" />
               <span className="text-[0.8125rem] font-medium text-ink-800 dark:text-ink-200">{gig.averageRating ? gig.averageRating.toFixed(1) : "New"}</span>
             </div>
-            <p className="text-[0.6875rem] text-ink-500 dark:text-ink-400">{gig.deliveryTime}d delivery</p>
+            <p className="text-xs text-ink-500 dark:text-ink-400">{gig.deliveryTime}d delivery</p>
           </div>
         </div>
         <button
@@ -321,11 +321,11 @@ function ProjectCard({ project }: { project: any }) {
 
       <div className="mb-4 flex flex-wrap gap-1.5">
         {project.skills?.slice(0, 3).map((skill: string) => <span key={skill} className="badge-primary">{skill}</span>)}
-        {project.skills?.length > 3 && <span className="text-[0.6875rem] text-ink-500 dark:text-ink-400">+{project.skills.length - 3}</span>}
+        {project.skills?.length > 3 && <span className="text-xs text-ink-500 dark:text-ink-400">+{project.skills.length - 3}</span>}
       </div>
 
       <div className="mt-auto">
-        <div className="mb-3 flex items-center justify-between border-t border-ink-200 pt-3 text-[0.6875rem] text-ink-500 dark:border-dark-border dark:text-ink-400">
+        <div className="mb-3 flex items-center justify-between border-t border-ink-200 pt-3 text-xs text-ink-500 dark:border-dark-border dark:text-ink-400">
           <span className="flex items-center gap-1">
             <Clock className="h-3 w-3" strokeWidth={1.75} />
             {hoursAgo <= 1 ? "Just posted" : hoursAgo < 24 ? `${hoursAgo}h ago` : `${daysAgo}d ago`}

@@ -46,7 +46,7 @@ export function ProjectRequestsList() {
                     <p className="mt-1 line-clamp-2 text-[0.8125rem] leading-relaxed text-ink-500 dark:text-ink-400">
                       {req.description}
                     </p>
-                    <div className="mt-2 flex items-center gap-4 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
+                    <div className="mt-2 flex items-center gap-4 font-mono text-xs uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
                       <span>By {req.clientName}</span>
                     </div>
                   </div>

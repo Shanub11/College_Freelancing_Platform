@@ -3,6 +3,7 @@ import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { toast } from "sonner";
 import { analyticsEvents, trackWhenSucceeded } from "../lib/analyticsEvents";
+import Modal from "./Modal";
 
 type ModalKind = "dispute" | "revision" | "extend" | null;
 
@@ -179,24 +180,68 @@ export function OrderActionButtons({
         )}
       </div>
 
-      {modal && (
-        <div className="modal-overlay" onClick={close}>
-          <div
-            className="modal-content w-full max-w-md"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-          >
-            <div className="modal-body">
-            <h3 className="font-display text-[1.5rem] leading-tight text-ink-900 dark:text-ink-50">
-              {modal === "dispute" && "Open a dispute"}
-              {modal === "revision" && "Request a revision"}
-              {modal === "extend" && "Extend the deadline"}
-            </h3>
-            <p className="text-xs text-ink-500 dark:text-ink-400 mt-1 font-mono truncate">
-              {order.title}
-            </p>
-
+      <Modal
+        isOpen={modal !== null}
+        onClose={close}
+        title={
+          modal === "dispute"
+            ? "Open a dispute"
+            : modal === "revision"
+              ? "Request a revision"
+              : "Extend the deadline"
+        }
+        description={<span className="font-mono truncate">{order.title}</span>}
+        size="md"
+        isBusy={busy}
+        hideCloseButton
+        footer={
+          <>
+            <button type="button" onClick={close} disabled={busy} className="btn-ghost">
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={
+                busy ||
+                (modal === "extend"
+                  ? daysInvalid
+                  : reason.trim().length < 10 ||
+                    (modal === "dispute" &&
+                      (amount === "" ||
+                        !Number.isFinite(Number(amount)) ||
+                        Number(amount) <= 0 ||
+                        Number(amount) > Number(order.price))))
+              }
+              onClick={() => {
+                if (modal === "dispute") {
+                  run(
+                    () =>
+                      openDispute({
+                        orderId: order._id,
+                        reason: reason.trim(),
+                        amount: Number(amount),
+                      }),
+                    "Dispute opened. Support will review it."
+                  );
+                } else if (modal === "revision") {
+                  run(
+                    () => requestRevision({ orderId: order._id, notes: reason.trim() }),
+                    "Revision requested."
+                  );
+                } else {
+                  run(
+                    () => extendDeadline({ orderId: order._id, days }),
+                    `Deadline extended by ${days} day(s).`
+                  );
+                }
+              }}
+              className="btn-primary"
+            >
+              {busy ? "Working…" : "Confirm"}
+            </button>
+          </>
+        }
+      >
             {modal === "extend" ? (
               <>
                 <label
@@ -291,55 +336,7 @@ export function OrderActionButtons({
                 )}
               </>
             )}
-
-            <div className="modal-footer">
-              <button onClick={close} className="btn-ghost">
-                Cancel
-              </button>
-              <button
-                disabled={
-                  busy ||
-                  (modal === "extend"
-                    ? daysInvalid
-                    : reason.trim().length < 10 ||
-                      (modal === "dispute" &&
-                        (amount === "" ||
-                          !Number.isFinite(Number(amount)) ||
-                          Number(amount) <= 0 ||
-                          Number(amount) > Number(order.price))))
-                }
-                onClick={() => {
-                  if (modal === "dispute") {
-                    run(
-                      () =>
-                        openDispute({
-                          orderId: order._id,
-                          reason: reason.trim(),
-                          amount: Number(amount),
-                        }),
-                      "Dispute opened. Support will review it."
-                    );
-                  } else if (modal === "revision") {
-                    run(
-                      () => requestRevision({ orderId: order._id, notes: reason.trim() }),
-                      "Revision requested."
-                    );
-                  } else {
-                    run(
-                      () => extendDeadline({ orderId: order._id, days }),
-                      `Deadline extended by ${days} day(s).`
-                    );
-                  }
-                }}
-                className="btn-primary"
-              >
-                {busy ? "Working…" : "Confirm"}
-              </button>
-            </div>
-            </div>
-          </div>
-        </div>
-      )}
+      </Modal>
     </>
   );
 }

@@ -394,7 +394,7 @@ export function ContactPage() {
                   <Mail className="h-4 w-4 text-ink-500 dark:text-ink-300" />
                 </div>
                 <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
+                  <p className="font-mono text-xs uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
                     Email
                   </p>
                   <a
@@ -412,7 +412,7 @@ export function ContactPage() {
                   <Phone className="h-4 w-4 text-ink-500 dark:text-ink-300" />
                 </div>
                 <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
+                  <p className="font-mono text-xs uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
                     Phone
                   </p>
                   <a
@@ -430,7 +430,7 @@ export function ContactPage() {
                   <Clock className="h-4 w-4 text-ink-500 dark:text-ink-300" />
                 </div>
                 <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
+                  <p className="font-mono text-xs uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
                     Support Hours
                   </p>
                   <p className="mt-0.5 text-[0.8125rem] font-medium text-ink-900 dark:text-ink-100">
@@ -445,7 +445,7 @@ export function ContactPage() {
                   <MapPin className="h-4 w-4 text-ink-500 dark:text-ink-300" />
                 </div>
                 <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
+                  <p className="font-mono text-xs uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
                     Based in
                   </p>
                   <p className="mt-0.5 text-[0.8125rem] font-medium text-ink-900 dark:text-ink-100">
@@ -460,7 +460,7 @@ export function ContactPage() {
                   <MessageSquare className="h-4 w-4 text-ink-500 dark:text-ink-300" />
                 </div>
                 <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
+                  <p className="font-mono text-xs uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
                     Response Time
                   </p>
                   <p className="mt-0.5 text-[0.8125rem] font-medium text-ink-900 dark:text-ink-100">

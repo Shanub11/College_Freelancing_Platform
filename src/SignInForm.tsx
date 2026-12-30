@@ -82,7 +82,7 @@ export function SignInForm() {
 
           <div className="flex items-center gap-3 my-4">
             <div className="flex-1 h-px bg-ink-200 dark:bg-dark-border" />
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400">or</span>
+            <span className="font-mono text-xs uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400">or</span>
             <div className="flex-1 h-px bg-ink-200 dark:bg-dark-border" />
           </div>
         </>
@@ -259,7 +259,7 @@ export function SignInForm() {
         </p>
       </form>
 
-      <p className="mt-4 text-center text-[11px] leading-relaxed text-ink-500 dark:text-ink-400">
+      <p className="mt-4 text-center text-xs leading-relaxed text-ink-500 dark:text-ink-400">
         By continuing you agree to our{" "}
         <a href="/terms" className="underline underline-offset-2 hover:text-ink-700 dark:hover:text-ink-200">Terms</a>{" "}
         and{" "}
