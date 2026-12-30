@@ -54,7 +54,7 @@ export function PrivacyPolicy() {
                 <ul className="list-disc list-inside text-sm space-y-1">
                   <li>Student ID card (image)</li>
                   <li>Government-issued ID (Aadhaar, Passport, or Driving License — image only)</li>
-                  <li>College email address</li>
+                  <li>College email address (verified via OTP)</li>
                 </ul>
               </div>
 
