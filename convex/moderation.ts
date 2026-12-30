@@ -22,8 +22,7 @@ function normalizeForDetection(text: string): string {
   let t = text.toLowerCase();
 
   // Remove zero-width characters and invisible Unicode
-  // eslint-disable-next-line no-control-regex
-  t = t.replace(/[\u200b\u200c\u200d\u2060\ufeff\u00ad]/g, "");
+  t = t.replace(/\u200b|\u200c|\u200d|\u2060|\ufeff|\u00ad/g, "");
 
   // Replace number words with digits
   for (const [word, digit] of Object.entries(numberWords)) {
@@ -52,15 +51,15 @@ function normalizeForDetection(text: string): string {
  * (catches "98 765 43210", "98-765-43210", "98.765.43210").
  */
 function stripSeparators(text: string): string {
-  return text.replace(/[\s\-_.,()\[\]]/g, "");
+  return text.replace(/[\s\-_.,()[\]]/g, "");
 }
 
 // ─── Detection patterns ───────────────────────────────────────────────────────
 
 // Email detection — catches obfuscated variants
 const EMAIL_PATTERNS = [
-  /[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/,          // Standard
-  /[a-z0-9._%+\-]+\s*@\s*[a-z0-9.\-]+\s*\.\s*[a-z]{2,}/, // Spaced
+  /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/,          // Standard
+  /[a-z0-9._%+-]+\s*@\s*[a-z0-9.-]+\s*\.\s*[a-z]{2,}/, // Spaced
 ];
 
 // Phone detection — Indian and international formats
@@ -68,7 +67,7 @@ const EMAIL_PATTERNS = [
 const PHONE_PATTERN = /\d{10,}/;
 
 // Indian phone with country code (+91 followed by 10 digits)
-const INDIA_PHONE_PATTERN = /(\+91|0091|91)[\s\-]?[6-9]\d{9}/;
+const INDIA_PHONE_PATTERN = /(\+91|0091|91)[\s-]?[6-9]\d{9}/;
 
 // WhatsApp/Telegram number sharing patterns
 const WHATSAPP_PATTERNS = [

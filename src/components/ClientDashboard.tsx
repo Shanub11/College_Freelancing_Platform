@@ -330,7 +330,7 @@ function OrderFreelancerAvatar({ freelancer }: { freelancer: any }) {
 // Component to display the list of orders
 function OrderList({ orders, onOpenSupport }: { orders: any[], onOpenSupport?: (orderId?: string, projectId?: string) => void }) {
   const [reviewOrderId, setReviewOrderId] = useState<Id<"orders"> | null>(null);
-  const [viewOrder, setViewOrder] = useState<any | null>(null);
+  const [viewOrder, setViewOrder] = useState<any>(null);
 
   const handleDispute = (orderId: string, projectId?: string) => {
     if (onOpenSupport) {
@@ -743,7 +743,7 @@ function ProjectProposals({
 // Component to display a freelancer's public profile
 function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: () => void }) {
   const profileData = useQuery(api.projects.getFreelancerPublicProfile, { userId });
-  const [hireGig, setHireGig] = useState<any | null>(null);
+  const [hireGig, setHireGig] = useState<any>(null);
 
   const [currentMonth, setCurrentMonth] = useState(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const handlePrevMonth = () => {

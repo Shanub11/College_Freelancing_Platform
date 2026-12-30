@@ -429,7 +429,7 @@ export const getFreelancerPublicProfile = query({
       .order("desc")
       .take(200); // Hard cap — enough for accurate stats without risk of timeout
 
-    let completedCount = completedOrdersForStats.length;
+    const completedCount = completedOrdersForStats.length;
     let onTimeCount = 0;
     for (const o of completedOrdersForStats) {
       if ((o.deadline && o.submittedAt && o.submittedAt <= o.deadline) || !o.deadline) {
@@ -615,7 +615,7 @@ export const completeOrderAndReleaseFunds = mutation({
     }
 
     if (order.autoCompleteJobId) {
-      try { await ctx.scheduler.cancel(order.autoCompleteJobId); } catch (e) {}
+      try { await ctx.scheduler.cancel(order.autoCompleteJobId); } catch { /* ignore */ }
     }
 
     await transitionOrder(ctx, order, "completed", "client");
@@ -855,7 +855,7 @@ export const submitDelivery = mutation({
     // Cancel any old auto-complete job before scheduling the new one, so an
     // older delivery cannot complete this newer submission.
     if (order.autoCompleteJobId) {
-      try { await ctx.scheduler.cancel(order.autoCompleteJobId); } catch (e) {}
+      try { await ctx.scheduler.cancel(order.autoCompleteJobId); } catch { /* ignore */ }
     }
     const submittedAt = Date.now();
     const jobId = await ctx.scheduler.runAfter(
@@ -941,7 +941,7 @@ export const requestRevision = mutation({
     if ((order.revisionCount || 0) >= 2) throw new Error("Maximum revisions reached.");
 
     if (order.autoCompleteJobId) {
-      try { await ctx.scheduler.cancel(order.autoCompleteJobId); } catch (e) {}
+      try { await ctx.scheduler.cancel(order.autoCompleteJobId); } catch { /* ignore */ }
     }
 
     const newDeadline = Date.now() + (2 * 24 * 60 * 60 * 1000); // +2 days

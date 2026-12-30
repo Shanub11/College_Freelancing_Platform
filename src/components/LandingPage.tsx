@@ -34,7 +34,7 @@ const DISCIPLINES = [
 const CLIENT_STEPS = [
   { title: "Post the brief", detail: "Scope, budget and deadline. Takes about two minutes and costs nothing." },
   { title: "Review proposals", detail: "Compare verified students on samples, ratings and price — not on sales copy." },
-  { title: "Fund the escrow", detail: "Your payment is held by Razorpay and only moves when you approve the work." },
+  { title: "Fund the escrow", detail: "Your payment is held by Razorpay and only moves when you approve the work, or automatically 3 days after delivery." },
   { title: "Approve and release", detail: "Review the delivery. Request a revision or release funds from the order page." },
 ];
 
@@ -42,13 +42,13 @@ const STUDENT_STEPS = [
   { title: "Verify your student status", detail: "Upload a college ID. Verification keeps the marketplace credible for everyone." },
   { title: "Publish gigs or send proposals", detail: "Set your own price and delivery window. No bidding wars, no race to the bottom." },
   { title: "Deliver in the workspace", detail: "Files, messages and revisions stay attached to the order, not lost in email." },
-  { title: "Get paid on release", detail: "Payouts land in your bank account through Razorpay Route once the client approves." },
+  { title: "Get paid on release", detail: "Payouts land in your bank account through Razorpay Route once the client approves, or automatically 3 days after delivery." },
 ];
 
 const FAQS = [
   {
     q: "How do I know a student is who they say they are?",
-    a: "Freelancers upload a college-issued student ID and, where possible, a college email address. Our team reviews the submission before a verified badge is issued. Freelancers must be verified before they can publish a gig or submit a proposal.",
+    a: "Freelancers upload a college-issued student ID and a college email address. Our team reviews the submission before a verified badge is issued. Freelancers must be verified before they can publish a gig or submit a proposal.",
   },
   {
     q: "When does money actually leave the client's account?",
@@ -56,7 +56,7 @@ const FAQS = [
   },
   {
     q: "What happens if the work is not delivered?",
-    a: "Either party can open a dispute from the order page while the order is still in progress. Completed and cancelled orders cannot be disputed. The client can extend the deadline, request a revision (up to two), or cancel a late order after the 24-hour grace period for a full refund. Support can refund the client in full, release the escrow to the freelancer in full, or split the escrow between the parties. Every decision is logged against the order.",
+    a: "Either party can open a dispute from the order page while the order is still in progress. Completed and cancelled orders cannot be disputed. The client can extend the deadline, request up to 2 revisions, or cancel a late order after the 24-hour grace period for a full refund. Support can refund the client in full, release the escrow to the freelancer in full, or split the escrow between the parties. Every decision is logged against the order.",
   },
   {
     q: "What does CollegeGig charge?",
@@ -367,7 +367,7 @@ export function LandingPage() {
             <div className="mt-7 rounded border border-ink-200 dark:border-dark-border bg-white dark:bg-dark-surface p-4">
               <p className="font-mono text-xs uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400">Settlement</p>
               <p className="mt-1.5 text-sm text-ink-700 dark:text-ink-200">
-                Razorpay Route · UPI, cards and netbanking · platform fee and GST shown before payment.
+                Razorpay Route · UPI, cards and netbanking · 10% platform fee deducted from the freelancer's payout.
               </p>
             </div>
           </div>
@@ -376,7 +376,7 @@ export function LandingPage() {
             {[
               ["01", "Client funds the order", "Full order value is captured into escrow as soon as a proposal is accepted."],
               ["02", "Student delivers", "Work is submitted in the order workspace with files and notes attached."],
-              ["03", "Client reviews", "Approve, request one of the included revisions, or extend the deadline."],
+              ["03", "Client reviews", "Approve, request up to 2 revisions, or extend the deadline."],
               ["04", "Funds release", "Payout goes to the student's bank account. Refunds follow the same ledger."],
             ].map(([n, title, detail]) => (
               <li key={n} className="bg-[#F7F5EF] dark:bg-dark-surface p-6">

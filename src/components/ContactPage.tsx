@@ -126,7 +126,7 @@ export function ContactPage() {
     {
       question: "How do I raise a dispute?",
       answer:
-        "Go to the project page and click 'Raise Dispute'. Our team reviews all disputes within 3 business days.",
+        "Go to the order card and click 'Open dispute'.",
     },
     {
       question: "Is my data safe on CollegeGig?",

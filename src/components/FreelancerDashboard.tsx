@@ -40,13 +40,13 @@ import LoadingState from "./LoadingState";
 import { useImageUpload } from "../hooks/useImageUpload";
 import Modal from "./Modal";
 
-function useStorage(fileRef: any): string | null {
+function resolveStorageUrl(fileRef: any): string | null {
   if (!fileRef) return null;
   if (typeof fileRef === "string") return fileRef;
   if (typeof fileRef === "object") {
     if (typeof fileRef.url === "string") return fileRef.url;
     if (typeof fileRef.path === "string") return fileRef.path;
-    if (typeof (fileRef as any).filename === "string") return (fileRef as any).filename;
+    if (typeof fileRef.filename === "string") return fileRef.filename;
   }
   return null;
 }
@@ -78,9 +78,9 @@ export function FreelancerDashboard({
   );
   const myOrders = myOrdersResults;
   const [showCreateGig, setShowCreateGig] = useState(false);
-  const [editingGig, setEditingGig] = useState<any | null>(null);
+  const [editingGig, setEditingGig] = useState<any>(null);
   const [reviewOrderId, setReviewOrderId] = useState<string | null>(null);
-  const [viewOrder, setViewOrder] = useState<any | null>(null);
+  const [viewOrder, setViewOrder] = useState<any>(null);
   
   const recommendedProjects = useQuery(api.recommendations.getRecommendedProjects);
   const categories = useQuery(api.categories.getCategories);
@@ -560,7 +560,7 @@ export function FreelancerDashboard({
       >
         <div className="mb-5 flex justify-center">
           <img 
-            src={profile.profilePictureUrl || useStorage(profile.profilePicture) || '/default-avatar.png'} 
+            src={profile.profilePictureUrl || resolveStorageUrl(profile.profilePicture) || '/default-avatar.png'} 
             alt="Profile" 
             className="h-44 w-44 rounded-full border border-ink-200 object-cover dark:border-dark-border"
           />
@@ -759,7 +759,7 @@ function ReviewModal({ orderId, onClose }: { orderId: string, onClose: () => voi
     </Modal>
   );
 }
-function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?: any | null }) {
+function CreateGigForm({ onClose, gigToEdit }: { onClose: () => void, gigToEdit?: any }) {
   const isEditMode = !!gigToEdit;
   const [formData, setFormData] = useState({
     title: gigToEdit?.title || "",

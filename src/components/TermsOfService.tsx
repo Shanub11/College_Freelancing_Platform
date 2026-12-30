@@ -72,7 +72,7 @@ export function TermsOfService() {
               <li>Create multiple accounts or misrepresent your identity.</li>
               <li>Attempt to manipulate the review or rating system.</li>
             </ul>
-            <p className="text-sm mt-3">Violations may result in immediate account suspension and forfeiture of any funds held in escrow.</p>
+            <p className="text-sm mt-3">Violations may result in immediate account suspension. Funds already held in escrow are handled under our dispute resolution process.</p>
           </section>
 
           {/* 4. Payments & Escrow */}

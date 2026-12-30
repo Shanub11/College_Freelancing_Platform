@@ -54,7 +54,7 @@ export function PrivacyPolicy() {
                 <ul className="list-disc list-inside text-sm space-y-1">
                   <li>Student ID card (image)</li>
                   <li>Government-issued ID (Aadhaar, Passport, or Driving License — image only)</li>
-                  <li>College email address (verified via OTP)</li>
+                  <li>College email address</li>
                 </ul>
               </div>
 
@@ -120,8 +120,10 @@ export function PrivacyPolicy() {
           <section>
             <h2 className="section-title mb-3">4. Data Retention</h2>
             <ul className="list-disc list-inside space-y-2 text-sm">
-              <li>Account data is retained while your account is active and for 3 years after deletion for legal/audit purposes.</li>
-              <li>Verification documents are retained for the life of the account and 5 years after deletion to comply with KYC regulations.</li>
+              <li>Account data is kept while your account is active. When you delete your account, we remove your login and sessions, your profile details (name, bio, photo, college name, college email, graduation year, skills, portfolio, company and links), your bank and payout details, and your uploaded files (profile photo, portfolio images, student ID, government ID scans and verification requests).</li>
+              <li>Account deletion also removes your notifications, tokens, badges and progression records, plus your own chat messages and attachments and your own proposal attachments. Gigs are deactivated and open projects are cancelled.</li>
+              <li>Deletion anonymises your profile (shown as "Deleted User" with no personal details), replaces your email address with a non-identifying address, and anonymises your contact messages.</li>
+              <li>Order, payment and review records you were part of stay linked to your anonymised account. Messages that the other party sent stay with that party, and the last-message preview is cleared.</li>
               <li>Payment and transaction records are retained for 7 years to comply with Indian financial regulations.</li>
               <li>Chat messages are kept as long as needed for orders, disputes and legal obligations.</li>
             </ul>
@@ -151,10 +153,10 @@ export function PrivacyPolicy() {
             </ul>
             <p className="text-sm mt-3">
               <strong>Self-service deletion:</strong> you can delete your account at any time from
-              <strong> Dashboard → Account Settings → Delete account</strong>. This removes your login,
-              name, bio, portfolio, bank details and uploaded student ID, and anonymises your profile.
-              Order and payment records you were part of are retained in anonymised form because we are
-              legally required to keep financial records; they no longer identify you. You must have no
+              <strong> Dashboard → Account Settings → Delete account</strong>. This removes your login and sessions,
+              profile details, uploaded documents, bank details and your own chat messages, and anonymises
+              your profile. Order, payment and review records you were part of are retained in anonymised
+              form because we are legally required to keep financial records; they no longer identify you. You must have no
               orders in progress.
             </p>
             <p className="text-sm mt-3">

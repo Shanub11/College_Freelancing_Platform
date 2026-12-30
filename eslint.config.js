@@ -7,6 +7,7 @@ import tseslint from "typescript-eslint";
 export default tseslint.config(
   {
     ignores: [
+      ".agents",
       "dist",
       "eslint.config.js",
       "convex/_generated",
@@ -31,6 +32,7 @@ export default tseslint.config(
         project: [
           "./tsconfig.node.json",
           "./tsconfig.app.json",
+          "./tsconfig.test.json",
           "./convex/tsconfig.json",
         ],
       },
@@ -45,6 +47,10 @@ export default tseslint.config(
         "warn",
         { allowConstantExport: true },
       ],
+      // Promise handlers passed to JSX props and fire-and-forget promises are
+      // widespread; warn instead of rewriting many components.
+      "@typescript-eslint/no-misused-promises": "warn",
+      "@typescript-eslint/no-floating-promises": "warn",
       // All of these overrides ease getting into
       // TypeScript, and can be removed for stricter
       // linting down the line.

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, Suspense, lazy, useCallback } from "react";
+import { useState, useEffect, Suspense, lazy, useCallback } from "react";
 import { useQuery, useMutation, usePaginatedQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { SignOutButton } from "../SignOutButton";
@@ -59,7 +59,6 @@ const VerificationUpload = lazy(() => import("./VerificationUpload").then(m => (
 const ChatInterface = lazy(() => import("./Chat").then(m => ({ default: m.ChatInterface })));
 const ContactPage = lazy(() => import("./ContactPage").then(m => ({ default: m.ContactPage })));
 
-import { Id } from "../../convex/_generated/dataModel";
 import type { AppProfile, ChatOpenData } from "@/lib/profileTypes";
 
 function SidebarIcon({ name }: { name: string }) {
@@ -114,7 +113,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
   const { fileInputRef, isUploading: isUploadingPhoto, handleFileChange } = useImageUpload({
     category: "profile_image",
     onSuccess: async (storageId) => {
-      await updateProfile({ profilePicture: storageId as Id<"_storage"> });
+      await updateProfile({ profilePicture: storageId });
       toast.success("Profile picture updated!");
     },
   });

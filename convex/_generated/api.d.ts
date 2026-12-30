@@ -17,6 +17,7 @@ import type * as categories from "../categories.js";
 import type * as chat from "../chat.js";
 import type * as chatBackfill from "../chatBackfill.js";
 import type * as contact from "../contact.js";
+import type * as crons from "../crons.js";
 import type * as dataExport from "../dataExport.js";
 import type * as disputes from "../disputes.js";
 import type * as email from "../email.js";
@@ -82,6 +83,7 @@ declare const fullApi: ApiFromModules<{
   chat: typeof chat;
   chatBackfill: typeof chatBackfill;
   contact: typeof contact;
+  crons: typeof crons;
   dataExport: typeof dataExport;
   disputes: typeof disputes;
   email: typeof email;
