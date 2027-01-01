@@ -2,11 +2,22 @@ import { v } from "convex/values";
 import { query, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { requireAdmin } from "./adminHelpers";
+import { isPaymentsEnabled as paymentsEnabledFlag } from "./lib/paymentsGate";
 import {
   canTransitionOrder,
   isFinalOrderStatus,
   transitionOrder,
 } from "./lib/orderState";
+
+/**
+ * Public UI flag: false unless PAYMENTS_ENABLED is exactly "true". The UI
+ * uses this to show the launch notice and disable payment buttons.
+ */
+export const isPaymentsEnabled = query({
+  args: {},
+  returns: v.boolean(),
+  handler: async () => paymentsEnabledFlag(),
+});
 
 export const claimRazorpayWebhookEvent = internalMutation({
   args: {

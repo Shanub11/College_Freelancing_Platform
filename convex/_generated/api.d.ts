@@ -41,6 +41,7 @@ import type * as lib_orderState from "../lib/orderState.js";
 import type * as lib_orderTimeouts from "../lib/orderTimeouts.js";
 import type * as lib_otp from "../lib/otp.js";
 import type * as lib_passwordPolicy from "../lib/passwordPolicy.js";
+import type * as lib_paymentsGate from "../lib/paymentsGate.js";
 import type * as lib_publicProfile from "../lib/publicProfile.js";
 import type * as lib_rateWindow from "../lib/rateWindow.js";
 import type * as lib_resetToken from "../lib/resetToken.js";
@@ -107,6 +108,7 @@ declare const fullApi: ApiFromModules<{
   "lib/orderTimeouts": typeof lib_orderTimeouts;
   "lib/otp": typeof lib_otp;
   "lib/passwordPolicy": typeof lib_passwordPolicy;
+  "lib/paymentsGate": typeof lib_paymentsGate;
   "lib/publicProfile": typeof lib_publicProfile;
   "lib/rateWindow": typeof lib_rateWindow;
   "lib/resetToken": typeof lib_resetToken;

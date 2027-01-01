@@ -38,6 +38,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
   const [isSubmitting, setIsSubmitting] = useState(false);
   const updateProfile = useMutation(api.profiles.updateProfile);
   const startPayoutOnboarding = useAction(api.paymentActions.saveBankDetailsAndStartRouteOnboarding);
+  const paymentsEnabled = useQuery(api.payments.isPaymentsEnabled) === true;
   const generateUploadUrl = useMutation(api.profiles.generateUploadUrl);
   const validateUpload = useMutation(api.storage.validateUpload);
   const [bankAccountHolderName, setBankAccountHolderName] = useState(profile.bankAccountHolderName || "");
@@ -127,6 +128,10 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
   };
 
   const handleSaveBankDetails = async () => {
+    if (!paymentsEnabled) {
+      toast.error("Payments are opening soon");
+      return;
+    }
     setIsSavingBankDetails(true);
     try {
       const result = await startPayoutOnboarding({
@@ -181,6 +186,11 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
           </span>
         </div>
       </div>
+      {!paymentsEnabled && (
+        <div role="status" className="mb-3 rounded-md border border-ink-200 bg-ink-50 px-3 py-2 text-[0.8125rem] font-medium text-ink-700 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-200">
+          Payments are opening soon
+        </div>
+      )}
       <div className="grid md:grid-cols-3 gap-3">
         <input
           type="text"
@@ -221,7 +231,7 @@ export function UserProfile({ profile, onEditPhoto }: { profile: AppProfile, onE
       <div className="flex justify-end mt-3">
         <button
           onClick={handleSaveBankDetails}
-          disabled={isSavingBankDetails || !bankAccountHolderName || !bankIfsc || !bankAccountNumber || !stakeholderPhone || !stakeholderPan}
+          disabled={!paymentsEnabled || isSavingBankDetails || !bankAccountHolderName || !bankIfsc || !bankAccountNumber || !stakeholderPhone || !stakeholderPan}
           className="btn-primary mt-6"
         >
           {isSavingBankDetails ? "Submitting..." : "Start Razorpay KYC"}

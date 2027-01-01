@@ -138,9 +138,15 @@ export async function sendTransactionalEmail(args: {
   return (await sendTransactionalEmailDetailed(args)).ok;
 }
 
-/** Six-digit numeric OTP. */
+/** Six-digit numeric OTP from a cryptographic generator, without modulo bias. */
 export function generateOtp(): string {
+  const range = 900000;
+  // Largest multiple of `range` that fits in a uint32; values above it are
+  // rejected so every six-digit code is equally likely.
+  const limit = Math.floor(0x100000000 / range) * range;
   const values = new Uint32Array(1);
-  crypto.getRandomValues(values);
-  return String(100000 + (values[0] % 900000));
+  do {
+    crypto.getRandomValues(values);
+  } while (values[0] >= limit);
+  return String(100000 + (values[0] % range));
 }

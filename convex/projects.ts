@@ -15,6 +15,7 @@ import {
 } from "./lib/orderTimeouts";
 import { toPublicProfile } from "./lib/publicProfile";
 import { assertOwnsUpload } from "./lib/uploads";
+import { assertPaymentsEnabled } from "./lib/paymentsGate";
 import {
   AUTO_COMPLETE_DELAY_MS,
   canTransitionOrder,
@@ -703,6 +704,8 @@ export const createDirectOrder = mutation({
     if (clientId === args.freelancerId) {
       throw new Error("You cannot hire yourself.");
     }
+
+    assertPaymentsEnabled();
 
     await assertNotSuspended(ctx, clientId as Id<"users">);
 

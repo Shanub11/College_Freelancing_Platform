@@ -313,6 +313,10 @@ const applicationTables = {
     course: v.optional(v.string()),
     department: v.optional(v.string()),
     graduationYear: v.optional(v.number()),
+    // True when the college email is not on a recognised academic suffix
+    // (.ac.in, .edu.in, .edu, .res.in). The request is still accepted; the
+    // admin sees this flag during review.
+    unrecognisedDomain: v.optional(v.boolean()),
     studentId: v.optional(v.id("_storage")),
     govtId: v.optional(v.id("_storage")), // Add field for government ID
     status: v.union(

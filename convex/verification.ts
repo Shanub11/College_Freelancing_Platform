@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id } from "./_generated/dataModel";
 import { enforceRateLimit } from "./rateLimiter";
-import { escapeHtml, FROM_EMAIL, FROM_NAME } from "./lib/brevo";
+import { escapeHtml, FROM_EMAIL, FROM_NAME, generateOtp } from "./lib/brevo";
 import {
   hashOtp,
   MAX_OTP_ATTEMPTS,
@@ -34,7 +34,7 @@ export const sendOtpEmail = action({
         "You have requested too many verification codes. Please try again in an hour.",
     });
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = generateOtp();
     const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
 
     await ctx.runMutation(internal.verification.saveOtp, {

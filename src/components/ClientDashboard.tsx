@@ -743,6 +743,7 @@ function ProjectProposals({
 // Component to display a freelancer's public profile
 function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: () => void }) {
   const profileData = useQuery(api.projects.getFreelancerPublicProfile, { userId });
+  const paymentsEnabled = useQuery(api.payments.isPaymentsEnabled) === true;
   const [hireGig, setHireGig] = useState<any>(null);
 
   const [currentMonth, setCurrentMonth] = useState(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -1095,6 +1096,11 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
         {gigs && gigs.length > 0 && (
           <div className="mt-8 border-t border-ink-200 pt-7 dark:border-dark-border">
           <h3 className="section-title mb-4">Services offered</h3>
+          {!paymentsEnabled && (
+            <div role="status" className="mb-4 rounded-md border border-ink-200 bg-ink-50 px-3 py-2 text-[0.8125rem] font-medium text-ink-700 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-200">
+              Payments are opening soon
+            </div>
+          )}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {gigs.map((gig: any) => (
                 <div key={gig._id} className="rounded-md border border-ink-200 bg-[var(--color-surface)] p-4 transition-colors hover:border-ink-300 dark:border-dark-border dark:hover:border-line-strong">
@@ -1108,6 +1114,7 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
                     {profile.isPayoutReady ? (
                       <button
                         onClick={() => setHireGig(gig)}
+                        disabled={!paymentsEnabled}
                         className="btn-primary btn-sm"
                       >
                         Hire now
@@ -1179,6 +1186,7 @@ function FreelancerProfile({ userId, onBack }: { userId: Id<"users">, onBack: ()
 function DirectHireModal({ gig, onClose }: { gig: any, onClose: () => void }) {
   const createDirectOrder = useMutation(api.projects.createDirectOrder);
   const createRazorpayOrder = useAction(api.paymentActions.createRazorpayOrder);
+  const paymentsEnabled = useQuery(api.payments.isPaymentsEnabled) === true;
   const razorpayReady = useRazorpayScript();
   const price = gig.basePrice;
   const deliveryTime = gig.deliveryTime;
@@ -1191,6 +1199,11 @@ function DirectHireModal({ gig, onClose }: { gig: any, onClose: () => void }) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!paymentsEnabled) {
+      toast.error("Payments are opening soon");
+      return;
+    }
 
     const razorpayKeyId = import.meta.env.VITE_RAZORPAY_KEY_ID as string;
     if (!razorpayKeyId) {
@@ -1279,7 +1292,12 @@ function DirectHireModal({ gig, onClose }: { gig: any, onClose: () => void }) {
         </div>
         </div>
         <div className="modal-footer flex-col items-stretch gap-3">
-          <button type="submit" disabled={isLoading || !razorpayReady} className="btn-primary btn-lg w-full">
+          {!paymentsEnabled && (
+            <div role="status" className="rounded-md border border-ink-200 bg-ink-50 px-3 py-2 text-center text-[0.8125rem] font-medium text-ink-700 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-200">
+              Payments are opening soon
+            </div>
+          )}
+          <button type="submit" disabled={isLoading || !razorpayReady || !paymentsEnabled} className="btn-primary btn-lg w-full">
             {isLoading ? "Processing…" : !razorpayReady ? "Loading payment…" : `Pay ₹${price.toLocaleString("en-IN")} & start order`}
           </button>
           <PaymentMethodBadges />

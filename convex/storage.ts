@@ -1,42 +1,16 @@
-import { MutationCtx, mutation } from "./_generated/server";
+import { mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id } from "./_generated/dataModel";
 import { enforceRateLimit } from "./rateLimiter";
-import { getUploadRecord } from "./lib/uploads";
+import {
+  getUploadRecord,
+  uploadValidationError,
+  type UploadCategory,
+} from "./lib/uploads";
 
 // An unowned upload can only be claimed in this window after it was created.
 const UPLOAD_CLAIM_WINDOW_MS = 15 * 60 * 1000;
-
-// File size limits in bytes
-const MAX_PROFILE_IMAGE_SIZE = 5 * 1024 * 1024;   // 5MB
-const MAX_CHAT_ATTACHMENT_SIZE = 5 * 1024 * 1024;  // 5MB
-const MAX_VERIFICATION_DOC_SIZE = 10 * 1024 * 1024; // 10MB
-const MAX_GIG_IMAGE_SIZE = 5 * 1024 * 1024;         // 5MB
-
-const ALLOWED_IMAGE_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-];
-
-const ALLOWED_DOCUMENT_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "application/pdf",
-];
-
-const ALLOWED_CHAT_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-  "application/pdf",
-];
-
-type FileCategory = "profile_image" | "chat_attachment" | "verification_doc" | "gig_image";
 
 export const generateUploadUrl = mutation({
   args: {},
@@ -67,10 +41,8 @@ export const generateUploadUrl = mutation({
  * If validation fails, the file is deleted from storage and an error is thrown.
  * If validation passes, returns the storageId so you can save it to your document.
  *
- * Usage in frontend:
- *   const storageId = uploadResult.storageId;
- *   const validatedId = await validateUpload({ storageId, category: "profile_image" });
- *   // Now save validatedId to your profile/gig/etc.
+ * The saving mutations also re-run the same type and size checks, so this
+ * mutation is the first gate, not the only one.
  */
 export const validateUpload = mutation({
   args: {
@@ -117,52 +89,15 @@ export const validateUpload = mutation({
       }
     };
 
-    const contentType = metadata.contentType ?? "";
-    const fileSize = metadata.size ?? 0;
-
-    let maxSize: number;
-    let allowedTypes: string[];
-
-    switch (args.category) {
-      case "profile_image":
-        maxSize = MAX_PROFILE_IMAGE_SIZE;
-        allowedTypes = ALLOWED_IMAGE_TYPES;
-        break;
-      case "chat_attachment":
-        maxSize = MAX_CHAT_ATTACHMENT_SIZE;
-        allowedTypes = ALLOWED_CHAT_TYPES;
-        break;
-      case "verification_doc":
-        maxSize = MAX_VERIFICATION_DOC_SIZE;
-        allowedTypes = ALLOWED_DOCUMENT_TYPES;
-        break;
-      case "gig_image":
-        maxSize = MAX_GIG_IMAGE_SIZE;
-        allowedTypes = ALLOWED_IMAGE_TYPES;
-        break;
-      default:
-        await deleteIfOwned();
-        throw new Error("Unknown file category");
-    }
-
-    // Check file type
-    if (!allowedTypes.includes(contentType)) {
-      // Delete the invalid file from storage immediately
+    const category = args.category as UploadCategory;
+    const error = uploadValidationError(
+      category,
+      metadata.contentType ?? "",
+      metadata.size ?? 0
+    );
+    if (error) {
       await deleteIfOwned();
-      throw new Error(
-        `Invalid file type "${contentType}". ` +
-        `Allowed types for ${args.category}: ${allowedTypes.join(", ")}`
-      );
-    }
-
-    // Check file size
-    if (fileSize > maxSize) {
-      // Delete the oversized file from storage immediately
-      await deleteIfOwned();
-      throw new Error(
-        `File size ${(fileSize / 1024 / 1024).toFixed(1)}MB exceeds ` +
-        `the ${(maxSize / 1024 / 1024).toFixed(0)}MB limit for ${args.category}`
-      );
+      throw new Error(error);
     }
 
     // Validation passed — record the owner, then return the storageId.

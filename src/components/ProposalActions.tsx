@@ -1,4 +1,4 @@
-import { useMutation, useAction } from "convex/react";
+import { useMutation, useAction, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useState } from "react";
 import { Id } from "../../convex/_generated/dataModel";
@@ -29,11 +29,16 @@ export function ProposalActions({
   const acceptProposal = useMutation(api.proposals.acceptProposal);
   const rejectProposal = useMutation(api.proposals.rejectProposal);
   const createRazorpayOrder = useAction(api.paymentActions.createRazorpayOrder);
+  const paymentsEnabled = useQuery(api.payments.isPaymentsEnabled) === true;
   const razorpayReady = useRazorpayScript();
 
   const [isLoading, setIsLoading] = useState(false);
 
   const handleAccept = async () => {
+    if (!paymentsEnabled) {
+      toast.error("Payments are opening soon");
+      return;
+    }
     if (disabledReason) {
       toast.error(disabledReason);
       return;
@@ -105,10 +110,15 @@ export function ProposalActions({
     }
   };
 
-  const isDisabled = isLoading || !razorpayReady || !!disabledReason;
+  const isDisabled = isLoading || !razorpayReady || !!disabledReason || !paymentsEnabled;
 
   return (
     <div className="flex flex-col gap-3 w-full max-w-md">
+      {!paymentsEnabled && (
+        <div role="status" className="rounded-md border border-ink-200 bg-ink-50 px-3 py-2 text-[0.8125rem] font-medium text-ink-700 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-200">
+          Payments are opening soon
+        </div>
+      )}
       <div className="flex gap-3">
         <button
           onClick={handleAccept}

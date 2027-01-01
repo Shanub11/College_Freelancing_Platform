@@ -193,6 +193,15 @@ export function AdminDashboard({ adminId, onOpenChat, profile }: { adminId?: Id<
                                 ))}
                               </dl>
 
+                              {req.unrecognisedDomain && (
+                                <div role="note" className="alert-warning gap-2 p-3 text-[0.8125rem]">
+                                  <span className="font-semibold">Unrecognised domain</span>
+                                  <span className="opacity-90">
+                                    This college email is not on .ac.in, .edu.in, .edu or .res.in.
+                                  </span>
+                                </div>
+                              )}
+
                               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 {req.studentIdUrl && (
                                   <a

@@ -8,6 +8,7 @@ import { Id } from "./_generated/dataModel";
 import { computeFreelancerPayout, computePlatformFee } from "./lib/fees";
 import { isEmailVerified } from "./lib/emailVerification";
 import { PENDING_PAYMENT_TIMEOUT_MS } from "./lib/orderTimeouts";
+import { assertPaymentsEnabled } from "./lib/paymentsGate";
 
 export const getNotifications = query({
   handler: async (ctx) => {
@@ -73,6 +74,8 @@ export const acceptProposal = mutation({
     if (!userId) {
       throw new Error("You must be logged in to accept a proposal.");
     }
+
+    assertPaymentsEnabled();
 
     await assertNotSuspended(ctx, userId as Id<"users">);
 

@@ -9,3 +9,9 @@
 if (!process.env.MESSAGE_ENCRYPTION_KEY) {
   process.env.MESSAGE_ENCRYPTION_KEY = "a".repeat(64);
 }
+
+// Payment flows are gated by PAYMENTS_ENABLED. Existing suites exercise those
+// flows, so default the flag on unless a test explicitly turns it off.
+if (!process.env.PAYMENTS_ENABLED) {
+  process.env.PAYMENTS_ENABLED = "true";
+}

@@ -16,6 +16,8 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("convex/react", () => ({
+  useQuery: (ref: string) =>
+    ref === "payments:isPaymentsEnabled" ? true : undefined,
   useAction: (ref: string) => {
     if (!h.actions[ref]) h.actions[ref] = vi.fn();
     return h.actions[ref];
@@ -24,6 +26,7 @@ vi.mock("convex/react", () => ({
 
 vi.mock("../convex/_generated/api", () => ({
   api: {
+    payments: { isPaymentsEnabled: "payments:isPaymentsEnabled" },
     paymentActions: {
       releaseEscrow: "paymentActions:releaseEscrow",
       createRazorpayOrder: "paymentActions:createRazorpayOrder",

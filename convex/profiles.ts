@@ -9,9 +9,25 @@ import { internal } from "./_generated/api";
 import { isBootstrapAdminUser } from "./lib/adminBootstrap";
 import { signedFileUrl } from "./lib/fileAccess";
 import { assertOwnsUpload } from "./lib/uploads";
+import { assertPaymentsEnabled } from "./lib/paymentsGate";
 
 
 type ProfilePortfolioItem = NonNullable<Doc<"profiles">["portfolioItems"]>[number];
+
+/** Academic suffixes that count as a recognised college email domain. */
+const RECOGNISED_COLLEGE_EMAIL_SUFFIXES = [
+  ".ac.in",
+  ".edu.in",
+  ".edu",
+  ".res.in",
+];
+
+function isRecognisedCollegeEmail(email: string): boolean {
+  const domain = email.trim().toLowerCase().split("@").pop() ?? "";
+  return RECOGNISED_COLLEGE_EMAIL_SUFFIXES.some((suffix) =>
+    domain.endsWith(suffix)
+  );
+}
 
 async function isAdminByUserId(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
   const profile = await ctx.db
@@ -287,6 +303,7 @@ export const submitForVerification = mutation({
     const requestId = await ctx.db.insert("verificationRequests", {
       userId,
       status: "pending",
+      unrecognisedDomain: !isRecognisedCollegeEmail(args.collegeEmail),
       ...args,
     });
 
@@ -452,6 +469,8 @@ export const saveBankDetails = mutation({
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Not authenticated");
+
+    assertPaymentsEnabled();
 
     const accountHolderName = args.accountHolderName.trim();
     const ifsc = args.ifsc.trim().toUpperCase();

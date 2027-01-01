@@ -11,6 +11,7 @@ import type * as profiles from "./profiles";
 import type { InternalReference } from "./lib/functionRefs";
 import { SUSPENDED_ACCOUNT_MESSAGE } from "./lib/accountStatus";
 import { computeFreelancerPayout } from "./lib/fees";
+import { assertPaymentsEnabled } from "./lib/paymentsGate";
 
 declare const process: any;
 
@@ -219,6 +220,8 @@ export const createRazorpayOrder = action({
     const callerId = await getAuthUserId(ctx);
     if (!callerId) throw new Error("Not authenticated");
 
+    assertPaymentsEnabled();
+
     await assertCallerNotSuspended(ctx, callerId);
 
     // 1. Get the order details to ensure correct price
@@ -380,6 +383,8 @@ export const saveBankDetailsAndStartRouteOnboarding = action({
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Not authenticated");
+
+    assertPaymentsEnabled();
 
     await assertCallerNotSuspended(ctx, userId);
 

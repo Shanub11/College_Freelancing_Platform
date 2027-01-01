@@ -1,4 +1,4 @@
-import { useAction } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useState } from "react";
 import { Id } from "../../convex/_generated/dataModel";
@@ -14,6 +14,7 @@ interface ConnectRazorpayProps {
 // and was superseded by this full KYC flow).
 export function ConnectRazorpay({ userId: _userId, onSuccess }: ConnectRazorpayProps) {
   const startOnboarding = useAction(api.paymentActions.saveBankDetailsAndStartRouteOnboarding);
+  const paymentsEnabled = useQuery(api.payments.isPaymentsEnabled) === true;
   const [isLoading, setIsLoading] = useState(false);
 
   const [form, setForm] = useState({
@@ -30,6 +31,10 @@ export function ConnectRazorpay({ userId: _userId, onSuccess }: ConnectRazorpayP
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!paymentsEnabled) {
+      toast.error("Payments are opening soon");
+      return;
+    }
     setIsLoading(true);
     try {
       const result = await startOnboarding({
@@ -59,6 +64,11 @@ export function ConnectRazorpay({ userId: _userId, onSuccess }: ConnectRazorpayP
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {!paymentsEnabled && (
+        <div role="status" className="rounded-md border border-ink-200 bg-ink-50 px-3 py-2 text-[0.8125rem] font-medium text-ink-700 dark:border-dark-border dark:bg-dark-surface-2 dark:text-ink-200">
+          Payments are opening soon
+        </div>
+      )}
       {fields.map(({ name, label, placeholder, hint }) => (
         <div key={name}>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -79,7 +89,7 @@ export function ConnectRazorpay({ userId: _userId, onSuccess }: ConnectRazorpayP
 
       <button
         type="submit"
-        disabled={isLoading}
+        disabled={isLoading || !paymentsEnabled}
         className="btn-primary w-full"
       >
         {isLoading ? "Submitting…" : "Connect Payout Account"}
