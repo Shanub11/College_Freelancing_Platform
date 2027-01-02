@@ -1,5 +1,6 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, internalMutation } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import { enforceRateLimit } from "./rateLimiter";
@@ -17,11 +18,12 @@ export const getNotifications = query({
       return [];
     }
 
+    // Only the newest 50 are shown; the badge shows "50+" when all are unread.
     return ctx.db
       .query("notifications")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .order("desc")
-      .collect();
+      .take(50);
   },
 });
 
@@ -43,6 +45,11 @@ export const markAsRead = mutation({
   },
 });
 
+// Number of notifications cleared per transaction. Large enough that a
+// typical user finishes in one call, small enough to stay well inside
+// Convex's per-mutation document limits.
+const NOTIFICATION_BATCH_SIZE = 200;
+
 export const markAllAsRead = mutation({
   args: {},
   returns: v.null(),
@@ -50,20 +57,56 @@ export const markAllAsRead = mutation({
     const userId = await getAuthUserId(ctx);
     if (!userId) return null;
 
-    // Cap at 200 — prevents unbounded scans for users who accumulate
-    // thousands of unread notifications (e.g. very active clients).
-    const unreadNotifications = await ctx.db
-      .query("notifications")
-      .withIndex("by_read_status", (q) => q.eq("userId", userId).eq("isRead", false))
-      .take(200);
-
-    for (const notification of unreadNotifications) {
-      await ctx.db.patch(notification._id, { isRead: true });
+    // Clear one bounded batch here, then hand the rest to scheduled runs so
+    // no single transaction ever walks the whole unread backlog.
+    const clearedAll = await clearUnreadBatch(ctx, userId);
+    if (!clearedAll) {
+      await ctx.scheduler.runAfter(0, internal.proposals.markAllAsReadBatch, {
+        userId,
+      });
     }
 
     return null;
   },
 });
+
+export const markAllAsReadBatch = internalMutation({
+  args: {
+    userId: v.id("users"),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const clearedAll = await clearUnreadBatch(ctx, args.userId);
+    if (!clearedAll) {
+      await ctx.scheduler.runAfter(0, internal.proposals.markAllAsReadBatch, {
+        userId: args.userId,
+      });
+    }
+
+    return null;
+  },
+});
+
+// Marks up to NOTIFICATION_BATCH_SIZE unread notifications for `userId` as
+// read. Returns true when the unread backlog is exhausted (or there was
+// nothing to clear).
+async function clearUnreadBatch(
+  ctx: MutationCtx,
+  userId: Id<"users">
+): Promise<boolean> {
+  const unreadNotifications = await ctx.db
+    .query("notifications")
+    .withIndex("by_read_status", (q) =>
+      q.eq("userId", userId).eq("isRead", false)
+    )
+    .take(NOTIFICATION_BATCH_SIZE);
+
+  for (const notification of unreadNotifications) {
+    await ctx.db.patch(notification._id, { isRead: true });
+  }
+
+  return unreadNotifications.length < NOTIFICATION_BATCH_SIZE;
+}
 
 export const acceptProposal = mutation({
   args: {

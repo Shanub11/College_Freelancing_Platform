@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, Fragment } from "react";
-import { useQuery, useMutation, usePaginatedQuery } from "convex/react";
+import { useMutation, usePaginatedQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { Id } from "../../convex/_generated/dataModel";
 import { compressImage } from "@/lib/imageUtils";
@@ -158,10 +158,23 @@ export function ChatInterface({ isOpen, onClose, initialConversation, currentUse
 }
 
 function ChatWindow({ conversationId, currentUserId, recipientName, onClose, onBack }: { conversationId: Id<"conversations">, currentUserId: Id<"users">, recipientName: string, onClose: () => void, onBack?: () => void }) {
-  const messages = useQuery(api.chat.getMessages, { conversationId }) || [];
+  const {
+    results: rawMessages,
+    status: messagesStatus,
+    loadMore: loadMoreMessages,
+  } = usePaginatedQuery(
+    api.chat.getMessages,
+    { conversationId },
+    { initialNumItems: 50 }
+  );
   const sendMessage = useMutation(api.chat.sendMessage);
   const generateUploadUrl = useMutation(api.chat.generateUploadUrl);
   const validateUpload = useMutation(api.storage.validateUpload);
+
+  // Pages arrive newest first; display oldest to newest as before.
+  const messages = [...rawMessages].sort(
+    (a, b) => a.createdAt - b.createdAt || a._creationTime - b._creationTime
+  );
   
   const [newMessage, setNewMessage] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -174,8 +187,19 @@ function ChatWindow({ conversationId, currentUserId, recipientName, onClose, onB
     "❤️", "💬", "📩", "🤝", "💰", "📈", "🧑‍💻", "🎯",
   ];
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const lastNewestIdRef = useRef<string | null>(null);
+  const lastOldestIdRef = useRef<string | null>(null);
+  const pendingScrollRef = useRef<{
+    scrollHeight: number;
+    scrollTop: number;
+    oldestId: string | null;
+  } | null>(null);
+  // Set when a new message scrolls us to the bottom while an older page is
+  // still loading, so that page does not pull the view back up.
+  const stickToBottomRef = useRef(false);
 
   const handleSend = async (e: React.FormEvent | React.KeyboardEvent) => {
     e.preventDefault();
@@ -223,8 +247,88 @@ function ChatWindow({ conversationId, currentUserId, recipientName, onClose, onB
   };
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() });
-  }, [messages]);
+    lastNewestIdRef.current = null;
+    lastOldestIdRef.current = null;
+    pendingScrollRef.current = null;
+    stickToBottomRef.current = false;
+  }, [conversationId]);
+
+  // New messages scroll to the bottom. Loading older messages keeps the
+  // current reading position instead of jumping down.
+  useEffect(() => {
+    const newest = rawMessages[0];
+    const newestId = newest?._id ?? null;
+    const oldest = rawMessages[rawMessages.length - 1];
+    const oldestId = oldest?._id ?? null;
+    const container = messagesContainerRef.current;
+    const pending = pendingScrollRef.current;
+
+    const hasNewMessage =
+      lastNewestIdRef.current !== null &&
+      newestId !== null &&
+      newestId !== lastNewestIdRef.current;
+
+    if (hasNewMessage) {
+      if (pending && messagesStatus === "LoadingMore") {
+        // The older page is still in flight; remember to stay at the bottom
+        // when it lands instead of restoring the pre-load position.
+        stickToBottomRef.current = true;
+      } else {
+        pendingScrollRef.current = null;
+        stickToBottomRef.current = false;
+      }
+      messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() });
+      lastNewestIdRef.current = newestId;
+      lastOldestIdRef.current = oldestId;
+      return;
+    }
+
+    if (pending && container) {
+      if (oldestId !== null && oldestId !== pending.oldestId) {
+        // The older page actually arrived: keep the message the user was
+        // reading in the same place (or stay at the bottom if a new message
+        // took us there while the page was loading).
+        pendingScrollRef.current = null;
+        if (stickToBottomRef.current) {
+          stickToBottomRef.current = false;
+          messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() });
+        } else {
+          container.scrollTop =
+            container.scrollHeight - pending.scrollHeight + pending.scrollTop;
+        }
+        lastNewestIdRef.current = newestId;
+        lastOldestIdRef.current = oldestId;
+        return;
+      }
+      // Intermediate renders (status flips while the same messages are still
+      // loaded) keep the saved position. Only drop it once loading has
+      // settled without any older rows arriving.
+      if (messagesStatus !== "LoadingMore" && oldestId === pending.oldestId) {
+        pendingScrollRef.current = null;
+      }
+      lastNewestIdRef.current = newestId;
+      return;
+    }
+
+    if (lastNewestIdRef.current === null) {
+      messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() });
+    }
+    lastNewestIdRef.current = newestId;
+    lastOldestIdRef.current = oldestId;
+  }, [rawMessages, messagesStatus]);
+
+  const handleLoadOlder = () => {
+    const container = messagesContainerRef.current;
+    if (container) {
+      pendingScrollRef.current = {
+        scrollHeight: container.scrollHeight,
+        scrollTop: container.scrollTop,
+        oldestId: rawMessages[rawMessages.length - 1]?._id ?? null,
+      };
+      stickToBottomRef.current = false;
+    }
+    loadMoreMessages(50);
+  };
 
   // Auto-resize height of textarea
   useEffect(() => {
@@ -259,10 +363,22 @@ function ChatWindow({ conversationId, currentUserId, recipientName, onClose, onB
       </div>
       
       {/* Messages Area */}
-      <div className="relative flex-1 space-y-4 overflow-y-auto bg-[var(--color-paper)] p-4 dark:bg-dark-bg md:p-6">
+      <div ref={messagesContainerRef} className="relative flex-1 space-y-4 overflow-y-auto bg-[var(--color-paper)] p-4 dark:bg-dark-bg md:p-6">
         {/* Subtle patterned background for professional feel */}
         <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.02] pointer-events-none" style={{ backgroundImage: "url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCI+CjxwYXRoIGQ9Ik0wIDBoNDB2NDBIMHoiIGZpbGw9Im5vbmUiLz4KPGNpcmNsZSBjeD0iMjAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iIzAwMCIvPgo8L3N2Zz4=')" }}></div>
-        {messages?.map((msg, index) => {
+        {messagesStatus === "CanLoadMore" && (
+          <div className="relative z-10 flex justify-center">
+            <button type="button" onClick={handleLoadOlder} className="btn-ghost btn-sm">
+              Load older messages
+            </button>
+          </div>
+        )}
+        {messagesStatus === "LoadingMore" && (
+          <div className="relative z-10 flex justify-center py-2">
+            <div className="h-4 w-4 animate-spin rounded-full border-2 border-ink-200 border-t-ink-500 dark:border-dark-border dark:border-t-ink-300" />
+          </div>
+        )}
+        {messages.map((msg, index) => {
           const isMe = msg.senderId === currentUserId;
 
           // Date separator logic

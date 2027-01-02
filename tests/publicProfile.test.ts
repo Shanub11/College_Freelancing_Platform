@@ -102,10 +102,12 @@ describe("gig queries return a public freelancer profile only", () => {
       })
     );
 
-    const gigs = await t.query(api.gigs.getGigs, {});
-    expect(gigs).toHaveLength(1);
-    expect(gigs[0].freelancer?.firstName).toBe("Free");
-    expectNoSensitiveFields(gigs[0].freelancer, "getGigs.freelancer");
+    const gigs = await t.query(api.gigs.getGigs, {
+      paginationOpts: { numItems: 20, cursor: null },
+    });
+    expect(gigs.page).toHaveLength(1);
+    expect(gigs.page[0].freelancer?.firstName).toBe("Free");
+    expectNoSensitiveFields(gigs.page[0].freelancer, "getGigs.freelancer");
   });
 
   it("hides sensitive profile fields from an anonymous getGig caller", async () => {

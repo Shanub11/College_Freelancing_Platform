@@ -26,7 +26,6 @@ import {
   Clock, 
   CheckCircle2, 
   AlertTriangle, 
-  X, 
   Star, 
   ClipboardList, 
   Inbox, 
@@ -52,15 +51,11 @@ const ChatInterface = lazy(() => import("./Chat").then(m => ({ default: m.ChatIn
 // Main component for the client dashboard
 export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport }: { profile: any, activeTab: string, onOpenChat?: (data?: any) => void, onOpenSupport?: (orderId?: string, projectId?: string) => void }) {
   const myProjects = useQuery(api.projects.getMyProjects, {});
-  const notifications = useQuery(api.proposals.getNotifications, {}) || [];
   const { results: myOrdersResults, status: ordersStatus, loadMore: loadMoreOrders } = 
     usePaginatedQuery(api.projects.getMyClientOrders, {}, { initialNumItems: 20 });
   const myOrders = myOrdersResults;
   const [selectedProject, setSelectedProject] = useState<Id<"projectRequests"> | null>(null);
   const [viewingFreelancer, setViewingFreelancer] = useState<Id<"users"> | null>(null);
-  const [showNotifications, setShowNotifications] = useState(false);
-  const markAsRead = useMutation(api.proposals.markAsRead);
-  const markAllAsRead = useMutation(api.proposals.markAllAsRead);
   const completeOrder = useMutation(api.projects.completeOrderAndReleaseFunds);
   
   const [releaseModal, setReleaseModal] = useState<{
@@ -71,8 +66,6 @@ export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport 
   // Chat state
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatInitData, setChatInitData] = useState<any>(null);
-  const { results: conversations } = usePaginatedQuery(api.chat.getConversations, {}, { initialNumItems: 20 });
-  const totalUnread = (conversations || []).reduce((acc, c) => acc + c.unreadCount, 0);
 
   // Profile Picture Upload
   const generateUploadUrl = useMutation((api as any).profiles.generateUploadUrl);
@@ -132,8 +125,6 @@ export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport 
     }
   };
 
-  const unreadCount = notifications.filter(n => !n.isRead).length;
-
   if (viewingFreelancer) {
     return <FreelancerProfile userId={viewingFreelancer} onBack={() => setViewingFreelancer(null)} />;
   }
@@ -181,32 +172,6 @@ export function ClientDashboard({ profile, activeTab, onOpenChat, onOpenSupport 
             {activeTab !== "projects" && activeTab !== "post-project" && activeTab !== "orders" && activeTab !== "browse-services" &&
               "Welcome back, " + profile.firstName}
           </p>
-        </div>
-        <div className="relative flex gap-4">
-          
-          <div className="relative">
-            
-            {showNotifications && (
-              <div className="menu-panel w-80">
-                <div className="menu-header flex items-center justify-between">
-                  <h3 className="text-[0.8125rem] font-semibold text-ink-900 dark:text-ink-50">Notifications</h3>
-                  <button onClick={() => setShowNotifications(false)} className="btn-icon btn-icon-sm -mr-1.5" aria-label="Close notifications">✕</button>
-                </div>
-                <div className="max-h-96 overflow-y-auto">
-                  {notifications.length === 0 ? (
-                    <div className="px-4 py-8 text-center text-[0.8125rem] text-ink-500 dark:text-ink-400">No notifications</div>
-                  ) : (
-                    notifications.map((n: any) => (
-                      <div key={n._id} className={`cursor-pointer border-b border-ink-200/70 px-4 py-3 transition-colors last:border-b-0 hover:bg-ink-50 dark:border-dark-border dark:hover:bg-dark-surface-2 ${!n.isRead ? 'bg-ink-50 dark:bg-dark-surface-2' : ''}`} onClick={() => { if (!n.isRead) markAsRead({ notificationId: n._id }); }}>
-                        <p className="text-[0.8125rem] leading-snug text-ink-700 dark:text-ink-200">{n.message}</p>
-                        <span className="mt-1 block font-mono text-xs uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">{new Date(n._creationTime).toLocaleDateString()}</span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
         </div>
       </div>
       

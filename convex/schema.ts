@@ -102,6 +102,7 @@ const applicationTables = {
     .index("by_suspended", ["isSuspended"])
     .index("by_college", ["collegeName"])
     .index("by_razorpayAccountId", ["razorpayAccountId"])
+    .index("by_publicSlug", ["publicSlug"])
     .searchIndex("search_skills", {
       searchField: "skills",
       filterFields: ["userType", "isVerified", "collegeName"]
@@ -133,6 +134,9 @@ const applicationTables = {
     .index("by_freelancer", ["freelancerId"])
     .index("by_category", ["category"])
     .index("by_active", ["isActive"])
+    .index("by_category_and_active", ["category", "isActive"])
+    .index("by_active_and_price", ["isActive", "basePrice"])
+    .index("by_category_and_active_and_price", ["category", "isActive", "basePrice"])
     .searchIndex("search_gigs", {
       searchField: "title",
       filterFields: ["category", "isActive"]
@@ -171,6 +175,7 @@ const applicationTables = {
     .index("by_client", ["clientId"])
     .index("by_status", ["status"])
     .index("by_category", ["category"])
+    .index("by_status_and_category", ["status", "category"])
     .searchIndex("search_projects", {
       searchField: "title",
       filterFields: ["category", "status"]

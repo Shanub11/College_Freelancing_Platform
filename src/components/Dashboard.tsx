@@ -1,4 +1,5 @@
 import { useState, useEffect, Suspense, lazy, useCallback } from "react";
+import { notificationBadgeLabel } from "../lib/notificationBadge";
 import { useQuery, useMutation, usePaginatedQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { SignOutButton } from "../SignOutButton";
@@ -309,7 +310,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
 
               <div className="relative">
                 <button
-                  aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
+                  aria-label={unreadCount > 0 ? `Notifications (${notificationBadgeLabel(unreadCount)} unread)` : "Notifications"}
                   className="btn-icon relative"
                   onClick={() => {
                     if (!showNotifications && unreadCount > 0) {
@@ -321,7 +322,7 @@ export function Dashboard({ profile, initialTab }: DashboardProps) {
                   <Bell className="h-[18px] w-[18px]" strokeWidth={1.75} />
                   {unreadCount > 0 && (
                     <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-xs font-semibold leading-none text-white">
-                      {unreadCount > 9 ? "9+" : unreadCount}
+                      {notificationBadgeLabel(unreadCount)}
                     </span>
                   )}
                 </button>

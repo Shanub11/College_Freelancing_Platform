@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useQuery } from "convex/react";
+import { useQuery, usePaginatedQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useNavigate, Link } from "react-router-dom";
 import { Id } from "../../convex/_generated/dataModel";
@@ -15,6 +15,12 @@ interface GigBrowserProps {
   hideHeader?: boolean;
 }
 
+function parsePrice(value: string): number | undefined {
+  if (value.trim() === "") return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
 export function GigBrowser({ userType, onViewProfile, hideHeader }: GigBrowserProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
@@ -22,6 +28,8 @@ export function GigBrowser({ userType, onViewProfile, hideHeader }: GigBrowserPr
   const [maxPrice, setMaxPrice] = useState("");
   const [minRating, setMinRating] = useState(""); // "" | "3" | "4" | "4.5"
   const debouncedSearch = useDebounce(searchTerm, 300);
+  const debouncedMinPrice = useDebounce(minPrice, 300);
+  const debouncedMaxPrice = useDebounce(maxPrice, 300);
   const [showFilters, setShowFilters] = useState(true);
   const lastScrollY = useRef(0);
 
@@ -43,34 +51,51 @@ export function GigBrowser({ userType, onViewProfile, hideHeader }: GigBrowserPr
   const activeView = userType === "freelancer" ? "projects" : "gigs";
   const categories = useQuery(api.categories.getCategories) || [];
 
-  // searchGigs was removed — getGigs supports full-text search via its `search` arg.
-  const results = useQuery(
-    activeView === "gigs"
-      ? api.gigs.getGigs
-      : debouncedSearch
-        ? api.projects.searchProjects
-        : api.projects.getProjects,
-    activeView === "gigs"
+  const isGigs = activeView === "gigs";
+  const trimmedSearch = debouncedSearch.trim();
+  const parsedMinPrice = parsePrice(debouncedMinPrice);
+  const parsedMaxPrice = parsePrice(debouncedMaxPrice);
+  const parsedMinRating = minRating === "" ? undefined : Number(minRating);
+
+  // One hook per query so Convex supplies the cursors and Load more state.
+  // Inactive queries are skipped, and changing the filters resets to page one.
+  const gigResults = usePaginatedQuery(
+    api.gigs.getGigs,
+    isGigs
       ? {
-        ...(debouncedSearch ? { search: debouncedSearch } : { limit: 20 }),
-        category: selectedCategory || undefined,
-      }
-      : debouncedSearch
-        ? { searchTerm: debouncedSearch, category: selectedCategory || undefined }
-        : { limit: 20, category: selectedCategory || undefined }
+          ...(trimmedSearch ? { search: trimmedSearch } : {}),
+          category: selectedCategory || undefined,
+          minPrice: parsedMinPrice,
+          maxPrice: parsedMaxPrice,
+          minRating: parsedMinRating,
+        }
+      : "skip",
+    { initialNumItems: 20 }
+  );
+  const projectResults = usePaginatedQuery(
+    api.projects.getProjects,
+    !isGigs && !trimmedSearch
+      ? { category: selectedCategory || undefined }
+      : "skip",
+    { initialNumItems: 20 }
+  );
+  const projectSearchResults = usePaginatedQuery(
+    api.projects.searchProjects,
+    !isGigs && trimmedSearch
+      ? { searchTerm: trimmedSearch, category: selectedCategory || undefined }
+      : "skip",
+    { initialNumItems: 20 }
   );
 
-  const searchResults = (results || []).filter((item: any) => {
-    if (activeView === "gigs") {
-      const price = item.basePrice ?? 0;
-      const rating = item.averageRating ?? 0;
-      if (minPrice !== "" && price < Number(minPrice)) return false;
-      if (maxPrice !== "" && price > Number(maxPrice)) return false;
-      if (minRating !== "" && rating < Number(minRating)) return false;
-    }
-    return true;
-  });
-  const isLoading = results === undefined;
+  const activeResults = isGigs
+    ? gigResults
+    : trimmedSearch
+      ? projectSearchResults
+      : projectResults;
+  const searchResults = activeResults.results;
+  const paginationStatus = activeResults.status;
+  const loadMore = activeResults.loadMore;
+  const isLoading = paginationStatus === "LoadingFirstPage";
   const hasActiveFilters = selectedCategory || minPrice || maxPrice || minRating;
 
   const clearAllFilters = () => {
@@ -197,7 +222,9 @@ export function GigBrowser({ userType, onViewProfile, hideHeader }: GigBrowserPr
       {searchResults.length > 0 && (
         <div className="flex items-center justify-between px-1">
           <p className="text-[0.8125rem] text-ink-500 dark:text-ink-400">
-            <span className="font-medium text-ink-800 dark:text-ink-200">{searchResults.length}</span> {activeView === "gigs" ? "services" : "projects"}
+            <span className="font-medium text-ink-800 dark:text-ink-200">
+              {searchResults.length}{paginationStatus === "CanLoadMore" ? "+" : ""}
+            </span>{" "}{activeView === "gigs" ? "services" : "projects"}
             {debouncedSearch && <span> for “<span className="text-ink-800 dark:text-ink-200">{debouncedSearch}</span>”</span>}
           </p>
           {hasActiveFilters && activeView !== "gigs" && (
@@ -211,39 +238,51 @@ export function GigBrowser({ userType, onViewProfile, hideHeader }: GigBrowserPr
       {/* Results Grid */}
       {isLoading ? (
         <LoadingState variant="cards" rows={6} message="" />
-      ) : (
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {searchResults.length === 0 ? (
-            <div className="col-span-full">
-              <div className="empty-state">
-                <div className="empty-state-icon">
-                  {activeView === "gigs" ? <Briefcase className="h-5 w-5" strokeWidth={1.75} /> : <ClipboardList className="h-5 w-5" strokeWidth={1.75} />}
-                </div>
-                <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">
-                  {searchTerm || hasActiveFilters
-                    ? "No results found"
-                    : `No ${activeView === "gigs" ? "services" : "projects"} yet`}
-                </h3>
-                <p className="section-note mt-1 max-w-xs">
-                  {searchTerm || selectedCategory
-                    ? "Try different keywords or clear your filters."
-                    : activeView === "gigs" ? "Be the first to list a service." : "Post a project to get proposals."}
-                </p>
-                {(searchTerm || hasActiveFilters) && (
-                  <button onClick={clearAllFilters} className="btn-secondary btn-sm mt-4">
-                    Clear all filters
-                  </button>
-                )}
-              </div>
-            </div>
-          ) : (
-            searchResults.map((item: any) => (
-              <div key={item._id} className="card-hover flex min-w-0 flex-col p-5">
-                {activeView === "gigs" ? <GigCard gig={item} onViewProfile={onViewProfile} /> : <ProjectCard project={item} />}
-              </div>
-            ))
+      ) : paginationStatus === "Exhausted" && searchResults.length === 0 ? (
+        <div className="empty-state">
+          <div className="empty-state-icon">
+            {activeView === "gigs" ? <Briefcase className="h-5 w-5" strokeWidth={1.75} /> : <ClipboardList className="h-5 w-5" strokeWidth={1.75} />}
+          </div>
+          <h3 className="text-[0.9375rem] font-semibold text-ink-900 dark:text-ink-50">
+            {searchTerm || hasActiveFilters
+              ? "No results found"
+              : `No ${activeView === "gigs" ? "services" : "projects"} yet`}
+          </h3>
+          <p className="section-note mt-1 max-w-xs">
+            {searchTerm || selectedCategory
+              ? "Try different keywords or clear your filters."
+              : activeView === "gigs" ? "Be the first to list a service." : "Post a project to get proposals."}
+          </p>
+          {(searchTerm || hasActiveFilters) && (
+            <button onClick={clearAllFilters} className="btn-secondary btn-sm mt-4">
+              Clear all filters
+            </button>
           )}
         </div>
+      ) : (
+        <>
+          {searchResults.length > 0 && (
+            <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
+              {searchResults.map((item: any) => (
+                <div key={item._id} className="card-hover flex min-w-0 flex-col p-5">
+                  {activeView === "gigs" ? <GigCard gig={item} onViewProfile={onViewProfile} /> : <ProjectCard project={item} />}
+                </div>
+              ))}
+            </div>
+          )}
+          {paginationStatus === "CanLoadMore" && (
+            <div className="flex justify-center mt-6">
+              <button onClick={() => loadMore(20)} className="btn-secondary">
+                Load more
+              </button>
+            </div>
+          )}
+          {paginationStatus === "LoadingMore" && (
+            <div className="flex justify-center mt-6">
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-ink-500" />
+            </div>
+          )}
+        </>
       )}
     </div>
   );

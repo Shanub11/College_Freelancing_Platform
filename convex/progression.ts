@@ -303,17 +303,16 @@ export const aggregateSkills = internalMutation({
 export const getPublicProfileBySlug = query({
   args: { slug: v.string() },
   handler: async (ctx, args) => {
-    // Find profile by publicSlug using a filter scan (slug is low-cardinality enough for this)
-    const allProfiles = await ctx.db
+    const profile = await ctx.db
       .query("profiles")
-      .withIndex("by_type", (q) => q.eq("userType", "freelancer"))
-      .filter((q) => q.eq(q.field("publicSlug"), args.slug))
+      .withIndex("by_publicSlug", (q) => q.eq("publicSlug", args.slug))
       .first();
 
-    if (!allProfiles) return null;
-    if (!allProfiles.isPublicProfile) return null;
+    if (!profile) return null;
+    if (profile.userType !== "freelancer") return null;
+    if (!profile.isPublicProfile) return null;
 
-    return buildPublicProfile(ctx, allProfiles);
+    return buildPublicProfile(ctx, profile);
   },
 });
 
@@ -499,11 +498,28 @@ export const updatePublicProfileSettings = mutation({
     if (args.isPublicProfile !== undefined) updates.isPublicProfile = args.isPublicProfile;
     if (args.privacySettings !== undefined) updates.privacySettings = args.privacySettings;
 
-    // Auto-generate publicSlug if enabling public profile and slug doesn't exist
+    // Auto-generate publicSlug if enabling public profile and slug doesn't exist.
+    // Slugs are looked up by index, so a generated slug must never collide.
     if (args.isPublicProfile && !profile.publicSlug) {
-      const base = `${profile.firstName}-${profile.lastName}`.toLowerCase().replace(/[^a-z0-9-]/g, "-");
+      const cleaned = `${profile.firstName}-${profile.lastName}`
+        .toLowerCase()
+        .replace(/[^a-z0-9-]/g, "-")
+        .replace(/-+/g, "-")
+        .replace(/^-|-$/g, "");
+      const base = cleaned || "freelancer";
       const shortId = profile._id.toString().slice(-6);
-      updates.publicSlug = `${base}-${shortId}`;
+      let candidate = `${base}-${shortId}`;
+      let suffix = 1;
+      while (
+        await ctx.db
+          .query("profiles")
+          .withIndex("by_publicSlug", (q) => q.eq("publicSlug", candidate))
+          .first()
+      ) {
+        candidate = `${base}-${shortId}-${suffix}`;
+        suffix += 1;
+      }
+      updates.publicSlug = candidate;
     }
 
     await ctx.db.patch(profile._id, updates);

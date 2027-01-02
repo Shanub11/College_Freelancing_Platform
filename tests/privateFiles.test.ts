@@ -160,9 +160,10 @@ describe("private file access", () => {
 
     const messages = await asUser(t, clientId).query(api.chat.getMessages, {
       conversationId,
+      paginationOpts: { numItems: 50, cursor: null },
     });
-    expect(messages).toHaveLength(1);
-    const attachmentUrl: string = messages[0].attachmentUrl!;
+    expect(messages.page).toHaveLength(1);
+    const attachmentUrl: string = messages.page[0].attachmentUrl!;
     const parts = parseFileUrl(attachmentUrl);
     expect(parts.origin).toBe(SITE);
     expect(parts.id).toBe(storageId);
@@ -175,8 +176,9 @@ describe("private file access", () => {
     // The other participant gets the same kind of signed link…
     const other = await asUser(t, freelancerId).query(api.chat.getMessages, {
       conversationId,
+      paginationOpts: { numItems: 50, cursor: null },
     });
-    const otherParts = parseFileUrl(other[0].attachmentUrl!);
+    const otherParts = parseFileUrl(other.page[0].attachmentUrl!);
     await expect(
       verifyFileSignature(otherParts.id, otherParts.exp, otherParts.sig)
     ).resolves.toBe(true);
@@ -184,8 +186,10 @@ describe("private file access", () => {
     // …while a non-participant sees no messages and therefore no link.
     const denied = await asUser(t, strangerId).query(api.chat.getMessages, {
       conversationId,
+      paginationOpts: { numItems: 50, cursor: null },
     });
-    expect(denied).toEqual([]);
+    expect(denied.page).toEqual([]);
+    expect(denied.isDone).toBe(true);
   });
 
   it("gives verification document links only to admins, signed and short-lived", async () => {

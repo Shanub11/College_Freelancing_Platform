@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { query, mutation } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { enforceRateLimit } from "./rateLimiter";
@@ -31,6 +32,11 @@ const gigShape = {
   totalOrders: v.number(),
   averageRating: v.optional(v.number()),
 };
+
+const gigWithFreelancerValidator = v.object({
+  ...gigShape,
+  freelancer: v.union(v.null(), publicProfileValidator),
+});
 
 
 export const createGig = mutation({
@@ -129,63 +135,130 @@ export const createGig = mutation({
 
 export const getGigs = query({
   args: {
+    paginationOpts: paginationOptsValidator,
     category: v.optional(v.string()),
     search: v.optional(v.string()),
     minPrice: v.optional(v.number()),
     maxPrice: v.optional(v.number()),
-    limit: v.optional(v.number()),
+    minRating: v.optional(v.number()),
   },
-  returns: v.array(v.object({ ...gigShape, freelancer: v.union(v.null(), publicProfileValidator) })),
+  returns: paginationResultValidator(gigWithFreelancerValidator),
   handler: async (ctx, args) => {
-    let gigs;
+    const hasPriceFilter =
+      args.minPrice !== undefined || args.maxPrice !== undefined;
+    const hasRatingFilter = args.minRating !== undefined;
+    const searchTerm = args.search?.trim();
 
-    if (args.search) {
-      gigs = await ctx.db
+    let result;
+
+    if (searchTerm) {
+      let gigQuery = ctx.db
         .query("gigs")
         .withSearchIndex("search_gigs", (q) => {
-          const baseSearch = q.search("title", args.search!).eq("isActive", true);
+          const baseSearch = q.search("title", searchTerm).eq("isActive", true);
           if (args.category) {
             return baseSearch.eq("category", args.category);
           }
           return baseSearch;
-        })
-        .take(args.limit || 20);
-    } else if (args.category) {
-      // When price filtering, fetch more rows up-front so the
-      // in-memory filter has a larger pool to work with. The filter runs
-      // after .take() so results can appear empty if the first N rows don't
-      // match the price range. A dedicated by_price index would fix this
-      // properly but requires a schema change.
-      const fetchCount = (args.minPrice !== undefined || args.maxPrice !== undefined)
-        ? Math.min((args.limit || 20) * 5, 100)
-        : (args.limit || 20);
-      gigs = await ctx.db
-        .query("gigs")
-        .withIndex("by_category", (q) => q.eq("category", args.category!))
-        .filter((q) => q.eq(q.field("isActive"), true))
-        .take(fetchCount);
+        });
+
+      if (args.minPrice !== undefined) {
+        gigQuery = gigQuery.filter((q) =>
+          q.gte(q.field("basePrice"), args.minPrice!)
+        );
+      }
+      if (args.maxPrice !== undefined) {
+        gigQuery = gigQuery.filter((q) =>
+          q.lte(q.field("basePrice"), args.maxPrice!)
+        );
+      }
+      if (hasRatingFilter) {
+        gigQuery = gigQuery.filter((q) =>
+          q.and(
+            q.neq(q.field("averageRating"), undefined),
+            q.gte(q.field("averageRating"), args.minRating!)
+          )
+        );
+      }
+
+      result = await gigQuery.paginate(args.paginationOpts);
+    } else if (hasPriceFilter) {
+      // Price ranges are an index range, so the scan only visits gigs in the
+      // requested range. Lowest price first.
+      let gigQuery;
+      if (args.category) {
+        gigQuery = ctx.db
+          .query("gigs")
+          .withIndex("by_category_and_active_and_price", (q) => {
+            const base = q
+              .eq("category", args.category!)
+              .eq("isActive", true);
+            if (args.minPrice !== undefined && args.maxPrice !== undefined) {
+              return base
+                .gte("basePrice", args.minPrice)
+                .lte("basePrice", args.maxPrice);
+            }
+            if (args.minPrice !== undefined) {
+              return base.gte("basePrice", args.minPrice);
+            }
+            return base.lte("basePrice", args.maxPrice!);
+          })
+          .order("asc");
+      } else {
+        gigQuery = ctx.db
+          .query("gigs")
+          .withIndex("by_active_and_price", (q) => {
+            const base = q.eq("isActive", true);
+            if (args.minPrice !== undefined && args.maxPrice !== undefined) {
+              return base
+                .gte("basePrice", args.minPrice)
+                .lte("basePrice", args.maxPrice);
+            }
+            if (args.minPrice !== undefined) {
+              return base.gte("basePrice", args.minPrice);
+            }
+            return base.lte("basePrice", args.maxPrice!);
+          })
+          .order("asc");
+      }
+
+      if (hasRatingFilter) {
+        gigQuery = gigQuery.filter((q) =>
+          q.and(
+            q.neq(q.field("averageRating"), undefined),
+            q.gte(q.field("averageRating"), args.minRating!)
+          )
+        );
+      }
+      result = await gigQuery.paginate(args.paginationOpts);
     } else {
-      const fetchCount = (args.minPrice !== undefined || args.maxPrice !== undefined)
-        ? 100
-        : (args.limit || 20);
-      gigs = await ctx.db
-        .query("gigs")
-        .withIndex("by_active", (q) => q.eq("isActive", true))
-        .take(fetchCount);
+      // No price filter: newest first.
+      let gigQuery;
+      if (args.category) {
+        gigQuery = ctx.db
+          .query("gigs")
+          .withIndex("by_category_and_active", (q) =>
+            q.eq("category", args.category!).eq("isActive", true)
+          );
+      } else {
+        gigQuery = ctx.db
+          .query("gigs")
+          .withIndex("by_active", (q) => q.eq("isActive", true));
+      }
+      if (hasRatingFilter) {
+        gigQuery = gigQuery.filter((q) =>
+          q.and(
+            q.neq(q.field("averageRating"), undefined),
+            q.gte(q.field("averageRating"), args.minRating!)
+          )
+        );
+      }
+      result = await gigQuery.order("desc").paginate(args.paginationOpts);
     }
 
-    // Filter by price range
-    if (args.minPrice !== undefined || args.maxPrice !== undefined) {
-      gigs = gigs.filter(gig => {
-        if (args.minPrice !== undefined && gig.basePrice < args.minPrice) return false;
-        if (args.maxPrice !== undefined && gig.basePrice > args.maxPrice) return false;
-        return true;
-      });
-    }
-
-    // Get freelancer profiles for each gig
-    const gigsWithProfiles = await Promise.all(
-      gigs.map(async (gig) => {
+    // Get freelancer profiles for each gig on this page
+    const page = await Promise.all(
+      result.page.map(async (gig) => {
         const freelancer = await ctx.db
           .query("profiles")
           .withIndex("by_user", (q) => q.eq("userId", gig.freelancerId))
@@ -194,7 +267,7 @@ export const getGigs = query({
       })
     );
 
-    return gigsWithProfiles;
+    return { ...result, page };
   },
 });
 
@@ -233,7 +306,8 @@ export const getMyGigs = query({
 });
 
 // searchGigs was removed — it was a duplicate of getGigs({ search: term }).
-// Use api.gigs.getGigs({ search: ..., category: ... }) from the frontend.
+// Use api.gigs.getGigs({ search: ..., category: ... }) with usePaginatedQuery
+// from the frontend.
 
 
 export const updateGig = mutation({

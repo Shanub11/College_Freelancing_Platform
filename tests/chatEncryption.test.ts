@@ -72,15 +72,16 @@ describe("chat messages at rest", () => {
     // Both sides of the thread read their own message in plaintext.
     const forClient = await asUser(t, clientId).query(api.chat.getMessages, {
       conversationId,
+      paginationOpts: { numItems: 50, cursor: null },
     });
-    expect(forClient).toHaveLength(1);
-    expect(forClient[0].text).toBe(PLAINTEXT);
+    expect(forClient.page).toHaveLength(1);
+    expect(forClient.page[0].text).toBe(PLAINTEXT);
 
     const forFreelancer = await asUser(t, freelancerId).query(
       api.chat.getMessages,
-      { conversationId }
+      { conversationId, paginationOpts: { numItems: 50, cursor: null } }
     );
-    expect(forFreelancer[0].text).toBe(PLAINTEXT);
+    expect(forFreelancer.page[0].text).toBe(PLAINTEXT);
   });
 
   it("encrypts the conversation-list preview and decrypts it for the list", async () => {
@@ -131,8 +132,9 @@ describe("chat messages at rest", () => {
 
     const messages = await asUser(t, freelancerId).query(api.chat.getMessages, {
       conversationId,
+      paginationOpts: { numItems: 50, cursor: null },
     });
-    expect(messages[0].text).toBe("Message written before encryption existed.");
+    expect(messages.page[0].text).toBe("Message written before encryption existed.");
   });
 
   it("shows a placeholder rather than ciphertext when a row cannot be decrypted", async () => {
@@ -159,9 +161,10 @@ describe("chat messages at rest", () => {
 
     const messages = await asUser(t, clientId).query(api.chat.getMessages, {
       conversationId,
+      paginationOpts: { numItems: 50, cursor: null },
     });
-    expect(messages[0].text).toBe(UNDECRYPTABLE_MESSAGE);
-    expect(messages[0].text).not.toContain("enc:");
+    expect(messages.page[0].text).toBe(UNDECRYPTABLE_MESSAGE);
+    expect(messages.page[0].text).not.toContain("enc:");
   });
 
   it("fails the send instead of storing plaintext when the key is missing", async () => {

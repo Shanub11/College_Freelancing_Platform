@@ -138,46 +138,43 @@ export const getMyProjects = query({
 
 export const getProjects = query({
   args: {
+    paginationOpts: paginationOptsValidator,
     category: v.optional(v.string()),
-    limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     // Require auth so unauthenticated scrapers cannot enumerate all projects.
     const userId = await getAuthUserId(ctx);
-    if (!userId) return [];
-
-    const cap = Math.min(args.limit || 20, 50); // hard cap at 50
+    if (!userId) return { page: [], isDone: true, continueCursor: "" };
 
     if (args.category) {
-      // Use by_status index first (index scan on "open"), then filter by category.
-      // This avoids a full-table scan as the table grows large.
       return await ctx.db
         .query("projectRequests")
-        .withIndex("by_status", (q) => q.eq("status", "open"))
-        .filter((q) => q.eq(q.field("category"), args.category))
+        .withIndex("by_status_and_category", (q) =>
+          q.eq("status", "open").eq("category", args.category!)
+        )
         .order("desc")
-        .take(cap);
+        .paginate(args.paginationOpts);
     }
 
-    // No category — use the by_status index directly.
     return await ctx.db
       .query("projectRequests")
       .withIndex("by_status", (q) => q.eq("status", "open"))
       .order("desc")
-      .take(cap);
+      .paginate(args.paginationOpts);
   },
 });
 
 export const searchProjects = query({
   args: {
+    paginationOpts: paginationOptsValidator,
     searchTerm: v.string(),
     category: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
-    if (!userId) return [];
+    if (!userId) return { page: [], isDone: true, continueCursor: "" };
 
-    const projects = await ctx.db
+    return await ctx.db
       .query("projectRequests")
       .withSearchIndex("search_projects", (q) => {
         const search = q.search("title", args.searchTerm).eq("status", "open");
@@ -186,8 +183,7 @@ export const searchProjects = query({
         }
         return search;
       })
-      .take(20);
-    return projects;
+      .paginate(args.paginationOpts);
   },
 });
 

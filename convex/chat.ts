@@ -1,7 +1,9 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, internalMutation } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator } from "convex/server";
+import { internal } from "./_generated/api";
 import { enforceModeration } from "./moderation";
 import { enforceRateLimit } from "./rateLimiter";
 import { assertNotSuspended } from "./lib/accountStatus";
@@ -209,35 +211,41 @@ export const sendMessage = mutation({
 });
 
 export const getMessages = query({
-  args: { conversationId: v.id("conversations") },
+  args: {
+    conversationId: v.id("conversations"),
+    paginationOpts: paginationOptsValidator,
+  },
   handler: async (ctx, args) => {
+    const empty = { page: [], isDone: true, continueCursor: "" };
     const userId = await getAuthUserId(ctx);
-    if (!userId) return [];
+    if (!userId) return empty;
 
     // SECURITY FIX: Verify the requesting user is actually a participant
     // in this conversation before returning any messages.
     const conversation = await ctx.db.get(args.conversationId);
-    if (!conversation) return [];
+    if (!conversation) return empty;
 
     const isParticipant =
       conversation.clientId === userId ||
       conversation.freelancerId === userId;
 
     if (!isParticipant) {
-      // Do not throw — returning empty array avoids leaking 
+      // Do not throw — returning an empty page avoids leaking
       // whether the conversation exists at all.
-      return [];
+      return empty;
     }
 
-    const messages = await ctx.db
+    // Newest first for pagination; the UI reverses the loaded pages so the
+    // transcript still reads oldest to newest.
+    const result = await ctx.db
       .query("messages")
       .withIndex("by_conversation", (q) =>
         q.eq("conversationId", args.conversationId)
       )
-      .order("asc")
-      .collect();
+      .order("desc")
+      .paginate(args.paginationOpts);
 
-    return await Promise.all(messages.map(async (msg) => {
+    const page = await Promise.all(result.page.map(async (msg) => {
       return {
         ...msg,
         // Plaintext for the participants; legacy plaintext rows pass through.
@@ -250,6 +258,8 @@ export const getMessages = query({
           : null,
       };
     }));
+
+    return { ...result, page };
   },
 });
 
@@ -369,6 +379,11 @@ export const getConversations = query({
   }
 });
 
+// Number of messages marked seen per transaction. Keeps every mutation well
+// below Convex's per-transaction write limits while still clearing a typical
+// conversation in one call.
+const SEEN_BATCH_SIZE = 200;
+
 export const markAsRead = mutation({
   args: { conversationId: v.id("conversations") },
   returns: v.null(),
@@ -390,28 +405,71 @@ export const markAsRead = mutation({
       throw new Error("Unauthorized: you are not part of this conversation.");
     }
 
-    const messages = await ctx.db
-      .query("messages")
-      .withIndex("by_conversation_and_seen", (q) => 
-        q.eq("conversationId", args.conversationId).eq("seen", false)
-      )
-      .filter(q => q.neq(q.field("senderId"), userId))
-      .collect();
-
-    for (const msg of messages) {
-      await ctx.db.patch(msg._id, { seen: true });
-    }
-
-    // Use the already-fetched conversation — no second db.get() needed.
+    // Clear the unread counter straight away; the seen flags are written in
+    // bounded batches so a long thread never needs an unbounded collect.
     if (userId === conversation.clientId) {
       await ctx.db.patch(args.conversationId, { clientUnreadCount: 0 });
     } else {
       await ctx.db.patch(args.conversationId, { freelancerUnreadCount: 0 });
     }
 
+    const clearedAll = await markSeenBatch(ctx, args.conversationId, userId);
+    if (!clearedAll) {
+      await ctx.scheduler.runAfter(0, internal.chat.markAsReadBatch, {
+        conversationId: args.conversationId,
+        readerId: userId,
+      });
+    }
+
     return null;
-  }
+  },
 });
+
+export const markAsReadBatch = internalMutation({
+  args: {
+    conversationId: v.id("conversations"),
+    readerId: v.id("users"),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const clearedAll = await markSeenBatch(
+      ctx,
+      args.conversationId,
+      args.readerId
+    );
+    if (!clearedAll) {
+      await ctx.scheduler.runAfter(0, internal.chat.markAsReadBatch, {
+        conversationId: args.conversationId,
+        readerId: args.readerId,
+      });
+    }
+
+    return null;
+  },
+});
+
+// Marks up to SEEN_BATCH_SIZE messages from other senders in the conversation
+// as seen. Returns true when no more unseen messages from the other side
+// remain.
+async function markSeenBatch(
+  ctx: MutationCtx,
+  conversationId: Id<"conversations">,
+  readerId: Id<"users">
+): Promise<boolean> {
+  const messages = await ctx.db
+    .query("messages")
+    .withIndex("by_conversation_and_seen", (q) =>
+      q.eq("conversationId", conversationId).eq("seen", false)
+    )
+    .filter((q) => q.neq(q.field("senderId"), readerId))
+    .take(SEEN_BATCH_SIZE);
+
+  for (const msg of messages) {
+    await ctx.db.patch(msg._id, { seen: true });
+  }
+
+  return messages.length < SEEN_BATCH_SIZE;
+}
 
 export const generateUploadUrl = mutation({
   args: {},

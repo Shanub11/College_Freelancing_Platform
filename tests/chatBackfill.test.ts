@@ -135,14 +135,21 @@ describe("chat encryption backfill", () => {
     // Both participants read their history in plaintext through the reader.
     const forClient = await asUser(t, clientId).query(api.chat.getMessages, {
       conversationId,
+      paginationOpts: { numItems: 50, cursor: null },
     });
-    expect(forClient.map((message) => message.text)).toEqual([FIRST, SECOND]);
+    // Pages are newest first; the UI reverses them to read oldest to newest.
+    expect(forClient.page.map((message) => message.text).reverse()).toEqual([
+      FIRST,
+      SECOND,
+    ]);
 
     const forFreelancer = await asUser(t, freelancerId).query(
       api.chat.getMessages,
-      { conversationId }
+      { conversationId, paginationOpts: { numItems: 50, cursor: null } }
     );
-    expect(forFreelancer.map((message) => message.text)).toEqual([FIRST, SECOND]);
+    expect(
+      forFreelancer.page.map((message) => message.text).reverse()
+    ).toEqual([FIRST, SECOND]);
 
     // The conversation list decrypts the preview.
     const page = await asUser(t, freelancerId).query(api.chat.getConversations, {
@@ -212,8 +219,9 @@ describe("chat encryption backfill", () => {
 
     const all = await asUser(t, freelancerId).query(api.chat.getMessages, {
       conversationId,
+      paginationOpts: { numItems: 50, cursor: null },
     });
-    expect(all.map((message) => message.text)).toEqual([
+    expect(all.page.map((message) => message.text).reverse()).toEqual([
       "Written after encryption shipped.",
       FIRST,
     ]);
@@ -267,8 +275,9 @@ describe("chat encryption backfill", () => {
     // Both readers show the original text, not the undecryptable placeholder.
     const forClient = await asUser(t, clientId).query(api.chat.getMessages, {
       conversationId,
+      paginationOpts: { numItems: 50, cursor: null },
     });
-    expect(forClient.map((message) => message.text)).toEqual([
+    expect(forClient.page.map((message) => message.text).reverse()).toEqual([
       plainPrefixed,
       hexShaped,
     ]);
@@ -328,8 +337,9 @@ describe("chat encryption backfill", () => {
 
     const read = await asUser(t, clientId).query(api.chat.getMessages, {
       conversationId,
+      paginationOpts: { numItems: 50, cursor: null },
     });
-    expect(read.map((message) => message.text)).toEqual(texts);
+    expect(read.page.map((message) => message.text).reverse()).toEqual(texts);
   });
 
   it("fails atomically when the key is missing, leaving every row plaintext", async () => {
